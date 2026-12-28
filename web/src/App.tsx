@@ -39,7 +39,7 @@ export default function App() {
           element={
             <Library
               igdb={!!me.data?.igdb_configured}
-              tgdb={!!me.data?.tgdb_configured}
+              boxArt={!!me.data?.box_art_configured}
             />
           }
         />

@@ -1,4 +1,4 @@
-import type { BarcodeSearch, LibraryItem, Platform, PriceCheck, SearchGame } from "./types";
+import type { Artwork, BarcodeSearch, LibraryItem, Platform, PriceCheck, SearchGame } from "./types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -30,6 +30,7 @@ export const api = {
       ebay_configured?: boolean;
       prices_configured?: boolean;
       tgdb_configured?: boolean;
+      box_art_configured?: boolean;
     }>("/v1/auth/me"),
   login: (password: string) =>
     req<{ token: string }>("/v1/auth/login", {
@@ -43,7 +44,7 @@ export const api = {
     if (params?.platform) qs.set("platform", params.platform);
     if (params?.sort) qs.set("sort", params.sort);
     const s = qs.toString();
-    return req<{ items: LibraryItem[]; covers_pending?: number; prices_pending?: number }>(`/v1/library${s ? `?${s}` : ""}`);
+    return req<{ items: LibraryItem[]; covers_pending?: number; boxes_pending?: number; prices_pending?: number }>(`/v1/library${s ? `?${s}` : ""}`);
   },
   get: (id: string) => req<LibraryItem>(`/v1/library/${id}`),
   create: (body: Record<string, unknown>) =>
@@ -52,6 +53,17 @@ export const api = {
     req<LibraryItem>(`/v1/library/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   remove: (id: string) =>
     req<LibraryItem>(`/v1/library/${id}`, { method: "DELETE" }),
+  artwork: (id: string, q?: string) =>
+    req<Artwork>(`/v1/library/${id}/artwork${q ? `?${new URLSearchParams({ q })}` : ""}`),
+  chooseArtwork: (id: string, option: string) =>
+    req<LibraryItem>(`/v1/library/${id}/artwork`, { method: "PUT", body: JSON.stringify({ option }) }),
+  uploadArtwork: (id: string, picture: Blob) =>
+    req<LibraryItem>(`/v1/library/${id}/artwork`, {
+      method: "PUT",
+      headers: { "Content-Type": "image/jpeg" },
+      body: picture,
+    }),
+  resetArtwork: (id: string) => req<LibraryItem>(`/v1/library/${id}/artwork`, { method: "DELETE" }),
   platforms: () => req<{ platforms: Platform[] }>("/v1/platforms"),
   importCSV: async (file: File) => {
     const res = await fetch("/v1/library/import", {

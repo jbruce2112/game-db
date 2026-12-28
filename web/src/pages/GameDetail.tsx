@@ -1,6 +1,7 @@
 import { FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArtworkPicker } from "../ArtworkPicker";
 import { CoverImage } from "../CoverImage";
 import { api, formatAdded, formatUSD, parseUSD } from "../api";
 import type { Completeness, LibraryItem, Region } from "../types";
@@ -22,9 +23,10 @@ export default function GameDetail() {
   const [notes, setNotes] = useState("");
   const [barcode, setBarcode] = useState("");
   const [price, setPrice] = useState("");
+  const [changingArt, setChangingArt] = useState(false);
   const priceCents = parseUSD(price);
   // What the form was last filled from. Once something is typed, a late reload
-  // no longer refills it.
+  // or new artwork no longer refills it.
   const [loaded, setLoaded] = useState<LibraryItem | null>(null);
   const [touched, setTouched] = useState(false);
 
@@ -86,7 +88,17 @@ export default function GameDetail() {
         ← Game Library
       </Link>
       <div className="mt-6 grid gap-8 sm:grid-cols-[minmax(0,220px)_1fr]">
-        <CoverImage item={q.data} layout="detail" />
+        <div>
+          <CoverImage item={q.data} layout="detail" />
+          <button
+            type="button"
+            aria-expanded={changingArt}
+            onClick={() => setChangingArt((open) => !open)}
+            className="mt-2 text-sm text-[#e2b14a] hover:underline"
+          >
+            Change artwork
+          </button>
+        </div>
         <form onSubmit={onSave} onChange={() => setTouched(true)} className="space-y-3">
           <Field label="Title">
             <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
@@ -200,6 +212,7 @@ export default function GameDetail() {
           </div>
         </form>
       </div>
+      {changingArt && <ArtworkPicker item={q.data} onClose={() => setChangingArt(false)} />}
     </div>
   );
 }
