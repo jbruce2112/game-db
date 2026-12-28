@@ -18,6 +18,11 @@ type Item struct {
 	Platform       string  `json:"platform"`
 	IGDBPlatformID *int64  `json:"igdb_platform_id"`
 	Region         *string `json:"region"`
+	// Edition names the release when it isn't the standard one, such as
+	// "Collector's Edition".
+	Edition *string `json:"edition"`
+	// EditionOmitted is ManualPriceOmitted for Edition.
+	EditionOmitted bool    `json:"-"`
 	Completeness   string  `json:"completeness"`
 	Notes          string  `json:"notes"`
 	IGDBGameID     *int64  `json:"igdb_game_id"`
@@ -43,9 +48,21 @@ func (it *Item) UnmarshalJSON(data []byte) error {
 	aux := struct {
 		*plain
 		ManualPriceCents json.RawMessage `json:"manual_price_cents"`
+		Edition          json.RawMessage `json:"edition"`
 	}{plain: (*plain)(it)}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
+	}
+	it.EditionOmitted = aux.Edition == nil
+	it.Edition = nil
+	if !it.EditionOmitted {
+		var edition *string
+		if err := json.Unmarshal(aux.Edition, &edition); err != nil {
+			return fmt.Errorf("edition must be text")
+		}
+		if edition != nil {
+			it.Edition = NormalizeEdition(*edition)
+		}
 	}
 	it.ManualPriceOmitted = aux.ManualPriceCents == nil
 	it.ManualPriceCents = nil
@@ -115,6 +132,21 @@ func NormalizeRegion(s string) *string {
 	default:
 		return nil
 	}
+}
+
+const maxEditionLength = 100
+
+// NormalizeEdition tidies an edition name. The standard release is nil.
+func NormalizeEdition(s string) *string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > maxEditionLength {
+		s = strings.TrimSpace(string(r[:maxEditionLength]))
+	}
+	switch strings.ToLower(s) {
+	case "", "standard", "standard edition", "standard release", "regular edition":
+		return nil
+	}
+	return &s
 }
 
 func CoverURL(coverID *string) *string {

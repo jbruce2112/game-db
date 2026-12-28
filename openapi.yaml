@@ -349,6 +349,42 @@ paths:
                     items: { $ref: "#/components/schemas/SearchGame" }
         "503":
           description: IGDB not configured
+  /v1/games/{igdb_id}/versions:
+    get:
+      summary: Editions of a game to choose from, and the copies already owned
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: igdb_id
+          required: true
+          schema: { type: integer }
+          description: The game, or one of its editions
+        - in: query
+          name: platform
+          schema: { type: integer }
+          description: Leave out editions that weren't released on this IGDB platform
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  title: { type: string }
+                  selected: { type: string, description: Edition that igdb_id itself stands for }
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        igdb_id: { type: integer }
+                        edition: { type: string, description: Empty for the standard release }
+                        cover_url: { type: string, nullable: true }
+                  owned:
+                    type: array
+                    items: { $ref: "#/components/schemas/OwnedCopy" }
+        "503":
+          description: IGDB not configured
   /v1/search/barcode:
     get:
       summary: Resolve a UPC/EAN to IGDB search results
@@ -371,18 +407,14 @@ paths:
                   query: { type: string }
                   source: { type: string }
                   platform_hint: { type: string }
+                  edition: { type: string }
                   lookup_error: { type: string }
                   games:
                     type: array
                     items: { $ref: "#/components/schemas/SearchGame" }
                   owned:
                     type: array
-                    items:
-                      type: object
-                      properties:
-                        id: { type: string, format: uuid }
-                        title: { type: string }
-                        platform: { type: string }
+                    items: { $ref: "#/components/schemas/OwnedCopy" }
         "400":
           $ref: "#/components/responses/Error"
   /v1/prices/check:
@@ -474,6 +506,7 @@ components:
           type: string
           nullable: true
           enum: [us, eu, jp, au, other]
+        edition: { type: string, nullable: true, maxLength: 100, description: Null for the standard release }
         completeness:
           type: string
           enum: [unknown, loose, cib, new]
@@ -499,6 +532,7 @@ components:
         platform: { type: string }
         igdb_platform_id: { type: integer }
         region: { type: string }
+        edition: { type: string }
         completeness: { type: string }
         notes: { type: string }
         igdb_game_id: { type: integer }
@@ -513,10 +547,20 @@ components:
         platform: { type: string }
         igdb_platform_id: { type: integer, nullable: true }
         region: { type: string, nullable: true }
+        edition: { type: string, description: Empty for the standard release }
+        igdb_game_id: { type: integer, description: Changing it replaces the cover }
         completeness: { type: string }
         notes: { type: string }
         barcode: { type: string, nullable: true }
         manual_price_cents: { type: integer, nullable: true, minimum: 0, description: Entered by hand; replaces the market price }
+    OwnedCopy:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        platform: { type: string }
+        region: { type: string }
+        edition: { type: string }
     PriceValue:
       type: object
       description: A missing price means fewer than three listings agreed on one

@@ -513,3 +513,43 @@ func PlatformDisplay(product string) string {
 	}
 	return strings.Join(parts, " ")
 }
+
+var editionNames = []struct{ phrase, name string }{
+	{"game of the year", "Game of the Year Edition"},
+	{"goty", "Game of the Year Edition"},
+	{"collectors edition", "Collector's Edition"},
+	{"collector s edition", "Collector's Edition"},
+	{"collector edition", "Collector's Edition"},
+	{"digital deluxe edition", "Deluxe Edition"},
+	{"deluxe edition", "Deluxe Edition"},
+	{"limited edition", "Limited Edition"},
+	{"special edition", "Special Edition"},
+	{"legendary edition", "Legendary Edition"},
+	{"master edition", "Master Edition"},
+	{"anniversary edition", "Anniversary Edition"},
+	{"ultimate edition", "Ultimate Edition"},
+	{"premium edition", "Premium Edition"},
+	{"complete edition", "Complete Edition"},
+	{"launch edition", "Launch Edition"},
+	{"day one edition", "Day One Edition"},
+	{"steelbook", "Steelbook"},
+	{"steel book", "Steelbook"},
+	{"greatest hits", "Greatest Hits"},
+	{"platinum hits", "Platinum Hits"},
+	{"playstation hits", "PlayStation Hits"},
+	{"players choice", "Player's Choice"},
+	{"player s choice", "Player's Choice"},
+	{"nintendo selects", "Nintendo Selects"},
+	{"foil", "Foil cover"},
+}
+
+// EditionName is the edition named in a retail product title, if any.
+func EditionName(product string) string {
+	text := " " + foldName(product) + " "
+	for _, e := range editionNames {
+		if strings.Contains(text, " "+e.phrase+" ") {
+			return e.name
+		}
+	}
+	return ""
+}

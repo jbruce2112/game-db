@@ -102,13 +102,13 @@ func (s *Store) List(ctx context.Context, f ListFilter) ([]model.Item, error) {
 		args = append(args, f.Platform)
 	}
 	if f.Query != "" {
-		q += ` AND lower(title) LIKE ?`
+		q += ` AND lower(title || ' ' || COALESCE(edition, '')) LIKE ?`
 		args = append(args, "%"+strings.ToLower(f.Query)+"%")
 	}
 	if f.Sort == "added" {
-		q += ` ORDER BY created_at DESC, title COLLATE NOCASE`
+		q += ` ORDER BY created_at DESC, title COLLATE NOCASE, edition COLLATE NOCASE`
 	} else {
-		q += ` ORDER BY title COLLATE NOCASE`
+		q += ` ORDER BY title COLLATE NOCASE, platform, edition COLLATE NOCASE, region`
 	}
 	rows, err := s.DB.QueryContext(ctx, q, args...)
 	if err != nil {
@@ -216,6 +216,13 @@ func (s *Store) Replace(ctx context.Context, item model.Item) (model.Item, error
 	return item, nil
 }
 
+// switchedGame reports an edit that moved a copy to another IGDB entry, such as
+// the Collector's Edition of the same game, while keeping the old entry's cover.
+func switchedGame(before, after model.Item) bool {
+	return before.IGDBGameID != nil && after.IGDBGameID != nil && *before.IGDBGameID != *after.IGDBGameID &&
+		before.CoverID != nil && after.CoverID != nil && *before.CoverID == *after.CoverID
+}
+
 type SyncResult struct {
 	Cursor  int64        `json:"cursor"`
 	Changes []model.Item `json:"changes"`
@@ -265,6 +272,9 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 			if item.CoverID == nil && existing.CoverID != nil {
 				item.CoverID = existing.CoverID
 			}
+			if switchedGame(existing, item) {
+				item.CoverID = nil
+			}
 			// Box art belongs to the server; a device may still hold an older id.
 			item.BoxCoverID = existing.BoxCoverID
 			if chosen, err := coverChosenTx(ctx, tx, item.ID); err != nil {
@@ -274,6 +284,9 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 			}
 			if item.ManualPriceOmitted {
 				item.ManualPriceCents = existing.ManualPriceCents
+			}
+			if item.EditionOmitted {
+				item.Edition = existing.Edition
 			}
 			if err := updateItem(ctx, tx, item); err != nil {
 				return SyncResult{}, err
@@ -599,7 +612,7 @@ func (s *Store) UpsertTGDBPlatforms(ctx context.Context, platforms []TGDBPlatfor
 	return tx.Commit()
 }
 
-const itemCols = `id, title, platform, igdb_platform_id, region, completeness, notes, igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq`
+const itemCols = `id, title, platform, igdb_platform_id, region, edition, completeness, notes, igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq`
 
 type scanner interface {
 	Scan(dest ...any) error
@@ -607,13 +620,13 @@ type scanner interface {
 
 func scanItem(row scanner) (model.Item, error) {
 	var (
-		it                                             model.Item
-		igdbPlat, igdbGame, manualPrice                sql.NullInt64
-		created, upd                                   string
-		regionN, coverN, boxCoverN, barcodeN, deletedN sql.NullString
+		it                                                       model.Item
+		igdbPlat, igdbGame, manualPrice                          sql.NullInt64
+		created, upd                                             string
+		regionN, editionN, coverN, boxCoverN, barcodeN, deletedN sql.NullString
 	)
 	err := row.Scan(
-		&it.ID, &it.Title, &it.Platform, &igdbPlat, &regionN, &it.Completeness, &it.Notes,
+		&it.ID, &it.Title, &it.Platform, &igdbPlat, &regionN, &editionN, &it.Completeness, &it.Notes,
 		&igdbGame, &coverN, &boxCoverN, &barcodeN, &manualPrice, &created, &upd, &deletedN, &it.SyncSeq,
 	)
 	if err != nil {
@@ -634,6 +647,9 @@ func scanItem(row scanner) (model.Item, error) {
 	if regionN.Valid {
 		region := regionN.String
 		it.Region = &region
+	}
+	if editionN.Valid {
+		it.Edition = model.NormalizeEdition(editionN.String)
 	}
 	if coverN.Valid {
 		coverID := coverN.String
@@ -694,10 +710,10 @@ func nextSeq(ctx context.Context, tx *sql.Tx) (int64, error) {
 func insertItem(ctx context.Context, tx *sql.Tx, item model.Item) error {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO library_items (
-			id, title, platform, igdb_platform_id, region, completeness, notes,
+			id, title, platform, igdb_platform_id, region, edition, completeness, notes,
 			igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		item.ID, item.Title, item.Platform, nullInt(item.IGDBPlatformID), nullStrPtr(item.Region),
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		item.ID, item.Title, item.Platform, nullInt(item.IGDBPlatformID), nullStrPtr(item.Region), nullStrPtr(item.Edition),
 		item.Completeness, item.Notes, nullInt(item.IGDBGameID), nullStrPtr(item.CoverID),
 		nullStrPtr(item.BoxCoverID), nullStrPtr(item.Barcode), nullIntPtr(item.ManualPriceCents),
 		model.FormatTime(item.CreatedAt), model.FormatTime(item.UpdatedAt),
@@ -709,10 +725,10 @@ func insertItem(ctx context.Context, tx *sql.Tx, item model.Item) error {
 func updateItem(ctx context.Context, tx *sql.Tx, item model.Item) error {
 	_, err := tx.ExecContext(ctx, `
 		UPDATE library_items SET
-			title=?, platform=?, igdb_platform_id=?, region=?, completeness=?, notes=?,
+			title=?, platform=?, igdb_platform_id=?, region=?, edition=?, completeness=?, notes=?,
 			igdb_game_id=?, cover_id=?, box_cover_id=?, barcode=?, manual_price_cents=?, created_at=?, updated_at=?, deleted_at=?, sync_seq=?
 		WHERE id=?`,
-		item.Title, item.Platform, nullInt(item.IGDBPlatformID), nullStrPtr(item.Region),
+		item.Title, item.Platform, nullInt(item.IGDBPlatformID), nullStrPtr(item.Region), nullStrPtr(item.Edition),
 		item.Completeness, item.Notes, nullInt(item.IGDBGameID), nullStrPtr(item.CoverID),
 		nullStrPtr(item.BoxCoverID), nullStrPtr(item.Barcode), nullIntPtr(item.ManualPriceCents),
 		model.FormatTime(item.CreatedAt), model.FormatTime(item.UpdatedAt),

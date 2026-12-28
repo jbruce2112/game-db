@@ -16,6 +16,8 @@ type target struct {
 	region    string
 	editions  map[string]bool // editions named by the title
 	inferred  map[string]bool // editions learned from the barcode's listings
+	words     []string        // words of the edition field that aren't a known edition
+	named     []string        // what the edition field adds to a search
 	hasTitle  bool
 	hasSystem bool
 }
@@ -54,6 +56,56 @@ func newTarget(title, platform, region string) target {
 		t.rawPlat = pad(plat)
 	}
 	return t
+}
+
+// addEdition applies the copy's own edition field, which is free text.
+func (t *target) addEdition(edition string) {
+	toks := tokens(edition)
+	if len(toks) == 0 {
+		return
+	}
+	t.fold += pad(toks)
+	// "Limited Run Games" is a publisher, not an edition.
+	text := strings.ReplaceAll(pad(toks), " limited run ", " ")
+	for phrase, name := range editionPhrases {
+		phrase = strings.Replace(phrase, " edition ", " ", 1)
+		if strings.Contains(text, phrase) {
+			t.nameEdition(name)
+			text = strings.ReplaceAll(text, phrase, " ")
+		}
+	}
+	var words, colors []string
+	for _, w := range strings.Fields(text) {
+		if w == "collector" {
+			w = "collectors"
+		}
+		switch {
+		case knownEditions[w]:
+			// "Gold" is only an edition of its own when nothing else is named.
+			if colorWords[w] {
+				colors = append(colors, w)
+			} else {
+				t.nameEdition(w)
+			}
+		case colorWords[w]:
+			colors = append(colors, w)
+		case !editionFiller[w]:
+			words = append(words, w)
+		}
+	}
+	if len(words) == 0 && len(t.named) == 0 {
+		words = colors
+	}
+	t.words = words
+	sort.Strings(t.named)
+	t.named = append(t.named, words...)
+}
+
+func (t *target) nameEdition(name string) {
+	if !t.editions[name] {
+		t.editions[name] = true
+		t.named = append(t.named, name)
+	}
 }
 
 // match is a listing that passed every check, sorted into a condition bucket.
@@ -191,11 +243,19 @@ func (t target) regionMatches(rest string, byBarcode bool) bool {
 func (t target) editionMatches(raw []string, masked []bool) bool {
 	listed := editionsIn(maskTokens(raw, masked))
 	for e := range listed {
+		if len(t.named) > 0 && editionFiller[e] {
+			continue
+		}
 		if !t.editions[e] && !t.inferred[e] && !strings.Contains(t.fold, " "+e+" ") {
 			return false
 		}
 	}
 	all := pad(raw)
+	for _, w := range t.words {
+		if !strings.Contains(all, " "+w+" ") {
+			return false
+		}
+	}
 	for _, want := range []map[string]bool{t.editions, t.inferred} {
 		for e := range want {
 			if e == "complete" {
@@ -412,6 +472,7 @@ var editionPhrases = map[string]string{
 	" collectors ":           "collectors",
 	" limited ":              "limited",
 	" steelbook ":            "steelbook",
+	" foil ":                 "foil",
 	" deluxe edition ":       "deluxe",
 	" goty ":                 "goty",
 	" game of the year ":     "goty",
@@ -428,6 +489,18 @@ var knownEditions = map[string]bool{
 	"collectors": true, "limited": true, "special": true, "deluxe": true, "goty": true, "steelbook": true,
 	"ultimate": true, "legendary": true, "anniversary": true, "definitive": true, "complete": true,
 	"premium": true, "gold": true, "platinum": true, "enhanced": true, "royal": true,
+}
+
+// editionFiller words don't tell one release from another.
+var editionFiller = map[string]bool{
+	"edition": true, "ed": true, "version": true, "release": true, "case": true, "cover": true, "box": true,
+	"art": true, "variant": true, "textured": true, "games": true, "print": true,
+	"the": true, "a": true, "of": true, "with": true, "and": true, "in": true,
+}
+
+// colorWords are left out by many sellers when the edition has another name.
+var colorWords = map[string]bool{
+	"gold": true, "golden": true, "silver": true, "black": true, "white": true, "red": true, "blue": true, "green": true,
 }
 
 // plainEditions come before "edition" on ordinary copies.

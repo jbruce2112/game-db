@@ -22,6 +22,7 @@ var csvHeader = []string{
 	"created_at",
 	"updated_at",
 	"manual_price",
+	"edition",
 }
 
 func LibraryCSV(items []model.Item) ([]byte, error) {
@@ -45,6 +46,7 @@ func LibraryCSV(items []model.Item) ([]byte, error) {
 			model.FormatTime(it.CreatedAt),
 			model.FormatTime(it.UpdatedAt),
 			fmtDollars(it.ManualPriceCents),
+			deref(it.Edition),
 		}); err != nil {
 			return nil, err
 		}

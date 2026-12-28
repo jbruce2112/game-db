@@ -3,7 +3,7 @@ import Foundation
 enum LibraryCSV {
     static let header = [
         "id", "title", "platform", "region", "completeness", "notes",
-        "igdb_game_id", "igdb_platform_id", "barcode", "created_at", "updated_at", "manual_price",
+        "igdb_game_id", "igdb_platform_id", "barcode", "created_at", "updated_at", "manual_price", "edition",
     ]
 
     static func string(from items: [LibraryItem]) -> String {
@@ -22,6 +22,7 @@ enum LibraryCSV {
                 it.createdAt,
                 it.updatedAt,
                 it.manualPriceCents.map { String(format: "%d.%02d", $0 / 100, $0 % 100) } ?? "",
+                it.edition ?? "",
             ]
             lines.append(row.map(escape).joined(separator: ","))
         }
@@ -89,6 +90,7 @@ enum LibraryCSV {
                     let r = get(row, "region").lowercased()
                     return ["us", "eu", "jp", "au", "other"].contains(r) ? r : nil
                 }(),
+                edition: LibraryItem.normalizedEdition(get(row, "edition")),
                 completeness: {
                     let c = get(row, "completeness").lowercased()
                     return ["loose", "cib", "new"].contains(c) ? c : "unknown"

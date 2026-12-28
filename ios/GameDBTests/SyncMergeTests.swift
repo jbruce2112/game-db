@@ -80,6 +80,27 @@ final class SyncMergeTests: XCTestCase {
         XCTAssertEqual(r.items["a"]?.dirty, false)
     }
 
+    func testEditionIsStoredAndAlwaysSent() throws {
+        var it = game("a")
+        it.edition = "Steelbook"
+        let r = try merge(local: [], changes: [it], snapshot: [it])
+        XCTAssertEqual(r.items["a"]?.edition, "Steelbook")
+        // The server reads a missing key as "too old to know", not as cleared.
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(game("b"))) as? [String: Any]
+        XCTAssertTrue(json?["edition"] is NSNull)
+    }
+
+    func testEditionPicksItsOwnIGDBEntry() throws {
+        let raw = """
+        {"title":"Bloodborne","selected":"","owned":[],"versions":[
+          {"igdb_id":7334,"edition":"","cover_url":null},{"igdb_id":2,"edition":"Game of the Year Edition","cover_url":"https://x/y.jpg"}]}
+        """
+        let v = try JSONDecoder().decode(GameVersions.self, from: Data(raw.utf8))
+        XCTAssertEqual(v.igdbId(for: "game of the year edition"), 2)
+        XCTAssertEqual(v.igdbId(for: "Standard"), 7334)
+        XCTAssertEqual(v.igdbId(for: "Gold foil case"), 7334)
+    }
+
     func testTouchingAlwaysMovesForward() {
         let first = game("a").touching()
         XCTAssertGreaterThan(first.touching().updatedAt, first.updatedAt)

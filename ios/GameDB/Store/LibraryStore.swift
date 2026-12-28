@@ -23,6 +23,8 @@ final class LibraryStore {
         didSet { UserDefaults.standard.set(coverArt.rawValue, forKey: "coverArt") }
     }
     var quotes: [String: PriceQuote] = [:]
+    /// `gameKey`s of games on the shelf in more than one version.
+    private(set) var multipleVersions: Set<String> = []
     var errorMessage: String?
 
     @ObservationIgnored private var db: DatabaseQueue!
@@ -33,7 +35,7 @@ final class LibraryStore {
     var filtered: [LibraryItem] {
         var list = items.filter { ($0.deletedAt ?? "").isEmpty }
         if !query.isEmpty {
-            list = list.filter { $0.title.localizedCaseInsensitiveContains(query) }
+            list = list.filter { "\($0.title) \($0.edition ?? "")".localizedCaseInsensitiveContains(query) }
         }
         if !platformFilter.isEmpty {
             list = list.filter { $0.platform == platformFilter }
@@ -41,7 +43,11 @@ final class LibraryStore {
         if sort == "added" {
             list.sort { $0.createdAt > $1.createdAt }
         } else {
-            list.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+            list.sort {
+                let order = $0.title.localizedCaseInsensitiveCompare($1.title)
+                if order != .orderedSame { return order == .orderedAscending }
+                return ($0.platform, $0.edition ?? "", $0.region ?? "", $0.id) < ($1.platform, $1.edition ?? "", $1.region ?? "", $1.id)
+            }
         }
         return list
     }
@@ -97,6 +103,8 @@ final class LibraryStore {
         items = try db.read { db in
             try LibraryItem.fetchAll(db)
         }
+        var seen = Set<String>()
+        multipleVersions = Set(items.lazy.filter { ($0.deletedAt ?? "").isEmpty }.map(\.gameKey).filter { !seen.insert($0).inserted })
         quotes = try db.read { db in
             let rows = try Row.fetchAll(db, sql: "SELECT * FROM price_quotes")
             var map: [String: PriceQuote] = [:]

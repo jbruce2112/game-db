@@ -7,6 +7,8 @@ export type LibraryItem = {
   platform: string;
   igdb_platform_id: number | null;
   region: Region | null;
+  /** Names the release when it isn't the standard one. */
+  edition: string | null;
   completeness: Completeness;
   notes: string;
   igdb_game_id: number | null;
@@ -79,6 +81,23 @@ export type OwnedCopy = {
   id: string;
   title: string;
   platform: string;
+  region?: Region;
+  edition?: string;
+};
+
+export type GameVersion = {
+  igdb_id: number;
+  /** Empty for the standard release. */
+  edition: string;
+  cover_url: string | null;
+};
+
+export type GameVersions = {
+  title: string;
+  /** The edition that the requested IGDB id stands for. */
+  selected: string;
+  versions: GameVersion[];
+  owned: OwnedCopy[];
 };
 
 export type BarcodeSearch = {
@@ -88,6 +107,7 @@ export type BarcodeSearch = {
   source: string;
   platform_hint?: string;
   platform?: string;
+  edition?: string;
   lookup_error?: string;
   games: SearchGame[];
   owned: OwnedCopy[];

@@ -24,6 +24,7 @@ type writeBody struct {
 	Platform       *string `json:"platform"`
 	IGDBPlatformID *int64  `json:"igdb_platform_id"`
 	Region         *string `json:"region"`
+	Edition        *string `json:"edition"`
 	Completeness   *string `json:"completeness"`
 	Notes          *string `json:"notes"`
 	IGDBGameID     *int64  `json:"igdb_game_id"`
@@ -312,6 +313,9 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 	if body.Region != nil {
 		item.Region = model.NormalizeRegion(*body.Region)
 	}
+	if body.Edition != nil {
+		item.Edition = model.NormalizeEdition(*body.Edition)
+	}
 	if body.IGDBPlatformID != nil {
 		item.IGDBPlatformID = body.IGDBPlatformID
 	}
@@ -399,7 +403,7 @@ func (h *Handler) snapshotFromIGDB(r *http.Request, item *model.Item, gameID int
 			}
 		}
 	}
-	if item.Platform == "" && len(game.Platforms) > 0 {
+	if item.Platform == "" && body.Platform == nil && len(game.Platforms) > 0 {
 		item.Platform = game.Platforms[0].Name
 		id := game.Platforms[0].ID
 		item.IGDBPlatformID = &id
@@ -470,6 +474,22 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 			item.Region = model.NormalizeRegion(*body.Region)
 		}
 	}
+	if body.Edition != nil {
+		item.Edition = model.NormalizeEdition(*body.Edition)
+	}
+	if body.IGDBGameID != nil && *body.IGDBGameID > 0 && (item.IGDBGameID == nil || *item.IGDBGameID != *body.IGDBGameID) {
+		item.IGDBGameID = body.IGDBGameID
+		match, err := h.store.BoxMatch(r.Context(), item.ID)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if !match.Chosen() {
+			// The cover belongs to the old entry; the backfill fetches the new one.
+			item.CoverID = nil
+			item.CoverURL = nil
+		}
+	}
 	if body.ManualPriceCents != nil {
 		cents, err := model.ParseManualPrice(body.ManualPriceCents)
 		if err != nil {
@@ -514,6 +534,7 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.KickPriceBackfill()
+	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.decorateBoxCover(r.Context(), &out)
 	writeJSON(w, http.StatusOK, out)

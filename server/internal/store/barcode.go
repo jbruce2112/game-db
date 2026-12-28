@@ -13,6 +13,8 @@ type OwnedCopy struct {
 	ID       string `json:"id"`
 	Title    string `json:"title"`
 	Platform string `json:"platform"`
+	Region   string `json:"region,omitempty"`
+	Edition  string `json:"edition,omitempty"`
 }
 
 func (s *Store) ListByBarcodes(ctx context.Context, codes []string) ([]OwnedCopy, error) {
@@ -25,9 +27,27 @@ func (s *Store) ListByBarcodes(ctx context.Context, codes []string) ([]OwnedCopy
 		placeholders[i] = "?"
 		args[i] = c
 	}
-	q := `SELECT id, title, platform FROM library_items
+	q := `SELECT id, title, platform, COALESCE(region, ''), COALESCE(edition, '') FROM library_items
 		WHERE deleted_at IS NULL AND barcode IN (` + strings.Join(placeholders, ",") + `)
 		ORDER BY created_at`
+	return s.ownedCopies(ctx, q, args...)
+}
+
+// ListByIGDBGames finds the copies linked to any of the given IGDB entries.
+func (s *Store) ListByIGDBGames(ctx context.Context, ids []int64) ([]OwnedCopy, error) {
+	if len(ids) == 0 {
+		return []OwnedCopy{}, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	return s.ownedCopies(ctx, `SELECT id, title, platform, COALESCE(region, ''), COALESCE(edition, '') FROM library_items
+		WHERE deleted_at IS NULL AND igdb_game_id IN (?`+strings.Repeat(",?", len(ids)-1)+`)
+		ORDER BY platform, created_at`, args...)
+}
+
+func (s *Store) ownedCopies(ctx context.Context, q string, args ...any) ([]OwnedCopy, error) {
 	rows, err := s.DB.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -36,7 +56,7 @@ func (s *Store) ListByBarcodes(ctx context.Context, codes []string) ([]OwnedCopy
 	out := []OwnedCopy{}
 	for rows.Next() {
 		var o OwnedCopy
-		if err := rows.Scan(&o.ID, &o.Title, &o.Platform); err != nil {
+		if err := rows.Scan(&o.ID, &o.Title, &o.Platform, &o.Region, &o.Edition); err != nil {
 			return nil, err
 		}
 		out = append(out, o)

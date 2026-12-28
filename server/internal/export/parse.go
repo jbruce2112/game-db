@@ -85,6 +85,7 @@ func ParseLibraryCSV(data []byte) ([]model.Item, error) {
 			Title:            title,
 			Platform:         platform,
 			Region:           model.NormalizeRegion(getNamed(rec, "region")),
+			Edition:          model.NormalizeEdition(getNamed(rec, "edition")),
 			Completeness:     model.NormalizeCompleteness(getNamed(rec, "completeness", "complete")),
 			Notes:            getNamed(rec, "notes"),
 			IGDBGameID:       parseInt64(getNamed(rec, "igdb_game_id")),

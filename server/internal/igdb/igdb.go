@@ -125,6 +125,107 @@ func (c *Client) Game(ctx context.Context, id int64) (Game, error) {
 	return raw[0].toGame(), nil
 }
 
+// Version is one release of a game: the standard one, whose Edition is empty,
+// or an edition with an IGDB entry of its own.
+type Version struct {
+	GameID    int64      `json:"igdb_id"`
+	Edition   string     `json:"edition"`
+	CoverURL  *string    `json:"cover_url"`
+	Platforms []Platform `json:"-"`
+}
+
+type GameVersions struct {
+	Game     Game
+	Selected string // the edition that the requested id stands for
+	Versions []Version
+	GameIDs  []int64 // every IGDB entry of the family
+}
+
+type igdbVersion struct {
+	igdbGame
+	VersionParent int64  `json:"version_parent"`
+	VersionTitle  string `json:"version_title"`
+}
+
+// Versions lists the physical editions IGDB knows for a game. id may be the
+// game itself or one of its editions.
+func (c *Client) Versions(ctx context.Context, id int64) (GameVersions, error) {
+	family := func(root int64) ([]igdbVersion, error) {
+		var raw []igdbVersion
+		err := c.post(ctx, "/games", fmt.Sprintf(
+			`fields name,summary,cover.image_id,platforms.id,platforms.name,first_release_date,version_parent,version_title; where id = %d | version_parent = %d; sort first_release_date asc; limit 100;`,
+			root, root), &raw)
+		return raw, err
+	}
+	find := func(raw []igdbVersion, id int64) *igdbVersion {
+		for i := range raw {
+			if raw[i].ID == id {
+				return &raw[i]
+			}
+		}
+		return nil
+	}
+	raw, err := family(id)
+	if err != nil {
+		return GameVersions{}, err
+	}
+	main := find(raw, id)
+	if main != nil && main.VersionParent > 0 {
+		all, err := family(main.VersionParent)
+		if err != nil {
+			return GameVersions{}, err
+		}
+		if parent := find(all, main.VersionParent); parent != nil {
+			raw, main = all, parent
+		}
+	}
+	if main == nil {
+		return GameVersions{}, fmt.Errorf("igdb game %d not found", id)
+	}
+	game := main.toGame()
+	out := GameVersions{
+		Game:     game,
+		GameIDs:  []int64{game.ID},
+		Versions: []Version{{GameID: game.ID, CoverURL: game.CoverURL, Platforms: game.Platforms}},
+	}
+	seen := map[string]bool{}
+	for _, v := range raw {
+		if v.ID == game.ID {
+			continue
+		}
+		out.GameIDs = append(out.GameIDs, v.ID)
+		g := v.toGame()
+		edition := strings.TrimSpace(v.VersionTitle)
+		if edition == "" {
+			edition = editionFromName(g.Name, game.Name)
+		}
+		if v.ID == id {
+			out.Selected = edition
+		}
+		key := strings.ToLower(edition)
+		if edition == "" || seen[key] || (strings.Contains(key, "digital") && v.ID != id) {
+			continue
+		}
+		seen[key] = true
+		ver := Version{GameID: g.ID, Edition: edition, CoverURL: g.CoverURL, Platforms: g.Platforms}
+		if ver.CoverURL == nil {
+			// Better the game's usual cover than none.
+			ver.GameID, ver.CoverURL = game.ID, game.CoverURL
+		}
+		out.Versions = append(out.Versions, ver)
+	}
+	return out, nil
+}
+
+// editionFromName is what an edition's name adds to the game's: "Bloodborne:
+// Game of the Year Edition" is the "Game of the Year Edition".
+func editionFromName(name, game string) string {
+	if len(name) > len(game) && strings.EqualFold(name[:len(game)], game) {
+		return strings.TrimSpace(strings.TrimLeft(name[len(game):], " :-–—"))
+	}
+	return strings.TrimSpace(name)
+}
+
 func (c *Client) Platforms(ctx context.Context) ([]Platform, error) {
 	typeIDs, err := c.consoleLikePlatformTypeIDs(ctx)
 	if err != nil {
