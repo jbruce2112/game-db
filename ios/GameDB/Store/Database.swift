@@ -93,6 +93,9 @@ enum AppDatabase {
         migrator.registerMigration("v6-manual-price") { db in
             try db.execute(sql: "ALTER TABLE library_items ADD COLUMN manual_price_cents INTEGER")
         }
+        migrator.registerMigration("v7-edition") { db in
+            try db.execute(sql: "ALTER TABLE library_items ADD COLUMN edition TEXT")
+        }
         return migrator
     }
 }

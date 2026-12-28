@@ -8,6 +8,8 @@ struct AddGameView: View {
     @State private var title = ""
     @State private var platform = ""
     @State private var region = "us"
+    @State private var edition = ""
+    @State private var versions: GameVersions?
     @State private var completeness = ""
     @State private var notes = ""
     @State private var barcode = ""
@@ -92,15 +94,16 @@ struct AddGameView: View {
                     initialPicked: picked,
                     initialTitle: title,
                     initialPlatform: platform,
+                    hintedEdition: barcodeResult?.edition ?? "",
                     onCancel: {
                         keepScanning = false
                         showReview = false
                     },
-                    onSaveIGDB: { game, platformId, notes in
-                        try await addFromIGDB(game, platformId: platformId, notes: notes)
+                    onSaveIGDB: { game, platformId, notes, edition, versions in
+                        try await addFromIGDB(game, platformId: platformId, notes: notes, edition: edition, versions: versions)
                     },
-                    onSaveManual: { title, platform, notes in
-                        persistManual(title: title, platform: platform, notes: notes)
+                    onSaveManual: { title, platform, notes, edition in
+                        persistManual(title: title, platform: platform, notes: notes, edition: edition)
                     },
                     onSaved: { name in
                         addedFromReview = true
@@ -195,6 +198,15 @@ struct AddGameView: View {
                     }
                     .onAppear { selectPlatform(picked) }
                 }
+                EditionFields(
+                    edition: $edition, versions: $versions, gameId: picked.igdbId,
+                    platformId: resolvedPlatformId(picked), adoptSelected: true
+                )
+                if let owned = versions?.owned, !owned.isEmpty {
+                    Text("On the shelf: " + owned.map(\.label).joined(separator: ", "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 regionCompleteness
                 Button("Add to library") { Task { await addFromIGDBPicked() } }
                     .disabled(!Self.completenessChosen(completeness))
@@ -208,6 +220,7 @@ struct AddGameView: View {
                 ForEach(results) { game in
                     Button {
                         picked = game
+                        edition = ""
                         selectPlatform(game)
                     } label: {
                         HStack {
@@ -237,6 +250,7 @@ struct AddGameView: View {
             TextField("Platform", text: $platform)
             TextField("Barcode", text: $barcode)
                 .keyboardType(.numberPad)
+            EditionFields(edition: $edition, versions: .constant(nil))
             regionCompleteness
             TextField("Notes", text: $notes, axis: .vertical)
             Button("Add to library") { addManual(title: title, platform: platform, notes: notes) }
@@ -246,14 +260,7 @@ struct AddGameView: View {
 
     private var regionCompleteness: some View {
         Group {
-            Picker("Region", selection: $region) {
-                Text("—").tag("")
-                Text("US").tag("us")
-                Text("EU").tag("eu")
-                Text("JP").tag("jp")
-                Text("AU").tag("au")
-                Text("Other").tag("other")
-            }
+            RegionPicker(region: $region)
             Picker("Completeness", selection: $completeness) {
                 Text("Select…").tag("")
                 Text("Loose").tag("loose")
@@ -261,6 +268,10 @@ struct AddGameView: View {
                 Text("New / sealed").tag("new")
             }
         }
+    }
+
+    static func addedName(_ name: String, edition: String) -> String {
+        LibraryItem.normalizedEdition(edition).map { "\(name) (\($0))" } ?? name
     }
 
     static func completenessChosen(_ value: String) -> Bool {
@@ -303,6 +314,7 @@ struct AddGameView: View {
         do {
             results = try await store.api.search(q: search)
             picked = nil
+            edition = ""
             pickPlatform = ""
         } catch {
             self.error = error.localizedDescription
@@ -362,11 +374,11 @@ struct AddGameView: View {
     }
 
     private func addManual(title: String, platform: String, notes: String) {
-        persistManual(title: title, platform: platform, notes: notes)
+        persistManual(title: title, platform: platform, notes: notes, edition: edition)
         didAdd(title)
     }
 
-    private func persistManual(title: String, platform: String, notes: String) {
+    private func persistManual(title: String, platform: String, notes: String, edition: String) {
         guard Self.completenessChosen(completeness) else { return }
         let code = digits(barcode)
         let item = LibraryItem.newLocal(
@@ -375,7 +387,8 @@ struct AddGameView: View {
             region: region.isEmpty ? nil : region,
             completeness: completeness,
             notes: notes,
-            barcode: code.isEmpty ? nil : code
+            barcode: code.isEmpty ? nil : code,
+            edition: edition
         )
         try? store.add(item)
     }
@@ -383,25 +396,27 @@ struct AddGameView: View {
     private func addFromIGDBPicked() async {
         guard let picked else { return }
         do {
-            try await addFromIGDB(picked, platformId: resolvedPlatformId(picked), notes: notes)
-            didAdd(picked.name)
+            try await addFromIGDB(picked, platformId: resolvedPlatformId(picked), notes: notes, edition: edition, versions: versions)
+            didAdd(Self.addedName(versions?.title ?? picked.name, edition: edition))
         } catch {
             self.error = error.localizedDescription
         }
     }
 
-    private func addFromIGDB(_ game: SearchGame, platformId: Int64?, notes: String) async throws {
+    private func addFromIGDB(_ game: SearchGame, platformId: Int64?, notes: String, edition: String, versions: GameVersions?) async throws {
         let code = tab == 1 ? "" : digits(barcode)
-        let request = [String(game.igdbId), platformId.map(String.init) ?? "", region, completeness, code]
+        let request = [String(game.igdbId), platformId.map(String.init) ?? "", region, completeness, code, edition]
         let id = unconfirmedAdd?.request == request ? unconfirmedAdd!.id : UUID().uuidString.lowercased()
         unconfirmedAdd = (id, request)
         var item = try await store.api.createFromIGDB(
-            gameId: game.igdbId,
+            gameId: versions?.igdbId(for: edition) ?? game.igdbId,
             platformId: platformId,
             region: region.isEmpty ? nil : region,
             completeness: completeness,
             barcode: code.isEmpty ? nil : code,
             notes: notes,
+            title: versions?.title,
+            edition: LibraryItem.normalizedEdition(edition),
             id: id
         )
         unconfirmedAdd = nil
@@ -423,6 +438,8 @@ struct AddGameView: View {
         title = ""
         platform = ""
         notes = ""
+        edition = ""
+        versions = nil
     }
 
     private func didAdd(_ name: String) {
@@ -449,6 +466,7 @@ private struct ScanReviewSheet: View {
     let platformHint: String?
     let lookupError: String?
     let coverBase: String
+    let hintedEdition: String
     @Binding var region: String
     @Binding var completeness: String
     @State private var picked: SearchGame?
@@ -456,12 +474,14 @@ private struct ScanReviewSheet: View {
     @State private var title: String
     @State private var platform: String
     @State private var notes: String = ""
+    @State private var edition: String
+    @State private var versions: GameVersions?
     @State private var saving = false
     @State private var error: String?
 
     var onCancel: () -> Void
-    var onSaveIGDB: (SearchGame, Int64?, String) async throws -> Void
-    var onSaveManual: (String, String, String) -> Void
+    var onSaveIGDB: (SearchGame, Int64?, String, String, GameVersions?) async throws -> Void
+    var onSaveManual: (String, String, String, String) -> Void
     var onSaved: (String) -> Void
 
     init(
@@ -477,9 +497,10 @@ private struct ScanReviewSheet: View {
         initialPicked: SearchGame?,
         initialTitle: String,
         initialPlatform: String,
+        hintedEdition: String,
         onCancel: @escaping () -> Void,
-        onSaveIGDB: @escaping (SearchGame, Int64?, String) async throws -> Void,
-        onSaveManual: @escaping (String, String, String) -> Void,
+        onSaveIGDB: @escaping (SearchGame, Int64?, String, String, GameVersions?) async throws -> Void,
+        onSaveManual: @escaping (String, String, String, String) -> Void,
         onSaved: @escaping (String) -> Void
     ) {
         self.barcode = barcode
@@ -498,6 +519,8 @@ private struct ScanReviewSheet: View {
         _picked = State(initialValue: initialPicked ?? games.first)
         _title = State(initialValue: initialTitle)
         _platform = State(initialValue: initialPlatform)
+        self.hintedEdition = hintedEdition
+        _edition = State(initialValue: Self.startingEdition(hintedEdition, for: initialPicked ?? games.first))
         if let game = initialPicked ?? games.first {
             let id = Self.preferredPlatform(game, hint: platformHint)
             _pickPlatform = State(initialValue: id == 0 ? "" : String(id))
@@ -517,7 +540,7 @@ private struct ScanReviewSheet: View {
                 if !owned.isEmpty {
                     Section("Already on the shelf") {
                         ForEach(owned) { copy in
-                            Text("\(copy.title) · \(copy.platform)")
+                            Text(copy.label)
                         }
                         Text("You can still add another copy.")
                             .font(.caption)
@@ -553,6 +576,7 @@ private struct ScanReviewSheet: View {
                             ForEach(games) { game in
                                 Button {
                                     self.picked = game
+                                    edition = Self.startingEdition(hintedEdition, for: game)
                                     let id = Self.preferredPlatform(game, hint: platformHint)
                                     pickPlatform = id == 0 ? "" : String(id)
                                 } label: {
@@ -583,14 +607,11 @@ private struct ScanReviewSheet: View {
                     }
                 }
                 Section {
-                    Picker("Region", selection: $region) {
-                        Text("—").tag("")
-                        Text("US").tag("us")
-                        Text("EU").tag("eu")
-                        Text("JP").tag("jp")
-                        Text("AU").tag("au")
-                        Text("Other").tag("other")
-                    }
+                    EditionFields(
+                        edition: $edition, versions: $versions, gameId: picked?.igdbId,
+                        platformId: picked.flatMap(resolvedPlatformId), adoptSelected: true
+                    )
+                    RegionPicker(region: $region)
                     Picker("Completeness", selection: $completeness) {
                         Text("Select…").tag("")
                         Text("Loose").tag("loose")
@@ -667,11 +688,11 @@ private struct ScanReviewSheet: View {
         defer { saving = false }
         do {
             if let picked {
-                try await onSaveIGDB(picked, resolvedPlatformId(picked), notes)
-                onSaved(picked.name)
+                try await onSaveIGDB(picked, resolvedPlatformId(picked), notes, edition, versions)
+                onSaved(AddGameView.addedName(versions?.title ?? picked.name, edition: edition))
             } else {
-                onSaveManual(title, platform, notes)
-                onSaved(title)
+                onSaveManual(title, platform, notes, edition)
+                onSaved(AddGameView.addedName(title, edition: edition))
             }
         } catch {
             self.error = error.localizedDescription
@@ -683,6 +704,11 @@ private struct ScanReviewSheet: View {
             return id
         }
         return game.platforms.first?.id
+    }
+
+    /// The barcode's edition, unless the game's own name already says it.
+    private static func startingEdition(_ hint: String, for game: SearchGame?) -> String {
+        game?.name.localizedCaseInsensitiveContains(hint) == true ? "" : hint
     }
 
     static func preferredPlatform(_ game: SearchGame, hint: String?) -> Int64 {

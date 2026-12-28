@@ -105,6 +105,16 @@ final class APIClient {
         return try JSONDecoder().decode(SearchEnvelope.self, from: data).games
     }
 
+    func versions(gameId: Int64, platformId: Int64?) async throws -> GameVersions {
+        var comps = URLComponents(url: try url("/v1/games/\(gameId)/versions"), resolvingAgainstBaseURL: false)!
+        if let platformId {
+            comps.queryItems = [URLQueryItem(name: "platform", value: String(platformId))]
+        }
+        let (data, resp) = try await session.data(for: try request(url: comps.url!, method: "GET"))
+        try throwIfNeeded(resp, data: data)
+        return try JSONDecoder().decode(GameVersions.self, from: data)
+    }
+
     func checkPrice(title: String, platform: String, barcode: String?) async throws -> PriceCheckResult {
         var comps = URLComponents(url: try url("/v1/prices/check"), resolvingAgainstBaseURL: false)!
         var items: [URLQueryItem] = []
@@ -118,7 +128,7 @@ final class APIClient {
         return try PriceCheckResult.decode(from: data)
     }
 
-    func createFromIGDB(gameId: Int64, platformId: Int64?, region: String?, completeness: String, barcode: String? = nil, notes: String = "", id: String) async throws -> LibraryItem {
+    func createFromIGDB(gameId: Int64, platformId: Int64?, region: String?, completeness: String, barcode: String? = nil, notes: String = "", title: String? = nil, platform: String? = nil, edition: String? = nil, id: String) async throws -> LibraryItem {
         struct Body: Codable {
             var id: String
             var notes: String
@@ -127,16 +137,20 @@ final class APIClient {
             var region: String?
             var completeness: String
             var barcode: String?
+            var title: String?
+            var platform: String?
+            var edition: String?
             enum CodingKeys: String, CodingKey {
                 case igdbGameId = "igdb_game_id"
                 case igdbPlatformId = "igdb_platform_id"
-                case id, notes, region, completeness, barcode
+                case id, notes, region, completeness, barcode, title, platform, edition
             }
         }
         var req = try request(path: "/v1/library", method: "POST")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONEncoder().encode(Body(
-            id: id, notes: notes, igdbGameId: gameId, igdbPlatformId: platformId, region: region, completeness: completeness, barcode: barcode
+            id: id, notes: notes, igdbGameId: gameId, igdbPlatformId: platformId, region: region, completeness: completeness, barcode: barcode,
+            title: title, platform: platform, edition: edition
         ))
         let (data, resp) = try await session.data(for: req)
         try throwIfNeeded(resp, data: data)

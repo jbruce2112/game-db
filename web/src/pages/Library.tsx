@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { CoverImage } from "../CoverImage";
 import { api, formatAdded, formatUSD, valueCents } from "../api";
 import { useCoverArt } from "../coverArt";
+import { gameKey, versionLabel } from "../versions";
 import type { LibraryItem } from "../types";
 
 export default function Library({
@@ -43,11 +44,23 @@ export default function Library({
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [allItems]);
 
+  // Games on the shelf in more than one version, whose cards also show the region.
+  const multiple = useMemo(() => {
+    const seen = new Set<string>();
+    const out = new Set<string>();
+    for (const item of allItems) {
+      const key = gameKey(item);
+      if (seen.has(key)) out.add(key);
+      seen.add(key);
+    }
+    return out;
+  }, [allItems]);
+
   const items = useMemo(() => {
     const query = q.trim().toLowerCase();
     return allItems.filter((item) => {
       if (platform && item.platform !== platform) return false;
-      if (query && !item.title.toLowerCase().includes(query)) return false;
+      if (query && !`${item.title} ${item.edition ?? ""}`.toLowerCase().includes(query)) return false;
       return true;
     });
   }, [allItems, platform, q]);
@@ -237,7 +250,7 @@ export default function Library({
             <ul className="mt-6 grid grid-cols-2 items-start gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {items.map((item) => (
                 <li key={item.id}>
-                  <CoverCard item={item} />
+                  <CoverCard item={item} version={versionLabel(item, multiple.has(gameKey(item)))} />
                 </li>
               ))}
             </ul>
@@ -255,7 +268,7 @@ export default function Library({
                       <div className="truncate font-medium">{item.title}</div>
                       <div className="text-sm text-[#9aa3b2]">
                         {item.platform}
-                        {item.region ? ` · ${item.region.toUpperCase()}` : ""}
+                        {versionLabel(item) ? ` · ${versionLabel(item)}` : ""}
                         {` · ${item.completeness}`}
                         {formatAdded(item.created_at) ? ` · ${formatAdded(item.created_at)}` : ""}
                         {formatUSD(valueCents(item)) ? ` · ${formatUSD(valueCents(item))}` : ""}
@@ -356,13 +369,18 @@ function saveSort(sort: string) {
   }
 }
 
-function CoverCard({ item }: { item: LibraryItem }) {
+function CoverCard({ item, version }: { item: LibraryItem; version: string }) {
   return (
     <Link to={`/game/${item.id}`} className="group block">
       <CoverImage item={item} layout="grid" />
       <div className="mt-2 truncate text-sm font-medium group-hover:text-[#e2b14a]">
         {item.title}
       </div>
+      {version && (
+        <div className="truncate text-xs text-[#e8eaef]" title={version}>
+          {version}
+        </div>
+      )}
       <div className="truncate text-xs text-[#9aa3b2]">{item.platform}</div>
       {formatAdded(item.created_at) && (
         <div className="truncate text-xs text-[#9aa3b2]">{formatAdded(item.created_at)}</div>

@@ -7,6 +7,8 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
     var platform: String
     var igdbPlatformId: Int64?
     var region: String?
+    /// Names the release when it isn't the standard one.
+    var edition: String? = nil
     var completeness: String
     var notes: String
     var igdbGameId: Int64?
@@ -22,7 +24,7 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
     var dirty: Bool
     var value: PriceQuote?
 
-    static func newLocal(title: String, platform: String, region: String?, completeness: String, notes: String, barcode: String? = nil) -> LibraryItem {
+    static func newLocal(title: String, platform: String, region: String?, completeness: String, notes: String, barcode: String? = nil, edition: String = "") -> LibraryItem {
         let now = Self.now()
         return LibraryItem(
             id: UUID().uuidString.lowercased(),
@@ -30,6 +32,7 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
             platform: platform,
             igdbPlatformId: nil,
             region: region,
+            edition: normalizedEdition(edition),
             completeness: completeness,
             notes: notes,
             igdbGameId: nil,
@@ -50,6 +53,28 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
         RFC3339.string(Date())
     }
 
+    /// The standard release is nil, as on the server.
+    static func normalizedEdition(_ raw: String) -> String? {
+        let s = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return ["", "standard", "standard edition", "standard release", "regular edition"].contains(s.lowercased()) ? nil : s
+    }
+
+    /// "Game of the Year Edition · EU / UK", or "" for a plain copy.
+    func versionLabel(showRegion: Bool) -> String {
+        [edition, showRegion ? region.map(Self.regionName) : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    static func regionName(_ code: String) -> String {
+        switch code {
+        case "eu": "EU / UK"
+        case "other": "Other"
+        default: code.uppercased()
+        }
+    }
+
+    /// The same for copies that differ only by version.
+    var gameKey: String { "\(title.lowercased())|\(platform.lowercased())" }
+
     func priceCents(quote: PriceQuote?) -> Int? {
         manualPriceCents ?? quote?.cents(for: completeness)
     }
@@ -67,7 +92,7 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
 
 extension LibraryItem: Codable {
     enum CodingKeys: String, CodingKey {
-        case id, title, platform, region, completeness, notes
+        case id, title, platform, region, edition, completeness, notes
         case igdbPlatformId = "igdb_platform_id"
         case igdbGameId = "igdb_game_id"
         case coverId = "cover_id"
@@ -88,6 +113,7 @@ extension LibraryItem: Codable {
         platform = try c.decode(String.self, forKey: .platform)
         igdbPlatformId = try c.decodeIfPresent(Int64.self, forKey: .igdbPlatformId)
         region = try c.decodeIfPresent(String.self, forKey: .region)
+        edition = try c.decodeIfPresent(String.self, forKey: .edition)
         completeness = try c.decodeIfPresent(String.self, forKey: .completeness) ?? "unknown"
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
         igdbGameId = try c.decodeIfPresent(Int64.self, forKey: .igdbGameId)
@@ -128,7 +154,12 @@ extension LibraryItem: Codable {
         } else {
             try c.encodeNil(forKey: .barcode)
         }
-        // Always sent: the server keeps its price when the key is missing.
+        // These two are always sent: the server keeps its own when the key is missing.
+        if let edition {
+            try c.encode(edition, forKey: .edition)
+        } else {
+            try c.encodeNil(forKey: .edition)
+        }
         if let manualPriceCents {
             try c.encode(manualPriceCents, forKey: .manualPriceCents)
         } else {
@@ -150,6 +181,7 @@ extension LibraryItem: FetchableRecord, PersistableRecord {
         platform = row["platform"]
         igdbPlatformId = row["igdb_platform_id"]
         region = row["region"]
+        edition = row["edition"]
         completeness = row["completeness"]
         notes = row["notes"]
         igdbGameId = row["igdb_game_id"]
@@ -172,6 +204,7 @@ extension LibraryItem: FetchableRecord, PersistableRecord {
         container["platform"] = platform
         container["igdb_platform_id"] = igdbPlatformId
         container["region"] = region
+        container["edition"] = edition
         container["completeness"] = completeness
         container["notes"] = notes
         container["igdb_game_id"] = igdbGameId
@@ -227,6 +260,7 @@ struct BarcodeSearch: Codable {
     var source: String?
     var platformHint: String?
     var platform: String?
+    var edition: String?
     var lookupError: String?
     var games: [SearchGame]
     var owned: [OwnedCopy]
@@ -235,7 +269,7 @@ struct BarcodeSearch: Codable {
         case barcode, query, source, games, owned
         case productTitle = "product_title"
         case platformHint = "platform_hint"
-        case platform
+        case platform, edition
         case lookupError = "lookup_error"
     }
 
@@ -247,6 +281,7 @@ struct BarcodeSearch: Codable {
         source = try c.decodeIfPresent(String.self, forKey: .source)
         platformHint = try c.decodeIfPresent(String.self, forKey: .platformHint)
         platform = try c.decodeIfPresent(String.self, forKey: .platform)
+        edition = try c.decodeIfPresent(String.self, forKey: .edition)
         lookupError = try c.decodeIfPresent(String.self, forKey: .lookupError)
         games = try c.decodeIfPresent([SearchGame].self, forKey: .games) ?? []
         owned = try c.decodeIfPresent([OwnedCopy].self, forKey: .owned) ?? []
@@ -257,6 +292,41 @@ struct OwnedCopy: Codable, Identifiable {
     var id: String
     var title: String
     var platform: String
+    var region: String?
+    var edition: String?
+
+    var label: String {
+        [title, platform, edition ?? "Standard", region.map(LibraryItem.regionName)].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// The releases of one game to choose from, and the copies already owned.
+struct GameVersions: Codable {
+    struct Version: Codable, Identifiable {
+        var id: String { edition }
+        var igdbId: Int64
+        /// Empty for the standard release.
+        var edition: String
+        var coverUrl: String?
+
+        enum CodingKeys: String, CodingKey {
+            case igdbId = "igdb_id"
+            case edition
+            case coverUrl = "cover_url"
+        }
+    }
+
+    var title: String
+    /// The edition that the requested IGDB id stands for.
+    var selected: String
+    var versions: [Version]
+    var owned: [OwnedCopy]
+
+    /// The IGDB entry for an edition, or the game's own when IGDB has none.
+    func igdbId(for edition: String) -> Int64? {
+        let wanted = (LibraryItem.normalizedEdition(edition) ?? "").lowercased()
+        return (versions.first { $0.edition.lowercased() == wanted } ?? versions.first { $0.edition.isEmpty })?.igdbId
+    }
 }
 
 enum RFC3339 {

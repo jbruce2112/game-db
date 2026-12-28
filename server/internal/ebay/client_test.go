@@ -82,7 +82,7 @@ func TestQuoteSortsNoisyListings(t *testing.T) {
 		{"Super Mario Sunshine GameCube Japan CIB", "3000", "15.00"},
 		{"Super Mario Sunshine lot of 10 GameCube", "3000", "5.00"},
 	})
-	q, err := c.Quote(context.Background(), "Super Mario Sunshine", "Nintendo GameCube", "us", "")
+	q, err := c.Quote(context.Background(), "Super Mario Sunshine", "Nintendo GameCube", "us", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestQuoteLearnsEditionFromBarcode(t *testing.T) {
 		{"Halo 3 Xbox 360 CIB", "3000", "7.00"},
 		{"Halo 3 Xbox 360 CIB", "3000", "7.00"},
 	})
-	q, err := c.Quote(context.Background(), "Halo 3", "Xbox 360", "", "882224444477")
+	q, err := c.Quote(context.Background(), "Halo 3", "Xbox 360", "", "", "882224444477")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,6 +184,38 @@ func TestClassify(t *testing.T) {
 	}
 	if _, ok := newTarget("Okami", "PlayStation 2", "").classify(listing{Title: "Okami PS2 CIB", Variations: true}, false); ok {
 		t.Error("multi-item listing accepted")
+	}
+}
+
+func TestEditionField(t *testing.T) {
+	const zelda, sw2 = "The Legend of Zelda: Ocarina of Time", "Nintendo Switch 2"
+	for _, tc := range []struct {
+		title, platform, region, edition, listing string
+		want                                      bool
+	}{
+		{zelda, sw2, "us", "", "Zelda Ocarina of Time Nintendo Switch 2 CIB", true},
+		{zelda, sw2, "us", "", "Zelda Ocarina of Time Switch 2 Foil Cover CIB", false},
+		{zelda, sw2, "us", "Gold foil case", "Zelda Ocarina of Time Switch 2 Foil Cover Edition CIB", true},
+		{zelda, sw2, "us", "Gold foil case", "Zelda Ocarina of Time Nintendo Switch 2 CIB", false},
+		{"Bloodborne", "PlayStation 4", "eu", "Game of the Year Edition", "Bloodborne GOTY PS4 PAL CIB", true},
+		{"Bloodborne", "PlayStation 4", "eu", "Game of the Year Edition", "Bloodborne PS4 PAL CIB", false},
+		{"Bloodborne", "PlayStation 4", "us", "", "Bloodborne GOTY PS4 CIB", false},
+		{"Bioshock Infinite", "PlayStation 3", "us", "Collector's Edition", "Bioshock Infinite Collectors Edition PS3 CIB", true},
+		{"Breath of the Wild", "Nintendo Switch", "us", "Master Edition", "Breath of the Wild Master Edition Switch CIB", true},
+		{"Breath of the Wild", "Nintendo Switch", "us", "Master Edition", "Breath of the Wild Special Edition Switch CIB", false},
+		{"Celeste", "Nintendo Switch", "us", "Limited Run Games", "Celeste Limited Run Games Switch CIB", true},
+		{"Tetris", "Game Boy", "us", "Gold", "Tetris Gameboy boxed", false},
+	} {
+		tg := newTarget(tc.title, tc.platform, tc.region)
+		tg.addEdition(tc.edition)
+		if _, ok := tg.classify(listing{Title: tc.listing, ConditionID: "3000"}, false); ok != tc.want {
+			t.Errorf("%s [%s]: %q = %v, want %v", tc.title, tc.edition, tc.listing, ok, tc.want)
+		}
+	}
+	tg := newTarget(zelda, sw2, "us")
+	tg.addEdition("Gold foil case")
+	if q := tg.query("Ocarina of Time", sw2); q != "Ocarina of Time Nintendo Switch 2 foil" {
+		t.Errorf("query %q", q)
 	}
 }
 

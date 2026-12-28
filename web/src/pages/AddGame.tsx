@@ -1,13 +1,17 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import BarcodeScanner, { canScanBarcode } from "../BarcodeScanner";
-import type { Completeness, Region, SearchGame } from "../types";
+import { EditionInput, VersionPicker, ownedLabel, regionNames, useVersions } from "../versions";
+import type { Completeness, LibraryItem, Region, SearchGame } from "../types";
 
 export default function AddGame({ igdb }: { igdb: boolean }) {
   const [tab, setTab] = useState<"search" | "barcode" | "manual">(igdb ? "search" : "barcode");
   const [session, setSession] = useState({ count: 0, last: "" });
+
+  const [params, setParams] = useSearchParams();
+  const versionOf = params.get("version_of");
 
   function noteAdded(name: string) {
     setSession((s) => ({ count: s.count + 1, last: name }));
@@ -25,44 +29,102 @@ export default function AddGame({ igdb }: { igdb: boolean }) {
           {session.count > 1 ? ` · ${session.count} this session` : ""}
         </p>
       )}
-      <div className="mt-4 flex gap-2 text-sm">
-        <button
-          disabled={!igdb}
-          onClick={() => setTab("search")}
-          className={`rounded-lg px-3 py-1.5 ${tab === "search" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
-        >
-          Search
-        </button>
-        <button
-          onClick={() => setTab("barcode")}
-          className={`rounded-lg px-3 py-1.5 ${tab === "barcode" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
-        >
-          Barcode
-        </button>
-        <button
-          onClick={() => setTab("manual")}
-          className={`rounded-lg px-3 py-1.5 ${tab === "manual" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
-        >
-          Manual
-        </button>
-      </div>
-      {!igdb && (
-        <p className="mt-3 text-sm text-[#9aa3b2]">
-          Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET on the server to enable search. Barcode lookup still
-          fills a product title when the catalog knows the UPC.
-        </p>
+      {versionOf ? (
+        <AddVersion key={versionOf} id={versionOf} igdb={igdb} onAdded={noteAdded} onCancel={() => setParams({})} />
+      ) : (
+        <>
+          <div className="mt-4 flex gap-2 text-sm">
+            <button
+              disabled={!igdb}
+              onClick={() => setTab("search")}
+              className={`rounded-lg px-3 py-1.5 ${tab === "search" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+            >
+              Search
+            </button>
+            <button
+              onClick={() => setTab("barcode")}
+              className={`rounded-lg px-3 py-1.5 ${tab === "barcode" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+            >
+              Barcode
+            </button>
+            <button
+              onClick={() => setTab("manual")}
+              className={`rounded-lg px-3 py-1.5 ${tab === "manual" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+            >
+              Manual
+            </button>
+          </div>
+          {!igdb && (
+            <p className="mt-3 text-sm text-[#9aa3b2]">
+              Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET on the server to enable search. Barcode lookup still
+              fills a product title when the catalog knows the UPC.
+            </p>
+          )}
+          <div className="mt-6">
+            {tab === "search" && igdb ? (
+              <SearchAdd onAdded={noteAdded} />
+            ) : tab === "barcode" ? (
+              <BarcodeAdd igdb={igdb} onAdded={noteAdded} />
+            ) : (
+              <ManualAdd onAdded={noteAdded} />
+            )}
+          </div>
+        </>
       )}
-      <div className="mt-6">
-        {tab === "search" && igdb ? (
-          <SearchAdd onAdded={noteAdded} />
-        ) : tab === "barcode" ? (
-          <BarcodeAdd igdb={igdb} onAdded={noteAdded} />
-        ) : (
-          <ManualAdd onAdded={noteAdded} />
-        )}
-      </div>
     </div>
   );
+}
+
+/** Starts from a copy already on the shelf, so only the version is left to fill in. */
+function AddVersion({
+  id,
+  igdb,
+  onAdded,
+  onCancel,
+}: {
+  id: string;
+  igdb: boolean;
+  onAdded: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["game", id], queryFn: () => api.get(id) });
+  if (q.isLoading) return <p className="mt-6 text-[#9aa3b2]">Loading…</p>;
+  if (q.isError || !q.data) return <p className="mt-6 text-red-400">Not found.</p>;
+  const item = q.data;
+
+  async function added(name: string) {
+    await qc.invalidateQueries({ queryKey: ["library"] });
+    onAdded(name);
+    onCancel();
+  }
+
+  return (
+    <div className="mt-6">
+      <p className="mb-3 text-sm text-[#9aa3b2]">Add another version of a game you own.</p>
+      {igdb && item.igdb_game_id ? (
+        <ConfirmIGDB game={gameFromItem(item)} title={item.title} platform={item.platform} edition="" onCancel={onCancel} onAdded={added} askBarcode />
+      ) : (
+        <ManualAdd
+          initialTitle={item.title}
+          initialPlatform={item.platform}
+          onCancel={onCancel}
+          onAdded={added}
+        />
+      )}
+    </div>
+  );
+}
+
+function gameFromItem(item: LibraryItem): SearchGame {
+  return {
+    igdb_id: item.igdb_game_id!,
+    name: item.title,
+    summary: "",
+    cover_url: item.cover_url,
+    first_release_date: null,
+    platforms: item.igdb_platform_id ? [{ id: item.igdb_platform_id, name: item.platform }] : [],
+  };
 }
 
 function SearchAdd({ onAdded }: { onAdded: (name: string) => void }) {
@@ -277,7 +339,7 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
             <h2 className="text-lg font-semibold">Review copy</h2>
             {result.data.owned.length > 0 && (
               <p className="mt-2 text-sm text-[#e2b14a]">
-                Already on the shelf: {result.data.owned.map((o) => `${o.title} (${o.platform})`).join(", ")}. You can
+                Already on the shelf: {result.data.owned.map(ownedLabel).join(", ")}. You can
                 still add another copy.
               </p>
             )}
@@ -288,6 +350,7 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
                   game={picked}
                   preferredPlatformId={hintPlatformId(picked, result.data.platform_hint)}
                   barcode={result.data.barcode}
+                  edition={result.data.edition}
                   addLabel="Add"
                   cancelLabel="Cancel"
                   embedded
@@ -326,6 +389,7 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
                 initialTitle={result.data.query || result.data.product_title}
                 initialPlatform={result.data.platform || ""}
                 initialBarcode={result.data.barcode}
+                initialEdition={result.data.edition}
                 onCancel={cancelReview}
                 onAdded={afterAdded}
               />
@@ -341,6 +405,10 @@ function ConfirmIGDB({
   game,
   preferredPlatformId,
   barcode,
+  edition: hintedEdition,
+  title,
+  platform,
+  askBarcode = false,
   addLabel = "Add to library",
   cancelLabel = "Back",
   embedded = false,
@@ -350,6 +418,12 @@ function ConfirmIGDB({
   game: SearchGame;
   preferredPlatformId?: number;
   barcode?: string;
+  /** From the barcode. "" means standard; undefined follows the picked IGDB entry. */
+  edition?: string;
+  /** Replace IGDB's names, to match the copy already on the shelf. */
+  title?: string;
+  platform?: string;
+  askBarcode?: boolean;
   addLabel?: string;
   cancelLabel?: string;
   embedded?: boolean;
@@ -364,39 +438,72 @@ function ConfirmIGDB({
   });
   const [region, setRegion] = useState("us");
   const [completeness, setCompleteness] = useState<Completeness | "">("");
+  const [code, setCode] = useState(barcode ?? "");
+  const qc = useQueryClient();
+  const versions = useVersions(game.igdb_id, platformId);
+  // Until something is chosen: the barcode's edition, else the picked entry's own.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const named = !!hintedEdition && game.name.toLowerCase().includes(hintedEdition.toLowerCase());
+  const hint = title === undefined ? versions.data?.selected || (named ? "" : hintedEdition) : hintedEdition;
+  const edition = chosen ?? hint ?? "";
+  const match = versions.data?.versions.find((v) => v.edition.toLowerCase() === edition.trim().toLowerCase());
+  const standard = versions.data?.versions.find((v) => !v.edition);
+  const name = title ?? versions.data?.title ?? game.name;
   const add = useMutation({
     mutationFn: () =>
       api.create({
-        igdb_game_id: game.igdb_id,
+        igdb_game_id: (match ?? standard)?.igdb_id ?? game.igdb_id,
         igdb_platform_id: platformId || game.platforms[0]?.id || undefined,
+        title: name,
+        platform,
+        edition,
         region: region || undefined,
         completeness,
-        barcode: barcode || undefined,
+        barcode: code || undefined,
       }),
-    onSuccess: () => onAdded(game.name),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["versions"] });
+      onAdded(edition ? `${name} (${edition})` : name);
+    },
   });
   const completenessSet = completeness === "loose" || completeness === "cib" || completeness === "new";
 
   return (
     <div className={embedded ? "mt-3" : "mt-4 rounded-xl border border-[#2a2e38] bg-[#16181f] p-4"}>
-      <div className="font-medium">{game.name}</div>
+      <div className="font-medium">{name}</div>
+      {(versions.data?.owned.length ?? 0) > 0 && (
+        <p className="mt-1 text-sm text-[#e2b14a]">On the shelf: {versions.data!.owned.map(ownedLabel).join(", ")}</p>
+      )}
       {game.summary && (
         <p className="mt-2 line-clamp-4 text-sm text-[#9aa3b2]">{game.summary}</p>
       )}
       <label className="mt-4 block text-sm text-[#9aa3b2]">
-        Platform
-        <select
-          value={platformId}
-          onChange={(e) => setPlatformId(Number(e.target.value))}
+        Edition
+        <EditionInput
+          value={edition}
+          onChange={setChosen}
           className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-2 text-sm"
-        >
-          {game.platforms.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        />
       </label>
+      <VersionPicker versions={versions.data?.versions ?? []} edition={edition} onPick={(v) => setChosen(v.edition)} />
+      {platform ? (
+        <p className="mt-3 text-sm text-[#9aa3b2]">{platform}</p>
+      ) : (
+        <label className="mt-4 block text-sm text-[#9aa3b2]">
+          Platform
+          <select
+            value={platformId}
+            onChange={(e) => setPlatformId(Number(e.target.value))}
+            className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-2 text-sm"
+          >
+            {game.platforms.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="mt-3 grid grid-cols-2 gap-3">
         <label className="text-sm text-[#9aa3b2]">
           Region
@@ -408,7 +515,7 @@ function ConfirmIGDB({
             <option value="">—</option>
             {(["us", "eu", "jp", "au", "other"] as Region[]).map((r) => (
               <option key={r} value={r}>
-                {r.toUpperCase()}
+                {regionNames[r]}
               </option>
             ))}
           </select>
@@ -430,6 +537,17 @@ function ConfirmIGDB({
           </select>
         </label>
       </div>
+      {askBarcode && (
+        <label className="mt-3 block text-sm text-[#9aa3b2]">
+          Barcode
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            inputMode="numeric"
+            className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-2 text-sm"
+          />
+        </label>
+      )}
       {add.isError && <p className="mt-3 text-sm text-red-400">Not added: {add.error.message}</p>}
       <div className="mt-4 flex gap-2">
         <button
@@ -451,12 +569,14 @@ function ManualAdd({
   initialTitle = "",
   initialPlatform = "",
   initialBarcode = "",
+  initialEdition = "",
   onCancel,
   onAdded,
 }: {
   initialTitle?: string;
   initialPlatform?: string;
   initialBarcode?: string;
+  initialEdition?: string;
   onCancel?: () => void;
   onAdded: (name: string) => void;
 }) {
@@ -466,6 +586,7 @@ function ManualAdd({
   const [completeness, setCompleteness] = useState<Completeness | "">("");
   const [notes, setNotes] = useState("");
   const [barcode, setBarcode] = useState(initialBarcode);
+  const [edition, setEdition] = useState(initialEdition);
   const qc = useQueryClient();
 
   const completenessSet = completeness === "loose" || completeness === "cib" || completeness === "new";
@@ -475,6 +596,7 @@ function ManualAdd({
       api.create({
         title,
         platform,
+        edition,
         region: region || undefined,
         completeness,
         notes,
@@ -487,6 +609,7 @@ function ManualAdd({
       setPlatform("");
       setNotes("");
       setBarcode("");
+      setEdition("");
       onAdded(name);
     },
   });
@@ -518,6 +641,14 @@ function ManualAdd({
         />
       </label>
       <label className="block text-sm text-[#9aa3b2]">
+        Edition
+        <EditionInput
+          value={edition}
+          onChange={setEdition}
+          className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+        />
+      </label>
+      <label className="block text-sm text-[#9aa3b2]">
         Region
         <select
           value={region}
@@ -527,7 +658,7 @@ function ManualAdd({
           <option value="">—</option>
           {(["us", "eu", "jp", "au", "other"] as Region[]).map((r) => (
             <option key={r} value={r}>
-              {r.toUpperCase()}
+              {regionNames[r]}
             </option>
           ))}
         </select>

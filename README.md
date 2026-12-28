@@ -92,6 +92,12 @@ Scan a box UPC/EAN to add a game.
 
 The server looks the code up in a product catalog (upcitemdb, then Open Products Facts, then Go-UPC), caches the result, then searches IGDB with a cleaned title. Grocery catalogs often miss Japanese JAN / Asian SKUs; Go-UPC is the fallback for those. The barcode is stored on the copy and included in CSV export/import. There is no official IGDB barcode field, so a miss still lets you add the title by hand with the code attached.
 
+## Versions of a game
+
+Each copy has a region and an edition; a blank edition means the standard release. When adding or editing a game, pick one of the editions IGDB lists (with its cover) or type any name, such as "Gold foil case". "Add another version" on a game's page starts a new copy with the title and platform filled in. A CSV `edition` column is read and written.
+
+Update the server before the iOS app. An older server ignores the edition, and syncing with it clears the edition on the phone.
+
 ## iOS
 
 Open `ios/GameDB.xcodeproj` in Xcode (iOS 17+). On Xcode 26, install the matching **iOS platform** from Settings → Components before the Simulator destination appears. Run on the Simulator for local-only use. To sync, set the server URL (e.g. `http://<lan-ip>:8080`) and the same password in Settings.
@@ -123,7 +129,7 @@ The process still prefers real environment variables over the file. Docker Compo
 
 Prices are the median of current Buy It Now asking prices, not sold prices, so they tend to run above PriceCharting. A listing counts only when its title matches the game, platform, edition, and region of your copy; lots, reproductions, graded, and broken copies are skipped. Listings that don't state a condition count as loose, and only when fewer than three say so themselves. Outliers are dropped, and a condition with fewer than three remaining listings shows "not enough data".
 
-To price a special edition or budget reprint, put it in the title ("Collector's Edition", "Greatest Hits") or add the barcode. "My price" on a game overrides the market price.
+To price a special edition or budget reprint, fill in Edition ("Collector's Edition", "Greatest Hits") or add the barcode. "My price" on a game overrides the market price.
 
 ## Layout
 

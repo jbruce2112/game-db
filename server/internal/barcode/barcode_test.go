@@ -208,3 +208,16 @@ func TestLookupStopsAtDeadline(t *testing.T) {
 		t.Fatal("kept trying catalogs")
 	}
 }
+
+func TestEditionName(t *testing.T) {
+	for product, want := range map[string]string{
+		"Bloodborne Game of The Year Edition (PS4)":                  "Game of the Year Edition",
+		"Halo 3 Collector's Edition - Xbox 360":                      "Collector's Edition",
+		"The Legend of Zelda: Ocarina of Time - Nintendo Switch 2":   "",
+		"Super Mario Sunshine (Player's Choice) - Nintendo GameCube": "Player's Choice",
+	} {
+		if got := EditionName(product); got != want {
+			t.Errorf("%q = %q, want %q", product, got, want)
+		}
+	}
+}
