@@ -77,27 +77,34 @@ func Lookup(ctx context.Context, client *http.Client, codes []string) (Product, 
 }
 
 func lookupUPCitemdb(ctx context.Context, client *http.Client, code string) (Product, error) {
+	p, _, err := fetchUPCitemdb(ctx, client, code)
+	return p, err
+}
+
+// fetchUPCitemdb also returns the reply's headers, which carry the quota.
+func fetchUPCitemdb(ctx context.Context, client *http.Client, code string) (Product, http.Header, error) {
 	u := UPCItemDBURL + "?upc=" + url.QueryEscape(code)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return Product{}, err
+		return Product{}, nil, err
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "game-db/0.1 (self-hosted library)")
 	res, err := client.Do(req)
 	if err != nil {
-		return Product{}, err
+		return Product{}, nil, err
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if res.StatusCode == http.StatusNotFound {
-		return Product{}, nil
+	// 400 is its answer to a code with a wrong check digit.
+	if res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusBadRequest {
+		return Product{}, res.Header, nil
 	}
 	if res.StatusCode == http.StatusTooManyRequests {
-		return Product{}, fmt.Errorf("barcode catalog rate-limited")
+		return Product{}, res.Header, &RateLimitError{Until: quotaReset(res.Header)}
 	}
 	if res.StatusCode >= 400 {
-		return Product{}, fmt.Errorf("upcitemdb: HTTP %d", res.StatusCode)
+		return Product{}, res.Header, fmt.Errorf("upcitemdb: HTTP %d", res.StatusCode)
 	}
 	var parsed struct {
 		Code  string `json:"code"`
@@ -107,16 +114,16 @@ func lookupUPCitemdb(ctx context.Context, client *http.Client, code string) (Pro
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
-		return Product{}, err
+		return Product{}, res.Header, err
 	}
 	if len(parsed.Items) == 0 || strings.TrimSpace(parsed.Items[0].Title) == "" {
-		return Product{}, nil
+		return Product{}, res.Header, nil
 	}
 	return Product{
 		Title:  strings.TrimSpace(parsed.Items[0].Title),
 		Brand:  strings.TrimSpace(parsed.Items[0].Brand),
 		Source: "upcitemdb",
-	}, nil
+	}, res.Header, nil
 }
 
 func lookupOpenProducts(ctx context.Context, client *http.Client, code string) (Product, error) {

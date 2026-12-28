@@ -103,3 +103,24 @@ CREATE TABLE IF NOT EXISTS igdb_misses (
     query_key  TEXT NOT NULL,
     fetched_at TEXT NOT NULL
 );
+
+-- What a product catalog calls each barcode; no title means it isn't listed.
+-- Kept when the cache is cleared, because a full pass takes days.
+CREATE TABLE IF NOT EXISTS barcode_checks (
+    barcode       TEXT PRIMARY KEY NOT NULL,
+    product_title TEXT NOT NULL,
+    checked_at    TEXT NOT NULL
+);
+
+-- Barcode suggestions that were turned down.
+CREATE TABLE IF NOT EXISTS barcode_dismissals (
+    item_id TEXT NOT NULL,
+    kind    TEXT NOT NULL,
+    value   TEXT NOT NULL,
+    PRIMARY KEY (item_id, kind, value)
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+);
