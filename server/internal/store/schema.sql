@@ -88,9 +88,12 @@ CREATE TABLE IF NOT EXISTS tgdb_platforms (
     updated_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS box_cover_misses (
+-- How each copy got its box art. status: found, miss, or chosen (by hand).
+CREATE TABLE IF NOT EXISTS box_cover_matches (
     item_id    TEXT PRIMARY KEY NOT NULL,
     query_key  TEXT NOT NULL,
+    status     TEXT NOT NULL,
+    source     TEXT,
     fetched_at TEXT NOT NULL
 );
 

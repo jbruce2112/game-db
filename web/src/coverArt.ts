@@ -11,7 +11,7 @@ export function loadCoverArt(): CoverArt {
   } catch {
     /* ignore */
   }
-  return "poster";
+  return "box";
 }
 
 export function saveCoverArt(art: CoverArt) {

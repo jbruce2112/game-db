@@ -98,6 +98,15 @@ Server-side cache. iOS does not need the full catalog cache; it stores cover ima
 
 Shared SQL lives in `schema/schema.sql` and is the contract for Go (`sqlc`) and a matching GRDB schema on iOS.
 
+### Box art
+
+IGDB has one poster per game, so it can't show which release a copy is. Box fronts come from the LaunchBox Games Database, which lists scans per region. The server downloads its archive once a month and keeps an index of names and fronts in `launchbox.sqlite`.
+
+- The copy's region decides which front is used; without one, its barcode does. If the only fronts are from another region, the copy falls back to TheGamesDB (US copies, optional key) and then to the IGDB poster.
+- `box_cover_matches` records how each copy got its art. Changing the title, platform, or region searches again. Copies with no art are retried after 30 days.
+- Art picked or uploaded by hand is stored as both `cover_id` and `box_cover_id`. Searches, sync, CSV import, and clearing the cache leave it alone.
+- New art always gets a new cover id, because devices cache covers by id.
+
 ## Sync protocol
 
 Single-user, few devices, rare concurrent edits → **state-based last-write-wins**, not CRDTs.
@@ -153,6 +162,10 @@ All JSON, prefix `/v1`. OpenAPI file at repo root is the contract (`openapi.yaml
 | GET | `/v1/prices/check?title=&platform=&barcode=` | Loose / CIB / New quotes without adding a copy |
 | GET | `/v1/covers/{id}` | Cached image bytes |
 | GET | `/v1/library/{id}/cover` | Cached cover, or re-download from IGDB |
+| GET | `/v1/library/{id}/box-cover` | Cached box front for the copy's region, or find one |
+| GET | `/v1/library/{id}/artwork?q=` | Pictures to choose from for a copy |
+| PUT | `/v1/library/{id}/artwork` | Use one of them, or an uploaded picture |
+| DELETE | `/v1/library/{id}/artwork` | Go back to automatic art |
 
 Web CRUD uses the resource routes. iOS prefers `/sync` after first load but may use GET for a one-shot refresh.
 
@@ -186,7 +199,7 @@ Web CRUD uses the resource routes. iOS prefers `/sync` after first load but may 
 **Explicitly not v1** (backlog)
 - Wishlist, multiple collections, hardware, amiibo
 - Custom fields
-- Custom cover upload, back-of-box photos
+- Back-of-box photos
 - Bonjour/NAS discovery, push notifications
 - Android, public App Store listing
 

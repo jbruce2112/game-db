@@ -14,7 +14,8 @@ type CacheClearResult struct {
 }
 
 // ClearDerivedCache deletes prices, cover files, barcode lookups, and cached
-// IGDB search rows. Library items (titles, dates, barcodes, IGDB ids) stay.
+// IGDB search rows. Library items (titles, dates, barcodes, IGDB ids) and
+// artwork that was picked by hand stay.
 func (s *Store) ClearDerivedCache(ctx context.Context) (CacheClearResult, error) {
 	var out CacheClearResult
 	var err error
@@ -27,13 +28,17 @@ func (s *Store) ClearDerivedCache(ctx context.Context) (CacheClearResult, error)
 	if out.Games, err = deleteCount(ctx, s, `DELETE FROM igdb_games`); err != nil {
 		return out, err
 	}
-	if _, err = s.DB.ExecContext(ctx, `DELETE FROM box_cover_misses`); err != nil {
+	if _, err = s.DB.ExecContext(ctx, `DELETE FROM box_cover_matches WHERE status <> ?`, BoxChosen); err != nil {
 		return out, err
 	}
 	if _, err = s.DB.ExecContext(ctx, `DELETE FROM igdb_misses`); err != nil {
 		return out, err
 	}
-	if _, err = s.DB.ExecContext(ctx, `DELETE FROM covers`); err != nil {
+	keep, err := s.chosenCoverFiles(ctx)
+	if err != nil {
+		return out, err
+	}
+	if _, err = s.DB.ExecContext(ctx, `DELETE FROM covers WHERE id NOT IN (`+chosenCoverIDs+`)`, BoxChosen); err != nil {
 		return out, err
 	}
 	dir := filepath.Join(s.DataDir, "covers")
@@ -42,7 +47,7 @@ func (s *Store) ClearDerivedCache(ctx context.Context) (CacheClearResult, error)
 		return out, err
 	}
 	for _, e := range entries {
-		if e.IsDir() {
+		if e.IsDir() || keep[e.Name()] {
 			continue
 		}
 		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil && !os.IsNotExist(err) {

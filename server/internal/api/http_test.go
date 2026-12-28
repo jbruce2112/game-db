@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image/jpeg"
 	"io"
 	"log/slog"
 	"net/http"
@@ -551,7 +552,7 @@ func TestLibraryBoxCover(t *testing.T) {
 	h.tgdb = fakeBoxArt{
 		plats:   []tgdb.Platform{{ID: 2, Name: "Nintendo GameCube", Alias: "GC"}},
 		game:    tgdb.Game{ID: 42, Title: "Super Mario Sunshine", Platform: 2, FrontURL: "http://cdn.example/front.jpg", SourceID: "tgdb:front.jpg"},
-		payload: []byte("box-bytes"),
+		payload: testPicture(t, 30, 40),
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	item, err := h.store.Insert(context.Background(), model.Item{
@@ -582,8 +583,8 @@ func TestLibraryBoxCover(t *testing.T) {
 	if res.StatusCode != 200 {
 		t.Fatalf("status %d %s", res.StatusCode, got)
 	}
-	if string(got) != "box-bytes" {
-		t.Fatalf("body %q", got)
+	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(got)); err != nil || cfg.Width != 30 {
+		t.Fatalf("body %v %v", cfg, err)
 	}
 
 	fresh, err := h.store.Get(context.Background(), item.ID)
@@ -628,7 +629,7 @@ func TestLibraryBoxCoverMiss(t *testing.T) {
 	if res.StatusCode != http.StatusNotFound {
 		t.Fatalf("want 404 got %d", res.StatusCode)
 	}
-	if !h.store.BoxCoverMissed(context.Background(), item) {
+	if match, _ := h.store.BoxMatch(context.Background(), item.ID); match.Status != store.BoxMiss {
 		t.Fatal("expected miss cached")
 	}
 }
