@@ -175,3 +175,16 @@ func TestIGDBErrorsAreNotMisses(t *testing.T) {
 		t.Fatal("no cooldown after errors")
 	}
 }
+
+func TestPatchClearsRegionAndBarcode(t *testing.T) {
+	srv := httptest.NewServer(testServer(t))
+	t.Cleanup(srv.Close)
+	token := loginToken(t, srv.Client(), srv.URL)
+	const id = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+	request(t, srv, token, "POST", "/v1/library", `{"id":"`+id+`","title":"Ico","platform":"PlayStation 2","completeness":"cib","region":"us","barcode":"045496590420"}`)
+	code, raw := request(t, srv, token, "PATCH", "/v1/library/"+id, `{"region":"","barcode":""}`)
+	var it model.Item
+	if err := json.Unmarshal(raw, &it); err != nil || code != 200 || it.Region != nil || it.Barcode != nil {
+		t.Fatalf("%d %s", code, raw)
+	}
+}

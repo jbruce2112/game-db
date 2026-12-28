@@ -28,7 +28,10 @@ final class LibraryStore {
     @ObservationIgnored private var db: DatabaseQueue!
     @ObservationIgnored let api = APIClient()
     @ObservationIgnored let sync = SyncService()
-    @ObservationIgnored private var coverCache: [String: UIImage] = [:]
+    @ObservationIgnored private var coverCache = CoverCache()
+    @ObservationIgnored private var syncTask: Task<Void, Never>?
+    @ObservationIgnored private var syncAgain = false
+    @ObservationIgnored private var coverTask: Task<Void, Never>?
 
     var filtered: [LibraryItem] {
         var list = items.filter { ($0.deletedAt ?? "").isEmpty }
@@ -66,10 +69,12 @@ final class LibraryStore {
         return map.keys.sorted().map { (name: $0, count: map[$0] ?? 0) }
     }
 
-    var shelfValueCents: Int? {
+    var shelfValueCents: Int? { valueCents(of: filtered) }
+
+    func valueCents(of list: [LibraryItem]) -> Int? {
         var sum = 0
         var n = 0
-        for item in filtered {
+        for item in list {
             if let cents = item.priceCents(quote: quotes[item.id]) {
                 sum += cents
                 n += 1
@@ -236,7 +241,31 @@ final class LibraryStore {
         syncMessage = "Local only"
     }
 
+    /// Syncs now. Called during a sync, it runs one more afterwards, so a
+    /// change made meanwhile is sent too.
     func runSync() async {
+        if let syncTask {
+            syncAgain = true
+            await syncTask.value
+            return
+        }
+        let task = Task {
+            repeat {
+                syncAgain = false
+                await syncOnce()
+            } while syncAgain
+            syncTask = nil
+        }
+        syncTask = task
+        await task.value
+    }
+
+    /// For opening the app, where startup may already be syncing.
+    func syncIfIdle() async {
+        if syncTask == nil { await runSync() }
+    }
+
+    private func syncOnce() async {
         guard isPaired, let db else { return }
         do {
             let result = try await sync.sync(db: db, api: api)
@@ -247,10 +276,9 @@ final class LibraryStore {
             lastSync = Date()
             UserDefaults.standard.set(lastSync, forKey: "lastSync")
             syncMessage = "Synced"
-            try reload()
-            await downloadCovers()
             await savePrices(result.library)
             try reload()
+            downloadCovers()
         } catch APIError.unauthorized {
             KeychainStore.deleteToken()
             online = false
@@ -287,7 +315,8 @@ final class LibraryStore {
         if let cached = coverCache[coverId] {
             return cached
         }
-        if let img = CoverFile.image(for: coverId) {
+        // Read and decode off the main thread, so scrolling doesn't wait.
+        if let img = await Task.detached(operation: { CoverFile.image(for: coverId)?.preparingForDisplay() }).value {
             coverCache[coverId] = img
             return img
         }
@@ -350,10 +379,18 @@ final class LibraryStore {
         }
     }
 
-    private func downloadCovers() async {
-        for item in items where item.deletedAt == nil {
-            _ = await coverImage(for: item.coverId)
-            _ = await coverImage(for: item.boxCoverId)
+    /// Saves missing covers for offline use, without loading them into memory.
+    private func downloadCovers() {
+        guard coverTask == nil else { return }
+        let ids = items.filter { $0.deletedAt == nil }.flatMap { [$0.coverId, $0.boxCoverId] }
+            .compactMap { $0 }.filter { !$0.isEmpty }
+        coverTask = Task {
+            for id in ids where isPaired && !CoverFile.exists(id) {
+                if let data = try? await api.cover(id: id), UIImage(data: data) != nil {
+                    try? data.write(to: AppDatabase.coverURL(id: id), options: .atomic)
+                }
+            }
+            coverTask = nil
         }
     }
 
@@ -374,4 +411,22 @@ final class LibraryStore {
 enum CoverArtStyle: String {
     case poster
     case box
+}
+
+/// Decoded covers, dropped when memory runs short.
+private final class CoverCache {
+    private let cache = NSCache<NSString, UIImage>()
+
+    init() { cache.totalCostLimit = 100_000_000 }
+
+    subscript(id: String) -> UIImage? {
+        get { cache.object(forKey: id as NSString) }
+        set {
+            guard let img = newValue else { return cache.removeObject(forKey: id as NSString) }
+            let pixels = img.size.width * img.scale * img.size.height * img.scale
+            cache.setObject(img, forKey: id as NSString, cost: Int(pixels) * 4)
+        }
+    }
+
+    func removeAll() { cache.removeAllObjects() }
 }

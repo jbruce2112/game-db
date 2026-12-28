@@ -19,6 +19,7 @@ struct AddGameView: View {
     @State private var error: String?
     @State private var showScanner = false
     @State private var barcodeResult: BarcodeSearch?
+    @State private var lookupFailure: String?
     @State private var addedCount = 0
     @State private var lastAdded: String?
     @State private var keepScanning = false
@@ -84,7 +85,7 @@ struct AddGameView: View {
                     owned: barcodeResult?.owned ?? [],
                     games: results,
                     platformHint: barcodeResult?.platformHint,
-                    lookupError: barcodeResult?.lookupError,
+                    lookupError: lookupFailure ?? barcodeResult?.lookupError,
                     coverBase: store.serverURL,
                     region: $region,
                     completeness: $completeness,
@@ -312,6 +313,7 @@ struct AddGameView: View {
         error = nil
         let code = digits(barcode)
         guard code.count >= 8 else { return }
+        lookupFailure = nil
         barcode = code
         searching = true
         defer { searching = false }
@@ -346,7 +348,16 @@ struct AddGameView: View {
             }
             showReview = true
         } catch {
-            self.error = error.localizedDescription
+            // Still open the review, so the game can be typed in with its barcode.
+            barcodeResult = nil
+            results = []
+            picked = nil
+            pickPlatform = ""
+            lookupFailure = "Couldn't look up this barcode. You can still enter the game by hand. (\(error.localizedDescription))"
+            // Offline this fails at once, while the scanner is still closing,
+            // and a sheet can't open until it has.
+            try? await Task.sleep(for: .milliseconds(600))
+            showReview = true
         }
     }
 

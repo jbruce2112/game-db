@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNormalize(t *testing.T) {
@@ -193,5 +194,17 @@ func TestParseGoUPC(t *testing.T) {
 func TestColoursCoverage(t *testing.T) {
 	if TokenCoverage("Sonic Colours: Ultimate", "Sonic Colors: Ultimate") < 0.8 {
 		t.Fatalf("coverage %v", TokenCoverage("Sonic Colours: Ultimate", "Sonic Colors: Ultimate"))
+	}
+}
+
+func TestLookupStopsAtDeadline(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	start := time.Now()
+	if _, err := Lookup(ctx, nil, []string{"045496590420", "0045496590420"}); err == nil {
+		t.Fatal("expected an error")
+	}
+	if time.Since(start) > time.Second {
+		t.Fatal("kept trying catalogs")
 	}
 }

@@ -430,7 +430,7 @@ function ConfirmIGDB({
           </select>
         </label>
       </div>
-      {add.isError && <p className="mt-3 text-sm text-red-400">Could not add game.</p>}
+      {add.isError && <p className="mt-3 text-sm text-red-400">Not added: {add.error.message}</p>}
       <div className="mt-4 flex gap-2">
         <button
           onClick={() => add.mutate()}
@@ -470,24 +470,31 @@ function ManualAdd({
 
   const completenessSet = completeness === "loose" || completeness === "cib" || completeness === "new";
 
-  async function onSubmit(e: FormEvent) {
+  const add = useMutation({
+    mutationFn: () =>
+      api.create({
+        title,
+        platform,
+        region: region || undefined,
+        completeness,
+        notes,
+        barcode: barcode || undefined,
+      }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["library"] });
+      const name = title;
+      setTitle("");
+      setPlatform("");
+      setNotes("");
+      setBarcode("");
+      onAdded(name);
+    },
+  });
+
+  function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!completenessSet) return;
-    await api.create({
-      title,
-      platform,
-      region: region || undefined,
-      completeness,
-      notes,
-      barcode: barcode || undefined,
-    });
-    await qc.invalidateQueries({ queryKey: ["library"] });
-    const name = title;
-    setTitle("");
-    setPlatform("");
-    setNotes("");
-    setBarcode("");
-    onAdded(name);
+    if (!completenessSet || add.isPending) return;
+    add.mutate();
   }
 
   return (
@@ -559,9 +566,10 @@ function ManualAdd({
           className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
         />
       </label>
+      {add.error && <p className="text-sm text-red-400">Not added: {add.error.message}</p>}
       <div className="flex gap-2">
         <button
-          disabled={!completenessSet}
+          disabled={!completenessSet || add.isPending}
           className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
         >
           {onCancel ? "Add" : "Add to library"}
