@@ -269,7 +269,7 @@ No browser-tooling is assumed for the Go/iOS work; use Compose + curl/HTTP and t
 
 **Server / web**
 
-- `docker compose up --build` serves the SPA at `:8080` and `/health` returns ok
+- `docker compose up -d` serves the SPA at `:8080` and `/health` returns ok
 - Wrong password is rejected; right password sets a session
 - IGDB search returns covers; adding a game writes SQLite + a cover file on the volume
 - Restart container: library still there (volume)
