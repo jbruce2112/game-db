@@ -29,6 +29,7 @@ type Product struct {
 	Title  string
 	Brand  string
 	Source string
+	Images []string // product pictures, in the catalog's order
 }
 
 func HTTPClient() *http.Client {
@@ -109,8 +110,9 @@ func fetchUPCitemdb(ctx context.Context, client *http.Client, code string) (Prod
 	var parsed struct {
 		Code  string `json:"code"`
 		Items []struct {
-			Title string `json:"title"`
-			Brand string `json:"brand"`
+			Title  string   `json:"title"`
+			Brand  string   `json:"brand"`
+			Images []string `json:"images"`
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
@@ -123,6 +125,7 @@ func fetchUPCitemdb(ctx context.Context, client *http.Client, code string) (Prod
 		Title:  strings.TrimSpace(parsed.Items[0].Title),
 		Brand:  strings.TrimSpace(parsed.Items[0].Brand),
 		Source: "upcitemdb",
+		Images: parsed.Items[0].Images,
 	}, res.Header, nil
 }
 

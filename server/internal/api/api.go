@@ -52,10 +52,11 @@ type Handler struct {
 	boxCooldown       cooldown
 	launchbox         regionalArtSource
 	barcodeChecks     barcodeChecker
+	pictures          *http.Client // for product pictures
 }
 
 func New(cfg config.Config, st *store.Store, ig *igdb.Client, log *slog.Logger, frontend fs.FS) *Handler {
-	h := &Handler{cfg: cfg, store: st, igdb: ig, log: log, frontend: frontend}
+	h := &Handler{cfg: cfg, store: st, igdb: ig, log: log, frontend: frontend, pictures: publicHTTPClient()}
 	if cfg.PriceChartingConfigured() {
 		h.pc = pricecharting.New(cfg.PriceChartingToken)
 	}

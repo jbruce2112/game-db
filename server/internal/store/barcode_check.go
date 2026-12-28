@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"time"
 
 	"game-db/internal/model"
@@ -13,15 +14,19 @@ import (
 type BarcodeCheck struct {
 	ProductTitle string
 	CheckedAt    time.Time
+	// Images are the catalog's product pictures. ImagesKnown is false when the
+	// code was looked up before pictures were kept.
+	Images      []string
+	ImagesKnown bool
 }
 
 // BarcodeChecks holds every barcode looked up so far, including by scanning.
 func (s *Store) BarcodeChecks(ctx context.Context) (map[string]BarcodeCheck, error) {
 	// Scans store a miss even when a catalog was down, so only their titles count.
 	rows, err := s.DB.QueryContext(ctx, `
-		SELECT barcode, product_title, updated_at FROM barcode_cache WHERE COALESCE(product_title, '') <> ''
+		SELECT barcode, product_title, updated_at, NULL FROM barcode_cache WHERE COALESCE(product_title, '') <> ''
 		UNION ALL
-		SELECT barcode, product_title, checked_at FROM barcode_checks`)
+		SELECT barcode, product_title, checked_at, images FROM barcode_checks`)
 	if err != nil {
 		return nil, err
 	}
@@ -29,12 +34,16 @@ func (s *Store) BarcodeChecks(ctx context.Context) (map[string]BarcodeCheck, err
 	out := map[string]BarcodeCheck{}
 	for rows.Next() {
 		var code, at string
+		var images sql.NullString
 		var c BarcodeCheck
-		if err := rows.Scan(&code, &c.ProductTitle, &at); err != nil {
+		if err := rows.Scan(&code, &c.ProductTitle, &at, &images); err != nil {
 			return nil, err
 		}
+		if images.Valid {
+			c.ImagesKnown = json.Unmarshal([]byte(images.String), &c.Images) == nil
+		}
 		if c.ProductTitle == "" && out[code].ProductTitle != "" {
-			continue
+			c.ProductTitle = out[code].ProductTitle
 		}
 		c.CheckedAt, _ = model.ParseTime(at)
 		out[code] = c
@@ -42,11 +51,18 @@ func (s *Store) BarcodeChecks(ctx context.Context) (map[string]BarcodeCheck, err
 	return out, rows.Err()
 }
 
-func (s *Store) SaveBarcodeCheck(ctx context.Context, code, productTitle string) error {
-	_, err := s.DB.ExecContext(ctx, `
-		INSERT INTO barcode_checks (barcode, product_title, checked_at) VALUES (?, ?, ?)
-		ON CONFLICT(barcode) DO UPDATE SET product_title=excluded.product_title, checked_at=excluded.checked_at`,
-		code, productTitle, model.FormatTime(time.Now()))
+func (s *Store) SaveBarcodeCheck(ctx context.Context, code, productTitle string, images []string) error {
+	if images == nil {
+		images = []string{}
+	}
+	list, err := json.Marshal(images)
+	if err != nil {
+		return err
+	}
+	_, err = s.DB.ExecContext(ctx, `
+		INSERT INTO barcode_checks (barcode, product_title, checked_at, images) VALUES (?, ?, ?, ?)
+		ON CONFLICT(barcode) DO UPDATE SET product_title=excluded.product_title, checked_at=excluded.checked_at, images=excluded.images`,
+		code, productTitle, model.FormatTime(time.Now()), string(list))
 	return err
 }
 

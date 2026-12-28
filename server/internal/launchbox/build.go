@@ -21,7 +21,14 @@ const indexSchema = `
 CREATE TABLE meta (version INTEGER NOT NULL, built_at INTEGER NOT NULL);
 CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT NOT NULL, platform TEXT NOT NULL);
 CREATE TABLE names (game_id INTEGER NOT NULL, key TEXT NOT NULL, main INTEGER NOT NULL);
-CREATE TABLE fronts (game_id INTEGER NOT NULL, file TEXT NOT NULL, region TEXT NOT NULL);`
+CREATE TABLE fronts (game_id INTEGER NOT NULL, file TEXT NOT NULL, region TEXT NOT NULL, kind INTEGER NOT NULL);`
+
+// frontKinds are LaunchBox's image types that can show a box front.
+var frontKinds = map[string]Kind{
+	"Box - Front":                 Scan,
+	"Box - Front - Reconstructed": Reconstructed,
+	"Fanart - Box - Front":        Unverified,
+}
 
 type xmlGame struct {
 	Name     string `xml:"Name"`
@@ -91,7 +98,7 @@ func fillIndex(ctx context.Context, db *sql.DB, r io.Reader) error {
 	if err != nil {
 		return err
 	}
-	addFront, err := tx.Prepare(`INSERT INTO fronts (game_id, file, region) VALUES (?, ?, ?)`)
+	addFront, err := tx.Prepare(`INSERT INTO fronts (game_id, file, region, kind) VALUES (?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
@@ -158,10 +165,11 @@ func fillIndex(ctx context.Context, db *sql.DB, r io.Reader) error {
 				return err
 			}
 			id, err := strconv.ParseInt(img.ID, 10, 64)
-			if err != nil || img.File == "" || img.Type != "Box - Front" {
+			kind, isFront := frontKinds[img.Type]
+			if err != nil || img.File == "" || !isFront {
 				continue
 			}
-			if _, err := addFront.Exec(id, img.File, img.Region); err != nil {
+			if _, err := addFront.Exec(id, img.File, img.Region, kind); err != nil {
 				return err
 			}
 			fronts++

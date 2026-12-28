@@ -62,6 +62,9 @@ func (h *Handler) searchBarcode(w http.ResponseWriter, r *http.Request) {
 		} else if p.Title != "" {
 			out.ProductTitle = p.Title
 			out.Source = p.Source
+			if p.Source == "upcitemdb" {
+				_ = h.store.SaveBarcodeCheck(r.Context(), code, p.Title, p.Images)
+			}
 		}
 		_ = h.store.PutBarcodeCache(r.Context(), store.BarcodeCache{
 			Barcode:      code,

@@ -75,6 +75,9 @@ func migrate(db *sql.DB) error {
 		)`); err != nil {
 		return err
 	}
+	if err := addColumnIfMissing(db, "barcode_checks", "images", "TEXT"); err != nil {
+		return err
+	}
 	// Replaced by box_cover_matches.
 	if _, err := db.Exec(`DROP TABLE IF EXISTS box_cover_misses`); err != nil {
 		return err

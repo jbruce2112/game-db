@@ -3,6 +3,7 @@ package launchbox
 import (
 	"context"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -55,7 +56,9 @@ var platforms = []struct {
 	{"Windows", []string{"pc", "pc microsoft windows", "microsoft windows"}},
 }
 
-func platformKey(name string) string {
+// PlatformKey is one spelling for every name of a platform, or "" for one that
+// LaunchBox art isn't used for.
+func PlatformKey(name string) string {
 	key := barcode.FoldName(name)
 	for _, p := range platforms {
 		full := barcode.FoldName(p.name)
@@ -73,23 +76,60 @@ func platformKey(name string) string {
 
 // nameKey makes titles comparable: case, accents, punctuation, articles, roman
 // numerals, and a trailing "Version" don't matter.
-func nameKey(title string) string {
+func nameKey(title string) string { return strings.Join(nameWords(title), "") }
+
+func nameWords(title string) []string {
 	words := strings.Fields(barcode.FoldName(title))
 	if n := len(words); n > 1 && words[n-1] == "version" {
 		words = words[:n-1]
 	}
-	var b strings.Builder
+	var out []string
 	for _, w := range words {
 		switch w {
 		case "the", "a", "an", "and", "s":
 			continue
 		}
-		b.WriteString(barcode.CanonToken(w))
+		w = barcode.CanonToken(w)
+		// "IV-V-VI" is the same collection as "IV-VI".
+		if n := len(out); n >= 2 && follows(out[n-2], out[n-1]) && follows(out[n-1], w) {
+			out = out[:n-1]
+			out = append(out, w)
+			continue
+		}
+		out = append(out, w)
 	}
-	return b.String()
+	return out
+}
+
+// follows reports whether two words are digits in a row, such as "4" and "5".
+func follows(a, b string) bool {
+	return len(a) == 1 && len(b) == 1 && a[0] >= '0' && b[0] <= '9' && b[0] == a[0]+1
+}
+
+// SameName reports whether two titles name the same game.
+func SameName(a, b string) bool {
+	key := nameKey(a)
+	return key != "" && key == nameKey(b)
+}
+
+// releaseOf reports whether name is title plus the name of an edition, such as
+// "Control: Ultimate Edition" for "Control".
+func releaseOf(name, title string) bool {
+	long, short := nameWords(name), nameWords(title)
+	if len(short) == 0 || len(long) <= len(short) || !slices.Equal(long[:len(short)], short) {
+		return false
+	}
+	switch long[len(long)-1] {
+	case "edition", "remastered", "remaster":
+		return true
+	}
+	return false
 }
 
 var yearSuffix = regexp.MustCompile(`\s*\((19|20)\d\d\)$`)
+
+// anniversary is the end of a rerelease's title, which LaunchBox often leaves out.
+var anniversary = regexp.MustCompile(`(?i)[\s:–-]+\d+(st|nd|rd|th) anniversary edition$`)
 
 // plainName drops what LaunchBox adds to tell apart games that share a title:
 // "Resident Evil 4 (2023)" and "...: Nintendo Switch 2 Edition".
@@ -99,13 +139,23 @@ func plainName(name string) string {
 	return strings.TrimRight(name, " :-–")
 }
 
-// Front is one scan of a box front. Region is LaunchBox's name for it, such as
+// Front is one picture of a box front. Region is LaunchBox's name for it, such as
 // "North America", or empty when nobody filled it in.
 type Front struct {
 	Game   string
 	File   string
 	Region string
+	Kind   Kind
 }
+
+// Kind says how far a front can be trusted to show the real box.
+type Kind int
+
+const (
+	Scan          Kind = iota
+	Reconstructed      // a scan that somebody cleaned up
+	Unverified         // mostly store pictures, but also covers people made
+)
 
 // regionOrder lists the box art that is right for a copy, best first. Art from
 // any other region is left out, since showing it would be wrong. The empty name
@@ -127,37 +177,82 @@ func regionOrder(region string) []string {
 	}
 }
 
-// Find picks the box front for a title in a region. ok is false when LaunchBox
-// has no front that fits.
-func (c *Client) Find(ctx context.Context, title, platform, region string) (front Front, ok bool, err error) {
+// Find lists the fronts that fit a title in a region, best first. When the title
+// isn't listed, but exactly one edition of it is, that edition's fronts are used.
+// So are those under the plain name of a "20th Anniversary Edition".
+func (c *Client) Find(ctx context.Context, title, platform, region string) ([]Front, error) {
 	fronts, err := c.fronts(ctx, title, platform)
 	if err != nil {
-		return Front{}, false, err
+		return nil, err
 	}
-	for _, want := range regionOrder(region) {
-		for _, f := range fronts {
-			if strings.EqualFold(f.Region, want) {
-				return f, true, nil
+	if len(fronts) == 0 {
+		if fronts, err = c.onlyRelease(ctx, title, platform); err != nil {
+			return nil, err
+		}
+	}
+	if short := anniversary.ReplaceAllString(title, ""); len(fronts) == 0 && short != title {
+		if fronts, err = c.fronts(ctx, short, platform); err != nil {
+			return nil, err
+		}
+	}
+	var out []Front
+	for _, kind := range []Kind{Scan, Reconstructed, Unverified} {
+		for _, want := range regionOrder(region) {
+			if kind != Scan && want == "" && region != "us" && region != "" {
+				continue // these are nearly all American when they don't say
+			}
+			for _, f := range fronts {
+				if f.Kind == kind && strings.EqualFold(f.Region, want) {
+					out = append(out, f)
+				}
 			}
 		}
 	}
-	return Front{}, false, nil
+	return out, nil
 }
 
 // fronts lists the art of every game with this exact title, games whose main
 // name matches first.
 func (c *Client) fronts(ctx context.Context, title, platform string) ([]Front, error) {
-	key, plat := nameKey(title), platformKey(platform)
+	key, plat := nameKey(title), PlatformKey(platform)
 	if key == "" || plat == "" {
 		return nil, nil
 	}
 	return c.query(ctx, `
-		SELECT g.name, f.file, f.region
+		SELECT g.name, f.file, f.region, f.kind
 		FROM (SELECT game_id, MAX(main) AS main FROM names WHERE key = ? GROUP BY game_id) n
 		JOIN games g ON g.id = n.game_id
 		JOIN fronts f ON f.game_id = g.id
 		WHERE g.platform = ?
-		ORDER BY n.main DESC, g.id, f.rowid`, key, plat)
+		ORDER BY f.kind, n.main DESC, g.id, f.rowid`, key, plat)
+}
+
+func (c *Client) onlyRelease(ctx context.Context, title, platform string) ([]Front, error) {
+	key, plat := nameKey(title), PlatformKey(platform)
+	if len(key) < 4 || plat == "" {
+		return nil, nil
+	}
+	longer, err := c.query(ctx, `
+		SELECT g.name, f.file, f.region, f.kind
+		FROM (SELECT DISTINCT game_id FROM names WHERE key > ? AND key < ? || '~' AND main = 1) n
+		JOIN games g ON g.id = n.game_id
+		JOIN fronts f ON f.game_id = g.id
+		WHERE g.platform = ?
+		ORDER BY f.kind, g.id, f.rowid`, key, key, plat)
+	if err != nil {
+		return nil, err
+	}
+	var out []Front
+	for _, f := range longer {
+		if !releaseOf(f.Game, title) {
+			continue
+		}
+		if len(out) > 0 && !SameName(f.Game, out[0].Game) {
+			return nil, nil
+		}
+		out = append(out, f)
+	}
+	return out, nil
 }
 
 // Search lists box fronts for a person to choose from, in every region. Exact
@@ -168,15 +263,15 @@ func (c *Client) Search(ctx context.Context, title, platform, region string, lim
 	if err != nil {
 		return nil, err
 	}
-	key, plat := nameKey(title), platformKey(platform)
+	key, plat := nameKey(title), PlatformKey(platform)
 	if len(key) >= 3 && plat != "" {
 		more, err := c.query(ctx, `
-			SELECT g.name, f.file, f.region
+			SELECT g.name, f.file, f.region, f.kind
 			FROM (SELECT DISTINCT game_id FROM names WHERE key LIKE '%' || ? || '%') n
 			JOIN games g ON g.id = n.game_id
 			JOIN fronts f ON f.game_id = g.id
 			WHERE g.platform = ?
-			ORDER BY length(g.name), g.id, f.rowid
+			ORDER BY length(g.name), g.id, f.kind, f.rowid
 			LIMIT ?`, key, plat, limit)
 		if err != nil {
 			return nil, err
@@ -216,7 +311,7 @@ func (c *Client) Search(ctx context.Context, title, platform, region string, lim
 // Has reports whether file is a box front in the index.
 func (c *Client) Has(ctx context.Context, file string) (bool, error) {
 	found, err := c.query(ctx, `
-		SELECT g.name, f.file, f.region FROM fronts f JOIN games g ON g.id = f.game_id
+		SELECT g.name, f.file, f.region, f.kind FROM fronts f JOIN games g ON g.id = f.game_id
 		WHERE f.file = ? LIMIT 1`, file)
 	return len(found) > 0, err
 }
@@ -235,7 +330,7 @@ func (c *Client) query(ctx context.Context, q string, args ...any) ([]Front, err
 	var out []Front
 	for rows.Next() {
 		var f Front
-		if err := rows.Scan(&f.Game, &f.File, &f.Region); err != nil {
+		if err := rows.Scan(&f.Game, &f.File, &f.Region, &f.Kind); err != nil {
 			return nil, err
 		}
 		out = append(out, f)

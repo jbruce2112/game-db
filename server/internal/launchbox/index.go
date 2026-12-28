@@ -26,7 +26,7 @@ const (
 	imageBase   = "https://images.launchbox-app.com/"
 	indexName   = "launchbox.sqlite"
 	// indexVersion changes when an older index can no longer be read.
-	indexVersion = 1
+	indexVersion = 2
 	maxAge       = 30 * 24 * time.Hour
 	retryAfter   = 6 * time.Hour
 	maxImage     = 25 << 20

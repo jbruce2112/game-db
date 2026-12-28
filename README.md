@@ -2,7 +2,7 @@
 
 Self-hosted catalog for a **physical** video game collection. A Go server is the source of truth and hosts the web UI. The iOS app works fully offline and syncs when the server is reachable.
 
-Game metadata and poster art come from [IGDB](https://www.igdb.com/). Physical box fronts for each copy's region come from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com/) (no key needed), with [TheGamesDB](https://thegamesdb.net/) as an optional second source.
+Game metadata and poster art come from [IGDB](https://www.igdb.com/). Physical box fronts for each copy's region come from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com/) (no key needed). Where that has no good scan, the server uses the shop pictures [UPCitemdb](https://www.upcitemdb.com/) lists for the copy's barcode, and [TheGamesDB](https://thegamesdb.net/) as an optional last source.
 
 ## Quick start (Docker)
 

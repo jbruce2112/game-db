@@ -44,8 +44,9 @@ func (c *barcodeChecker) note(until time.Time, lastErr string) {
 	c.waitUntil, c.lastErr = until, lastErr
 }
 
-// KickBarcodeChecks continues looking up the library's barcodes, if that was
-// turned on and isn't running already.
+// KickBarcodeChecks continues looking up barcodes, if that isn't running already:
+// those of copies that still need box art, and the whole library's if that was
+// turned on.
 func (h *Handler) KickBarcodeChecks() {
 	if !h.barcodeChecks.busy.CompareAndSwap(false, true) {
 		return
@@ -112,9 +113,12 @@ func (h *Handler) runBarcodeChecks(ctx context.Context) {
 			continue
 		}
 		failed = 0
-		if err := h.store.SaveBarcodeCheck(ctx, code, res.Product.Title); err != nil {
+		if err := h.store.SaveBarcodeCheck(ctx, code, res.Product.Title, res.Product.Images); err != nil {
 			h.log.Error("barcode check save", "err", err)
 			return
+		}
+		if len(res.Product.Images) > 0 {
+			h.KickBoxCoverBackfill()
 		}
 		c.note(time.Time{}, "")
 		if res.Remaining >= 0 && res.Remaining <= barcodeScanReserve && time.Until(res.Reset) > pace {
@@ -132,11 +136,10 @@ func (c *barcodeChecker) pauseUntil(t time.Time, lastErr string) {
 	time.Sleep(d)
 }
 
-// nextBarcode is a code from the library to look up, or "" when there is none or
-// the pass is turned off.
+// nextBarcode is a code from the library to look up, or "" when there is none.
 func (h *Handler) nextBarcode(ctx context.Context) (string, error) {
 	on, err := h.store.Setting(ctx, barcodeChecksSetting)
-	if err != nil || on != "on" {
+	if err != nil {
 		return "", err
 	}
 	items, err := h.store.List(ctx, store.ListFilter{})
@@ -146,6 +149,18 @@ func (h *Handler) nextBarcode(ctx context.Context) (string, error) {
 	checks, err := h.store.BarcodeChecks(ctx)
 	if err != nil {
 		return "", err
+	}
+	matches, err := h.store.BoxMatches(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, it := range items {
+		if code := itemBarcode(it); code != "" && !checks[code].ImagesKnown && awaitsBarcode(matches[it.ID]) {
+			return code, nil
+		}
+	}
+	if on != "on" {
+		return "", nil
 	}
 	for _, it := range items {
 		if code := itemBarcode(it); code != "" && !barcodeChecked(checks, code) {

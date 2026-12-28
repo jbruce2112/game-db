@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"game-db/internal/artwork"
@@ -41,6 +43,17 @@ func (h *Handler) listArtwork(w http.ResponseWriter, r *http.Request) {
 		title = item.Title
 	}
 	options := []artworkOption{}
+	links, err := h.barcodePictures(ctx, item)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	for _, link := range links {
+		options = append(options, artworkOption{
+			ID: barcodeSource + link, Source: "barcode", Title: item.Title, Region: "Shop picture for your barcode",
+			PreviewURL: link,
+		})
+	}
 	if h.launchbox != nil {
 		fronts, err := h.launchbox.Search(ctx, title, item.Platform, copyRegion(item), maxArtworkOptions)
 		if err != nil {
@@ -75,6 +88,21 @@ func (h *Handler) listArtwork(w http.ResponseWriter, r *http.Request) {
 		"chosen":   match.Chosen(),
 		"building": h.launchbox != nil && h.launchbox.Building(),
 	})
+}
+
+// barcodePictures are the product pictures a catalog lists for the copy's barcode.
+func (h *Handler) barcodePictures(ctx context.Context, item model.Item) ([]string, error) {
+	checks, err := h.store.BarcodeChecks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, link := range checks[itemBarcode(item)].Images {
+		if strings.HasPrefix(link, "https://") && len(out) < maxPicturesTried {
+			out = append(out, link)
+		}
+	}
+	return out, nil
 }
 
 // putArtwork sets a copy's art to one of the options (JSON) or to an uploaded
@@ -117,6 +145,20 @@ func (h *Handler) putArtwork(w http.ResponseWriter, r *http.Request) {
 			}
 			raw, err = h.launchbox.Download(r.Context(), name)
 			if err != nil {
+				writeErr(w, http.StatusBadGateway, "could not download that picture")
+				return
+			}
+		case kind == "barcode":
+			links, err := h.barcodePictures(r.Context(), item)
+			if err != nil {
+				writeErr(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			if !slices.Contains(links, name) {
+				writeErr(w, http.StatusBadRequest, "unknown artwork")
+				return
+			}
+			if raw, err = h.downloadPicture(r.Context(), name); err != nil {
 				writeErr(w, http.StatusBadGateway, "could not download that picture")
 				return
 			}
