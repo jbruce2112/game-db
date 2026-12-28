@@ -12,7 +12,7 @@ struct GameDBApp: App {
                 .task { await store.bootstrap() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
-                        Task { await store.runSync() }
+                        Task { await store.syncIfIdle() }
                     }
                 }
         }

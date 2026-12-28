@@ -48,12 +48,16 @@ struct PriceQuote: Codable, Equatable, Hashable {
         }
     }
 
-    static func usd(_ cents: Int) -> String {
-        let v = Double(cents) / 100
+    private static let usdFormatter: NumberFormatter = {
         let f = NumberFormatter()
         f.numberStyle = .currency
         f.currencyCode = "USD"
-        return f.string(from: NSNumber(value: v)) ?? String(format: "$%.2f", v)
+        return f
+    }()
+
+    static func usd(_ cents: Int) -> String {
+        let v = Double(cents) / 100
+        return usdFormatter.string(from: NSNumber(value: v)) ?? String(format: "$%.2f", v)
     }
 }
 

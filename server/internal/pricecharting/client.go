@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"game-db/internal/redact"
 )
 
 const apiBase = "https://www.pricecharting.com"
@@ -166,7 +168,7 @@ func (c *Client) get(ctx context.Context, path string, extra url.Values) ([]byte
 	req.Header.Set("User-Agent", "game-db/0.1 (self-hosted library)")
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, redact.URL(err)
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 2<<20))

@@ -5,7 +5,7 @@ import { ArtworkPicker } from "../ArtworkPicker";
 import { CoverImage } from "../CoverImage";
 import { api, formatAdded, formatUSD, parseUSD } from "../api";
 import { EditionInput, VersionPicker, regionNames, useVersions } from "../versions";
-import type { Completeness, Region } from "../types";
+import type { Completeness, LibraryItem, Region } from "../types";
 
 export default function GameDetail() {
   const { id } = useParams();
@@ -28,16 +28,21 @@ export default function GameDetail() {
   const [price, setPrice] = useState("");
   const [changingArt, setChangingArt] = useState(false);
   const priceCents = parseUSD(price);
+  // What the form was last filled from. Once something is typed, a late reload
+  // or new artwork no longer refills it.
+  const [loaded, setLoaded] = useState<LibraryItem | null>(null);
+  const [touched, setTouched] = useState(false);
   // A new edition moves the copy to that edition's IGDB entry, and so to its cover.
   const versionID = () => {
-    if (!q.data || edition.trim() === (q.data.edition ?? "")) return undefined;
+    if (!loaded || edition.trim() === (loaded.edition ?? "")) return undefined;
     const list = versions.data?.versions ?? [];
     const wanted = edition.trim().toLowerCase();
     return (list.find((v) => v.edition.toLowerCase() === wanted) ?? list.find((v) => !v.edition))?.igdb_id;
   };
 
   useEffect(() => {
-    if (!q.data) return;
+    if (!q.data || touched) return;
+    setLoaded(q.data);
     setTitle(q.data.title);
     setPlatform(q.data.platform);
     setRegion(q.data.region ?? "");
@@ -46,23 +51,28 @@ export default function GameDetail() {
     setNotes(q.data.notes);
     setBarcode(q.data.barcode ?? "");
     setPrice(q.data.manual_price_cents == null ? "" : (q.data.manual_price_cents / 100).toFixed(2));
-    // New art doesn't touch updated_at, so changing it keeps unsaved edits.
-  }, [q.data?.id, q.data?.updated_at]);
+  }, [q.data, touched]);
 
   const save = useMutation({
-    mutationFn: () =>
-      api.patch(id!, {
-        title,
-        platform,
-        region: region || null,
-        edition,
-        igdb_game_id: versionID(),
-        completeness,
-        notes,
-        barcode: barcode || null,
-        manual_price_cents: priceCents,
-      }),
-    onSuccess: async () => {
+    mutationFn: () => {
+      // Only what changed, so an edit made elsewhere isn't undone. An empty
+      // region or barcode clears it.
+      const before: Record<string, unknown> = {
+        title: loaded?.title,
+        platform: loaded?.platform,
+        region: loaded?.region ?? "",
+        edition: loaded?.edition ?? "",
+        completeness: loaded?.completeness,
+        notes: loaded?.notes,
+        barcode: loaded?.barcode ?? "",
+        manual_price_cents: loaded?.manual_price_cents ?? null,
+      };
+      const now = { title, platform, region, edition: edition.trim(), completeness, notes, barcode, manual_price_cents: priceCents };
+      const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== before[k]));
+      return api.patch(id!, { ...changed, igdb_game_id: versionID() });
+    },
+    onSuccess: async (updated) => {
+      qc.setQueryData<LibraryItem>(["game", id], (old) => ({ ...updated, value: updated.value ?? old?.value }));
       await qc.invalidateQueries({ queryKey: ["library"] });
       nav("/");
     },
@@ -79,10 +89,10 @@ export default function GameDetail() {
   if (q.isLoading) return <p className="p-8 text-[#9aa3b2]">Loading…</p>;
   if (q.isError || !q.data) return <p className="p-8 text-red-400">Not found.</p>;
 
-  async function onSave(e: FormEvent) {
+  function onSave(e: FormEvent) {
     e.preventDefault();
     if (priceCents === undefined) return;
-    await save.mutateAsync();
+    save.mutate();
   }
 
   return (
@@ -102,7 +112,7 @@ export default function GameDetail() {
             Change artwork
           </button>
         </div>
-        <form onSubmit={onSave} className="space-y-3">
+        <form onSubmit={onSave} onChange={() => setTouched(true)} className="space-y-3">
           <Field label="Title">
             <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
           </Field>
@@ -115,7 +125,10 @@ export default function GameDetail() {
           <VersionPicker
             versions={versions.data?.versions ?? []}
             edition={edition}
-            onPick={(v) => setEdition(v.edition)}
+            onPick={(v) => {
+              setEdition(v.edition);
+              setTouched(true);
+            }}
           />
           <Field label="Region">
             <select value={region} onChange={(e) => setRegion(e.target.value)} className={inputCls}>
@@ -198,6 +211,11 @@ export default function GameDetail() {
           <p className="text-xs text-[#9aa3b2]">
             Added to collection {formatAdded(q.data.created_at)}
           </p>
+          {(save.error || del.error) && (
+            <p className="text-sm text-red-400">
+              {save.error ? `Not saved: ${save.error.message}` : `Not deleted: ${del.error?.message}`}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2 pt-2">
             <button
               type="submit"

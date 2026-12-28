@@ -101,6 +101,10 @@ enum AppDatabase {
 }
 
 enum CoverFile {
+    static func exists(_ id: String) -> Bool {
+        AppDatabase.coverURLCandidates(id: id).contains { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     static func image(for coverId: String?) -> UIImage? {
         guard let coverId, !coverId.isEmpty else { return nil }
         for url in AppDatabase.coverURLCandidates(id: coverId) {

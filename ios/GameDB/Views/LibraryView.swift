@@ -53,8 +53,9 @@ struct LibraryView: View {
 
     private var libraryStack: some View {
         NavigationStack {
+            let shown = store.filtered
             Group {
-                if store.filtered.isEmpty {
+                if shown.isEmpty {
                     ContentUnavailableView(
                         emptyTitle,
                         systemImage: "square.stack",
@@ -63,7 +64,7 @@ struct LibraryView: View {
                     .padding(.bottom, 88)
                 } else {
                     ScrollView {
-                        if let cents = store.shelfValueCents {
+                        if let cents = store.valueCents(of: shown) {
                             Text("Shelf \(PriceQuote.usd(cents))")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -72,7 +73,7 @@ struct LibraryView: View {
                                 .padding(.top, 8)
                         }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 12)], spacing: 12) {
-                            ForEach(store.filtered) { item in
+                            ForEach(shown) { item in
                                 NavigationLink(value: item) {
                                     GameGridCell(
                                         item: item,
@@ -153,7 +154,7 @@ struct LibraryView: View {
                                 csvShare = CSVShare(url: url)
                             }
                         }
-                        .disabled(store.items.filter { ($0.deletedAt ?? "").isEmpty }.isEmpty)
+                        .disabled(store.shelfCount == 0)
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }

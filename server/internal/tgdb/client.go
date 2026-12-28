@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"game-db/internal/igdb"
+	"game-db/internal/redact"
 )
 
 const apiBase = "https://api.thegamesdb.net/v1"
@@ -243,7 +244,7 @@ func (c *Client) get(ctx context.Context, path string, extra url.Values, dest an
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return err
+		return redact.URL(err)
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))

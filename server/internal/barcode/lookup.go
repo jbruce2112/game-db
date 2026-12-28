@@ -18,6 +18,13 @@ var (
 	GoUPCURL        = "https://go-upc.com/search"
 )
 
+// The phone waits 20 seconds for a barcode search, which still has to ask IGDB
+// after this.
+const (
+	catalogTimeout = 4 * time.Second
+	lookupTimeout  = 12 * time.Second
+)
+
 type Product struct {
 	Title  string
 	Brand  string
@@ -25,7 +32,7 @@ type Product struct {
 }
 
 func HTTPClient() *http.Client {
-	return &http.Client{Timeout: 8 * time.Second}
+	return &http.Client{Timeout: catalogTimeout}
 }
 
 // Lookup tries upcitemdb, Open Products Facts, then Go-UPC for any code variant.
@@ -34,8 +41,13 @@ func Lookup(ctx context.Context, client *http.Client, codes []string) (Product, 
 	if client == nil {
 		client = HTTPClient()
 	}
+	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+	defer cancel()
 	var last error
 	for _, code := range codes {
+		if ctx.Err() != nil {
+			break
+		}
 		p, err := lookupUPCitemdb(ctx, client, code)
 		if err == nil && p.Title != "" {
 			return p, nil

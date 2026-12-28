@@ -357,10 +357,11 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 	form.Set("client_id", c.ClientID)
 	form.Set("client_secret", c.Secret)
 	form.Set("grant_type", "client_credentials")
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL+"?"+form.Encode(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", err
 	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return "", err
