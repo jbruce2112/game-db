@@ -16,7 +16,7 @@ import (
 
 const (
 	ContentType = "image/jpeg"
-	maxSide     = 1000
+	maxSide     = 800
 	maxPixels   = 60_000_000
 )
 

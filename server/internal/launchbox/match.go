@@ -2,6 +2,7 @@ package launchbox
 
 import (
 	"context"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -86,6 +87,16 @@ func nameKey(title string) string {
 		b.WriteString(barcode.CanonToken(w))
 	}
 	return b.String()
+}
+
+var yearSuffix = regexp.MustCompile(`\s*\((19|20)\d\d\)$`)
+
+// plainName drops what LaunchBox adds to tell apart games that share a title:
+// "Resident Evil 4 (2023)" and "...: Nintendo Switch 2 Edition".
+func plainName(name string) string {
+	name = yearSuffix.ReplaceAllString(name, "")
+	name = strings.TrimSuffix(name, "Nintendo Switch 2 Edition")
+	return strings.TrimRight(name, " :-–")
 }
 
 // Front is one scan of a box front. Region is LaunchBox's name for it, such as

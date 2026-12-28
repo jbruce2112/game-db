@@ -247,7 +247,7 @@ func TestChosenArtworkStays(t *testing.T) {
 	}
 	check := func(when string) {
 		t.Helper()
-		if w := f.width(t); w != 500 {
+		if w := f.width(t); w != 400 {
 			t.Fatalf("%s: width %d", when, w)
 		}
 		if got, _ := f.h.store.Get(ctx, f.item.ID); got.CoverID == nil || *got.CoverID != *item.CoverID {

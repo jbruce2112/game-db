@@ -134,6 +134,11 @@ func fillIndex(ctx context.Context, db *sql.DB, r io.Reader) error {
 			if _, err := addName.Exec(id, nameKey(g.Name), 1); err != nil {
 				return err
 			}
+			if short := plainName(g.Name); short != g.Name {
+				if _, err := addName.Exec(id, nameKey(short), 0); err != nil {
+					return err
+				}
+			}
 		case "GameAlternateName":
 			var a xmlAlternateName
 			if err := dec.DecodeElement(&a, &start); err != nil {
