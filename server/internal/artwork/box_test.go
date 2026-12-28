@@ -46,6 +46,7 @@ func TestCheckFront(t *testing.T) {
 		wantWidth, wantHeight int
 	}{
 		{"box", ps4, picture(t, 400, 500, patch{0, 0, 400, 500, mud}, patch{0, 0, 400, 50, sky}), true, true, false, false, 400, 500},
+		{"red art under the strip", ps4, picture(t, 400, 500, patch{0, 0, 400, 500, hits}, patch{0, 0, 400, 55, sky}), true, true, false, false, 400, 500},
 		{"poster", ps4, picture(t, 300, 400, patch{0, 0, 300, 400, mud}), false, false, false, false, 300, 400},
 		{"whole cover", ps4, picture(t, 800, 480, patch{0, 0, 800, 480, mud}, patch{0, 0, 800, 48, sky}), false, true, false, false, 800, 480},
 		{"white margins", ps4, picture(t, 700, 700, patch{0, 0, 700, 700, paper}, patch{150, 100, 550, 600, mud}, patch{150, 100, 550, 150, sky}), true, true, false, false, 400, 500},

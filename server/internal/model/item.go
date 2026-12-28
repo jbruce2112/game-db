@@ -30,7 +30,9 @@ type Item struct {
 	CoverURL       *string `json:"cover_url,omitempty"`
 	BoxCoverID     *string `json:"box_cover_id"`
 	BoxCoverURL    *string `json:"box_cover_url,omitempty"`
-	Barcode        *string `json:"barcode"`
+	// BoxArtWaiting is true while a search for box art still has places to look.
+	BoxArtWaiting bool    `json:"box_art_waiting,omitempty"`
+	Barcode       *string `json:"barcode"`
 	// ManualPriceCents is entered by hand and replaces the market price.
 	ManualPriceCents *int `json:"manual_price_cents"`
 	// ManualPriceOmitted marks JSON from a client too old to know the field, so

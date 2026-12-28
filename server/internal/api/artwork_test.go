@@ -163,6 +163,15 @@ func TestBoxArtFollowsRegion(t *testing.T) {
 	}
 	before, _ := f.h.store.Get(ctx, f.item.ID)
 
+	// Searching again with the same result keeps the picture's id.
+	if _, err := f.h.store.DB.Exec(`UPDATE box_cover_matches SET query_key = 'old'`); err != nil {
+		t.Fatal(err)
+	}
+	f.h.backfillMissingBoxCovers(ctx)
+	if again, _ := f.h.store.Get(ctx, f.item.ID); *again.BoxCoverID != *before.BoxCoverID || again.SyncSeq != before.SyncSeq {
+		t.Fatal("the same art should keep its id")
+	}
+
 	// The phone changes the region and still sends the old box art id.
 	edited, eu := before, "eu"
 	edited.Region = &eu
@@ -402,6 +411,14 @@ func TestBarcodePicturesFillIn(t *testing.T) {
 	if w := f.width(t); w != 0 {
 		t.Fatalf("width %d", w)
 	}
+	waiting := func() bool {
+		item, _ := f.h.store.Get(ctx, f.item.ID)
+		f.h.decorateBoxCover(ctx, &item)
+		return item.BoxArtWaiting
+	}
+	if !waiting() {
+		t.Fatal("the barcode is still to be looked up")
+	}
 	f.h.runBarcodeChecks(ctx)
 	f.h.backfillMissingBoxCovers(ctx)
 	for wait := 0; f.width(t) != 320 && wait < 100; wait++ {
@@ -409,6 +426,9 @@ func TestBarcodePicturesFillIn(t *testing.T) {
 	}
 	if w := f.width(t); w != 320 || lookups != 1 {
 		t.Fatalf("width %d, lookups %d", w, lookups)
+	}
+	if waiting() {
+		t.Fatal("nothing is left to look up")
 	}
 	if m, _ := f.h.store.BoxMatch(ctx, f.item.ID); awaitsBarcode(m) {
 		t.Fatalf("%+v", m)
