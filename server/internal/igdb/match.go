@@ -118,6 +118,16 @@ func matchPlatformInList(key string, plats []Platform) *int64 {
 // PickGame chooses an IGDB search hit for a library title. Exact name wins;
 // otherwise a high NameScore with the right platform. Nil if nothing is close.
 func PickGame(title string, platformID int64, games []Game) *Game {
+	if g := pickGame(title, platformID, games); g != nil {
+		return g
+	}
+	if core := barcode.CoreTitle(title); core != title {
+		return pickGame(core, platformID, games)
+	}
+	return nil
+}
+
+func pickGame(title string, platformID int64, games []Game) *Game {
 	if len(games) == 0 || strings.TrimSpace(title) == "" {
 		return nil
 	}
@@ -147,6 +157,9 @@ func PickGame(title string, platformID int64, games []Game) *Game {
 	}
 	var filtered []Game
 	for _, g := range pool {
+		if len(exact) == 0 && barcode.OtherEntry(g.Name, title) {
+			continue
+		}
 		if onPlatform(g) {
 			filtered = append(filtered, g)
 		}
@@ -313,6 +326,11 @@ func SearchTitles(title string) []string {
 	add(title)
 	soft := softenPunct(title)
 	add(soft)
+	if core := barcode.CoreTitle(title); core != title {
+		for _, q := range barcode.SearchQueries(core) {
+			add(q)
+		}
+	}
 	add(romanSwap(soft))
 	add(splitCompound(soft))
 	add(applySpelling(soft))

@@ -225,3 +225,24 @@ func TestPickGameFEARNotFearEffect(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestPickGameStoreTitle(t *testing.T) {
+	ps5 := []Platform{{ID: 167, Name: "PlayStation 5"}}
+	games := []Game{
+		{ID: 1, Name: "Tomb Raider", Platforms: ps5},
+		{ID: 2, Name: "Tomb Raider I-III Remastered", Platforms: ps5},
+		{ID: 3, Name: "Tomb Raider IV\u2022V\u2022VI Remastered: Deluxe Edition", Platforms: ps5},
+		{ID: 4, Name: "Tomb Raider IV\u2022V\u2022VI Remastered", Platforms: ps5},
+	}
+	for _, title := range []string{
+		"Aspyr Tomb Raider IV-VI Remastered: Starring Lara Croft",
+		"Tomb Raider IV-VI Remastered Starring Lara Croft",
+	} {
+		if got := PickGame(title, 167, games); got == nil || got.ID != 4 {
+			t.Errorf("%q: %+v", title, got)
+		}
+		if got := PickGame(title, 167, games[:2]); got != nil {
+			t.Errorf("%q: matched another game: %+v", title, got)
+		}
+	}
+}

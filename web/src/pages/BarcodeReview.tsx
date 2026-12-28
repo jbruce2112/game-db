@@ -62,8 +62,9 @@ export default function BarcodeReview() {
       </Link>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">Barcode fixes</h1>
       <p className="mt-1 text-sm text-[#9aa3b2]">
-        Compares your games with what product catalogs call their barcodes. Nothing changes until you approve it, and
-        fields you have filled in are left alone.
+        Compares your games with what product catalogs call their barcodes, and with each other. It fills in blank
+        editions and regions, and corrects titles that came from a shop and platforms that are spelled two ways. Nothing
+        changes until you approve it.
       </p>
 
       {review.isLoading && <p className="mt-8 text-[#9aa3b2]">Loading…</p>}
@@ -219,7 +220,7 @@ function FixRow({
               className="mt-1 accent-[#e2b14a]"
             />
             <span>
-              {s.kind === "edition" ? "Edition: " : "Region: "}
+              {fieldNames[s.kind]}:{" "}
               <span className="text-[#e2b14a]">
                 {s.kind === "region" ? (regionNames[s.value as Region] ?? s.value) : s.value}
               </span>
@@ -259,7 +260,8 @@ function Row({ game, children }: { game: ReviewGame; children: ReactNode }) {
         </Link>
         <div className="text-sm text-[#9aa3b2]">
           {game.platform}
-          {version && ` · ${version}`} · {game.barcode}
+          {version && ` · ${version}`}
+          {game.barcode && ` · ${game.barcode}`}
         </div>
         {children}
       </div>
@@ -316,6 +318,14 @@ function GameList({ title, games, hint }: { title: string; games: ReviewGame[]; 
 function Empty({ children }: { children: ReactNode }) {
   return <li className="text-sm text-[#9aa3b2]">{children}</li>;
 }
+
+const fieldNames: Record<BarcodeSuggestion["kind"], string> = {
+  title: "Title",
+  platform: "Platform",
+  edition: "Edition",
+  region: "Region",
+  mismatch: "Listed as",
+};
 
 const primary = "rounded-lg bg-[#e2b14a] px-3 py-1.5 text-sm font-medium text-[#111] disabled:opacity-40";
 const secondary =

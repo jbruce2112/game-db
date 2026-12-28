@@ -104,7 +104,7 @@ Scan a box UPC/EAN to add a game.
 
 The server looks the code up in a product catalog (upcitemdb, then Open Products Facts, then Go-UPC), caches the result, then searches IGDB with a cleaned title. Grocery catalogs often miss Japanese JAN / Asian SKUs; Go-UPC is the fallback for those. The barcode is stored on the copy and included in CSV export/import. There is no official IGDB barcode field, so a miss still lets you add the title by hand with the code attached.
 
-**Barcode fixes** on the web library page does this for games you already have. Press Start and the server looks up about 80 barcodes a day (the free catalog's limit, with some left for scanning), then suggests editions and regions for you to approve and flags barcodes that seem to belong to another game. It never changes a field that is already filled in.
+**Barcode fixes** on the web library page does this for games you already have. Press Start and the server looks up about 80 barcodes a day (the free catalog's limit, with some left for scanning), then suggests editions and regions for you to approve and flags barcodes that seem to belong to another game. It also suggests a better title for games saved under a shop's name for them, and one spelling for platforms that are spelled two ways. Nothing changes until you approve it.
 
 ## Versions of a game
 

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import BarcodeScanner, { canScanBarcode } from "../BarcodeScanner";
-import { EditionInput, VersionPicker, ownedLabel, regionNames, useVersions } from "../versions";
+import { EditionInput, VersionPicker, addCopy, ownedLabel, regionNames, useVersions } from "../versions";
 import type { Completeness, LibraryItem, Region, SearchGame } from "../types";
 
 export default function AddGame({ igdb }: { igdb: boolean }) {
@@ -270,6 +270,8 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
 
   async function afterAdded(name: string) {
     await qc.invalidateQueries({ queryKey: ["library"] });
+    // The next scan of this barcode has to show the copy just added.
+    qc.removeQueries({ queryKey: ["barcode"] });
     setQ("");
     setLookup("");
     setPicked(null);
@@ -451,7 +453,7 @@ function ConfirmIGDB({
   const name = title ?? versions.data?.title ?? game.name;
   const add = useMutation({
     mutationFn: () =>
-      api.create({
+      addCopy({
         igdb_game_id: (match ?? standard)?.igdb_id ?? game.igdb_id,
         igdb_platform_id: platformId || game.platforms[0]?.id || undefined,
         title: name,
@@ -593,7 +595,7 @@ function ManualAdd({
 
   const add = useMutation({
     mutationFn: () =>
-      api.create({
+      addCopy({
         title,
         platform,
         edition,

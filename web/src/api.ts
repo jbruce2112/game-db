@@ -16,7 +16,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) {
     const err = new Error(data?.error || res.statusText);
-    (err as Error & { status: number }).status = res.status;
+    Object.assign(err, { status: res.status, owned: data?.owned });
     throw err;
   }
   return data as T;
@@ -47,6 +47,7 @@ export const api = {
     return req<{ items: LibraryItem[]; covers_pending?: number; boxes_pending?: number; prices_pending?: number }>(`/v1/library${s ? `?${s}` : ""}`);
   },
   get: (id: string) => req<LibraryItem>(`/v1/library/${id}`),
+  /** With check_owned, fails with `owned` when the library already has such a copy. */
   create: (body: Record<string, unknown>) =>
     req<LibraryItem>("/v1/library", { method: "POST", body: JSON.stringify(body) }),
   patch: (id: string, body: Record<string, unknown>) =>

@@ -121,6 +121,12 @@ CREATE TABLE IF NOT EXISTS barcode_dismissals (
     PRIMARY KEY (item_id, kind, value)
 );
 
+-- Names of the IGDB games that copies were matched to in the background.
+CREATE TABLE IF NOT EXISTS igdb_names (
+    igdb_game_id INTEGER PRIMARY KEY,
+    name         TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY NOT NULL,
     value TEXT NOT NULL

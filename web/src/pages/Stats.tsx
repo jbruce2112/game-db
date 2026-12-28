@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, formatUSD, valueCents } from "../api";
+import { unifyPlatforms } from "../versions";
 import type { LibraryItem } from "../types";
 
 const regionLabels: Record<string, string> = {
@@ -25,7 +26,7 @@ export default function Stats() {
     queryKey: ["library", "title"],
     queryFn: () => api.library({ sort: "title" }),
   });
-  const items = lib.data?.items ?? [];
+  const items = useMemo(() => unifyPlatforms(lib.data?.items ?? []), [lib.data]);
   const stats = useMemo(() => buildStats(items), [items]);
   const [yearPlatform, setYearPlatform] = useState("");
   const [cumulativePlatform, setCumulativePlatform] = useState("");
