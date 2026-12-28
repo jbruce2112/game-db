@@ -144,7 +144,11 @@ func (s *Store) ReplaceAll(ctx context.Context, items []model.Item) error {
 		return err
 	}
 	now := model.TimeUTC(time.Now())
-	for _, item := range items {
+	for i, item := range items {
+		// The CSV has no artwork, so keep what was picked by hand.
+		if err := keepChosenCoverTx(ctx, tx, &items[i]); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM library_items WHERE id = ?`, item.ID); err != nil {
 			return err
 		}
@@ -268,17 +272,21 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 			if item.CoverID == nil && existing.CoverID != nil {
 				item.CoverID = existing.CoverID
 			}
-			if item.BoxCoverID == nil && existing.BoxCoverID != nil {
-				item.BoxCoverID = existing.BoxCoverID
+			if switchedGame(existing, item) {
+				item.CoverID = nil
+			}
+			// Box art belongs to the server; a device may still hold an older id.
+			item.BoxCoverID = existing.BoxCoverID
+			if chosen, err := coverChosenTx(ctx, tx, item.ID); err != nil {
+				return SyncResult{}, err
+			} else if chosen {
+				item.CoverID = existing.CoverID
 			}
 			if item.ManualPriceOmitted {
 				item.ManualPriceCents = existing.ManualPriceCents
 			}
 			if item.EditionOmitted {
 				item.Edition = existing.Edition
-			}
-			if switchedGame(existing, item) {
-				item.CoverID = nil
 			}
 			if err := updateItem(ctx, tx, item); err != nil {
 				return SyncResult{}, err
@@ -387,25 +395,6 @@ func (s *Store) SetCoverID(ctx context.Context, itemID, coverID string) error {
 
 func (s *Store) SetBoxCoverID(ctx context.Context, itemID, coverID string) error {
 	return s.setCoverColumn(ctx, itemID, "box_cover_id", coverID)
-}
-
-func (s *Store) ClearBoxCoverID(ctx context.Context, itemID string) error {
-	if itemID == "" {
-		return nil
-	}
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	seq, err := nextSeq(ctx, tx)
-	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE library_items SET box_cover_id = NULL, sync_seq = ? WHERE id = ?`, seq, itemID); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 func (s *Store) setCoverColumn(ctx context.Context, itemID, column, coverID string) error {
@@ -621,44 +610,6 @@ func (s *Store) UpsertTGDBPlatforms(ctx context.Context, platforms []TGDBPlatfor
 		}
 	}
 	return tx.Commit()
-}
-
-func BoxCoverQueryKey(item model.Item) string {
-	return strings.ToLower(strings.TrimSpace(item.Title)) + "|" + strings.ToLower(strings.TrimSpace(item.Platform))
-}
-
-func (s *Store) RememberBoxCoverMiss(ctx context.Context, item model.Item) error {
-	if item.ID == "" {
-		return nil
-	}
-	_, err := s.DB.ExecContext(ctx, `
-		INSERT INTO box_cover_misses (item_id, query_key, fetched_at)
-		VALUES (?, ?, ?)
-		ON CONFLICT(item_id) DO UPDATE SET
-			query_key=excluded.query_key,
-			fetched_at=excluded.fetched_at`,
-		item.ID, BoxCoverQueryKey(item), model.FormatTime(time.Now()))
-	return err
-}
-
-func (s *Store) BoxCoverMissed(ctx context.Context, item model.Item) bool {
-	if item.ID == "" {
-		return false
-	}
-	var key string
-	err := s.DB.QueryRowContext(ctx, `SELECT query_key FROM box_cover_misses WHERE item_id = ?`, item.ID).Scan(&key)
-	if err != nil {
-		return false
-	}
-	return key == BoxCoverQueryKey(item)
-}
-
-func (s *Store) ClearBoxCoverMiss(ctx context.Context, itemID string) error {
-	if itemID == "" {
-		return nil
-	}
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM box_cover_misses WHERE item_id = ?`, itemID)
-	return err
 }
 
 const itemCols = `id, title, platform, igdb_platform_id, region, edition, completeness, notes, igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq`

@@ -154,8 +154,15 @@ func PickGame(title string, games []Game) *Game {
 	if len(exact) == 0 && bestScore < 55 {
 		return nil
 	}
+	if hasEdition(title) != hasEdition(best.Title) {
+		return nil // a special edition doesn't have the standard box
+	}
 	out := best
 	return &out
+}
+
+func hasEdition(title string) bool {
+	return strings.Contains(" "+foldPlat(title)+" ", " edition ")
 }
 
 func namesMatch(a, b string) bool {

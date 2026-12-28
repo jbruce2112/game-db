@@ -46,7 +46,7 @@ func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pricesPending := h.attachValues(r.Context(), items)
-	h.attachBoxCoverOnDemand(r.Context(), items)
+	boxesPending := h.attachBoxCoverOnDemand(r.Context(), items)
 	coversPending := h.pendingCovers(r.Context(), items)
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
@@ -54,6 +54,7 @@ func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items":          items,
 		"covers_pending": coversPending,
+		"boxes_pending":  boxesPending,
 		"prices_pending": pricesPending,
 	})
 }
@@ -146,6 +147,7 @@ func (h *Handler) clearCache(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.coverCooldown.reset()
+	h.boxCooldown.reset()
 	h.priceCooldown.reset()
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
@@ -455,7 +457,7 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	prevTitle, prevPlatform := item.Title, item.Platform
+	prevBoxKey := h.boxQueryKey(item)
 	if body.Title != nil {
 		item.Title = strings.TrimSpace(*body.Title)
 	}
@@ -476,10 +478,17 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 		item.Edition = model.NormalizeEdition(*body.Edition)
 	}
 	if body.IGDBGameID != nil && *body.IGDBGameID > 0 && (item.IGDBGameID == nil || *item.IGDBGameID != *body.IGDBGameID) {
-		// The cover belongs to the old entry; the backfill fetches the new one.
 		item.IGDBGameID = body.IGDBGameID
-		item.CoverID = nil
-		item.CoverURL = nil
+		match, err := h.store.BoxMatch(r.Context(), item.ID)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if !match.Chosen() {
+			// The cover belongs to the old entry; the backfill fetches the new one.
+			item.CoverID = nil
+			item.CoverURL = nil
+		}
 	}
 	if body.ManualPriceCents != nil {
 		cents, err := model.ParseManualPrice(body.ManualPriceCents)
@@ -507,10 +516,16 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "title and platform are required")
 		return
 	}
-	if item.Title != prevTitle || item.Platform != prevPlatform {
-		item.BoxCoverID = nil
-		item.BoxCoverURL = nil
-		_ = h.store.ClearBoxCoverMiss(r.Context(), item.ID)
+	if h.boxQueryKey(item) != prevBoxKey {
+		match, err := h.store.BoxMatch(r.Context(), item.ID)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if !match.Chosen() {
+			item.BoxCoverID = nil
+			item.BoxCoverURL = nil
+		}
 	}
 	item.UpdatedAt = model.TimeUTC(time.Now())
 	out, err := h.store.Replace(r.Context(), item)

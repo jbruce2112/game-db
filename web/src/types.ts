@@ -26,6 +26,20 @@ export type LibraryItem = {
   value?: PriceValue | null;
 };
 
+export type Artwork = {
+  options: {
+    id: string;
+    source: "launchbox" | "igdb";
+    title: string;
+    region: string;
+    preview_url: string;
+  }[];
+  /** Picked or uploaded by hand, so automatic searches leave it alone. */
+  chosen: boolean;
+  /** The server is still downloading its list of box art. */
+  building: boolean;
+};
+
 export type PriceValue = {
   pc_id: string;
   product_name: string;

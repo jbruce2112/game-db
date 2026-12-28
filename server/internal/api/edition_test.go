@@ -199,4 +199,19 @@ func TestSwitchingEditionReplacesTheCover(t *testing.T) {
 	if cover() != nil {
 		t.Fatal("sync kept the old cover")
 	}
+
+	// Art picked by hand stays, whatever the edition.
+	reset()
+	if err := h.store.ChooseCover(context.Background(), id, "upload", "mine"); err != nil {
+		t.Fatal(err)
+	}
+	request(t, srv, token, "POST", "/v1/sync", `{"cursor":0,"changes":[{"id":"`+id+`","title":"Bloodborne","platform":"PlayStation 4","completeness":"cib",
+		"igdb_game_id":7334,"cover_id":"mine","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-02T00:00:00Z"}]}`)
+	if c := cover(); c == nil || *c != "mine" {
+		t.Fatal("sync dropped chosen art")
+	}
+	request(t, srv, token, "PATCH", "/v1/library/"+id, `{"igdb_game_id":2}`)
+	if c := cover(); c == nil || *c != "mine" {
+		t.Fatal("patch dropped chosen art")
+	}
 }

@@ -60,6 +60,7 @@ paths:
                   igdb_configured: { type: boolean }
                   pricecharting_configured: { type: boolean }
                   tgdb_configured: { type: boolean }
+                  box_art_configured: { type: boolean }
   /v1/library:
     get:
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]
@@ -84,6 +85,7 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/LibraryItem" }
                   covers_pending: { type: integer, description: Games not searched on IGDB yet }
+                  boxes_pending: { type: integer, description: Copies whose box art has not been searched yet }
                   prices_pending: { type: integer, description: Games waiting for a first price lookup }
     post:
       description: >
@@ -205,9 +207,72 @@ paths:
             image/png: { schema: { type: string, format: binary } }
         "404":
           $ref: "#/components/responses/Error"
+  /v1/library/{id}/artwork:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      summary: List pictures to choose from for a copy, its own region first
+      parameters:
+        - in: query
+          name: q
+          description: Search under another title
+          schema: { type: string }
+      responses:
+        "200":
+          description: Options
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chosen: { type: boolean, description: The current art was picked by hand }
+                  building: { type: boolean, description: The list of box art is still downloading }
+                  options:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        source: { type: string, enum: [launchbox, igdb] }
+                        title: { type: string }
+                        region: { type: string }
+                        preview_url: { type: string }
+    put:
+      summary: Use one of the options, or an uploaded picture, and keep it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [option]
+              properties:
+                option: { type: string }
+          image/*:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Updated item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LibraryItem" }
+        "400": { description: Unknown option }
+        "413": { description: Larger than 20 MB }
+        "415": { description: Not a JPEG, PNG, GIF, or WebP picture }
+    delete:
+      summary: Go back to automatic art
+      responses:
+        "200":
+          description: Updated item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LibraryItem" }
   /v1/library/{id}/box-cover:
     get:
-      summary: Serve a cached physical box front, or download it from TheGamesDB if missing
+      summary: Serve a cached physical box front, for the copy's region, or find one if missing
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/ItemID"

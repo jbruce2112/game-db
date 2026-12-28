@@ -9,10 +9,10 @@ import type { LibraryItem } from "../types";
 
 export default function Library({
   igdb,
-  tgdb = false,
+  boxArt = false,
 }: {
   igdb: boolean;
-  tgdb?: boolean;
+  boxArt?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [platform, setPlatform] = useState("");
@@ -28,11 +28,8 @@ export default function Library({
     queryKey: ["library", sort],
     queryFn: () => api.library({ sort }),
     refetchInterval: (query) => {
-      const items = query.state.data?.items ?? [];
       if (query.state.data?.covers_pending) return 4000;
-      if (tgdb && coverArt === "box" && items.some((item) => !item.box_cover_id && item.box_cover_url)) {
-        return 4000;
-      }
+      if (coverArt === "box" && query.state.data?.boxes_pending) return 10_000;
       if (query.state.data?.prices_pending) return 10_000;
       return false;
     },
@@ -97,7 +94,7 @@ export default function Library({
             {platform ? ` · ${platform}` : ""}
             {shelfValue != null ? ` · ${formatUSD(shelfValue)}` : ""}
             {!igdb && " · IGDB not configured"}
-            {coverArt === "box" && !tgdb && " · TheGamesDB key not set"}
+            {coverArt === "box" && !boxArt && " · box art is turned off on the server"}
           </p>
         </div>
         <div className="flex gap-2">
@@ -227,7 +224,7 @@ export default function Library({
                   setCoverArt("box");
                   void qc.invalidateQueries({ queryKey: ["library"] });
                 }}
-                title={tgdb ? "Platform box fronts from TheGamesDB" : "Set THEGAMESDB_API_KEY on the server"}
+                title="Physical box fronts for each copy's region"
               >
                 Boxes
               </button>
@@ -286,7 +283,7 @@ export default function Library({
       </div>
 
       <p className="mt-12 text-center text-xs text-[#9aa3b2]">
-        Game data from IGDB.com. Box fronts from TheGamesDB when configured.
+        Game data from IGDB.com. Box fronts from the LaunchBox Games Database and TheGamesDB.
         Asking prices from eBay when configured.
       </p>
     </div>
