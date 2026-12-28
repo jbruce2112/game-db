@@ -56,7 +56,10 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
 
     func touching() -> LibraryItem {
         var copy = self
-        copy.updatedAt = Self.now()
+        // Always later than the version being replaced, or the server, which
+        // compares whole seconds, would ignore the edit.
+        let previous = RFC3339.date(updatedAt)?.addingTimeInterval(1) ?? .distantPast
+        copy.updatedAt = RFC3339.string(max(Date(), previous))
         copy.dirty = true
         return copy
     }

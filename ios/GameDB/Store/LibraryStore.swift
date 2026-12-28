@@ -249,7 +249,7 @@ final class LibraryStore {
             syncMessage = "Synced"
             try reload()
             await downloadCovers()
-            await downloadPrices()
+            await savePrices(result.library)
             try reload()
         } catch APIError.unauthorized {
             KeychainStore.deleteToken()
@@ -320,9 +320,7 @@ final class LibraryStore {
         return await coverImage(for: item.coverId)
     }
 
-    private func downloadPrices() async {
-        guard isPaired else { return }
-        let remote = (try? await api.libraryItems()) ?? []
+    private func savePrices(_ remote: [LibraryItem]) async {
         guard let db else { return }
         do {
             try await db.write { db in

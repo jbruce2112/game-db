@@ -83,7 +83,12 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/LibraryItem" }
+                  covers_pending: { type: integer, description: Games not searched on IGDB yet }
+                  prices_pending: { type: integer, description: Games waiting for a first price lookup }
     post:
+      description: >
+        Sending the id of a copy that already exists returns that copy unchanged, so a
+        request that timed out can be repeated. Prices are looked up after the reply.
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]
       requestBody:
         required: true

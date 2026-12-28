@@ -111,6 +111,8 @@ Single-user, few devices, rare concurrent edits → **state-based last-write-win
    - Server assigns/increments `sync_seq` on every accepted write.
    - Response: `{ cursor, changes: [...] }` — all rows with `sync_seq >` the request cursor, minus the ones the client just sent if unchanged.
 5. Client upserts the returned rows, clears `dirty` on acknowledged ids, stores the new cursor.
+   - A local row that the server neither lists nor sends as a tombstone is unknown to it (new server, restored backup), so the client uploads it. Only a tombstone deletes a game on another device; CSV import writes tombstones for the games it leaves out.
+   - A row edited while a sync is running keeps the edit and stays `dirty`.
 6. Covers are not in the sync payload. The server downloads missing covers from IGDB (`GET /v1/library/{id}/cover` on demand, plus a background backfill). iOS only GETs `/v1/covers/{id}` for its local cache.
 
 **Known v1 limitation:** LWW is **record-level**. Editing notes on the phone and title on the web at the same time keeps one whole row. Fine for one person; field-level merge is a later upgrade.

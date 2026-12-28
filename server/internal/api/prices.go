@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"game-db/internal/barcode"
+	"game-db/internal/ebay"
 	"game-db/internal/model"
 	"game-db/internal/pricecharting"
 	"game-db/internal/store"
@@ -18,7 +20,7 @@ type priceSource interface {
 }
 
 func (h *Handler) KickPriceBackfill() {
-	if !h.cfg.PricesConfigured() {
+	if !h.cfg.PricesConfigured() || h.priceCooldown.active() {
 		return
 	}
 	if !h.priceBackfillBusy.CompareAndSwap(false, true) {
@@ -48,7 +50,12 @@ func (h *Handler) backfillPrices(ctx context.Context) {
 		return
 	}
 	now := time.Now()
-	missing, fetched, notFound := 0, 0, 0
+	missing, fetched, notFound, failed, inARow := 0, 0, 0, 0, 0
+	defer func() {
+		if failed > 0 && !h.priceCooldown.active() {
+			h.priceCooldown.start(errorCooldown)
+		}
+	}()
 	for i := range items {
 		if ctx.Err() != nil {
 			h.log.Warn("price backfill cancelled", "fetched", fetched)
@@ -63,8 +70,18 @@ func (h *Handler) backfillPrices(ctx context.Context) {
 		got, err := h.refreshPrice(ctx, items[i])
 		if err != nil {
 			h.log.Warn("price fetch", "id", items[i].ID, "err", err)
+			failed++
+			inARow++
+			if errors.Is(err, ebay.ErrRateLimited) {
+				h.priceCooldown.start(quotaCooldown)
+				return
+			}
+			if inARow >= maxBackfillErrors {
+				return
+			}
 			continue
 		}
+		inARow = 0
 		if got.Status == store.QuoteOK {
 			fetched++
 		} else {
@@ -74,9 +91,11 @@ func (h *Handler) backfillPrices(ctx context.Context) {
 	h.log.Info("price backfill", "items", len(items), "missing", missing, "fetched", fetched, "not_found", notFound)
 }
 
-func (h *Handler) attachValues(ctx context.Context, items []model.Item) {
+// attachValues adds cached prices and returns how many items are still waiting
+// for their first lookup.
+func (h *Handler) attachValues(ctx context.Context, items []model.Item) int {
 	if len(items) == 0 {
-		return
+		return 0
 	}
 	ids := make([]string, 0, len(items))
 	for i := range items {
@@ -85,13 +104,32 @@ func (h *Handler) attachValues(ctx context.Context, items []model.Item) {
 	quotes, err := h.store.PriceQuotes(ctx, ids)
 	if err != nil {
 		h.log.Warn("price attach", "err", err)
-		return
+		return 0
 	}
+	pending := 0
 	for i := range items {
 		if q, ok := quotes[items[i].ID]; ok {
 			items[i].Value = q.ToValue()
+		} else {
+			pending++
 		}
 	}
+	if !h.cfg.PricesConfigured() || h.priceCooldown.active() {
+		return 0
+	}
+	return pending
+}
+
+// fetchPriceSoon looks up a new game's price without holding up the reply.
+func (h *Handler) fetchPriceSoon(item model.Item) {
+	if !h.cfg.PricesConfigured() || h.priceCooldown.active() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		h.ensurePrice(ctx, &item)
+	}()
 }
 
 func (h *Handler) ensurePrice(ctx context.Context, item *model.Item) {

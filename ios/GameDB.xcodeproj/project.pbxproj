@@ -30,6 +30,7 @@
 		A10000000000000000000020 /* GamePeekPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* GamePeekPreviewTests.swift */; };
 		A10000000000000000000022 /* ShelfStatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000022 /* ShelfStatsTests.swift */; };
 		A10000000000000000000023 /* LibraryCSVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000023 /* LibraryCSVTests.swift */; };
+		A100000000000000000000F1 /* SyncMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000F1 /* SyncMergeTests.swift */; };
 		A10000000000000000000024 /* PriceCheckDecodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000024 /* PriceCheckDecodeTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -68,6 +69,7 @@
 		B10000000000000000000020 /* GamePeekPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePeekPreviewTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000022 /* ShelfStatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfStatsTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000023 /* LibraryCSVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCSVTests.swift; sourceTree = "<group>"; };
+		B100000000000000000000F1 /* SyncMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncMergeTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000024 /* PriceCheckDecodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceCheckDecodeTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000021 /* GameDBTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GameDBTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -174,6 +176,7 @@
 				B10000000000000000000020 /* GamePeekPreviewTests.swift */,
 				B10000000000000000000022 /* ShelfStatsTests.swift */,
 				B10000000000000000000023 /* LibraryCSVTests.swift */,
+				B100000000000000000000F1 /* SyncMergeTests.swift */,
 				B10000000000000000000024 /* PriceCheckDecodeTests.swift */,
 			);
 			path = GameDBTests;
@@ -309,6 +312,7 @@
 				A10000000000000000000020 /* GamePeekPreviewTests.swift in Sources */,
 				A10000000000000000000022 /* ShelfStatsTests.swift in Sources */,
 				A10000000000000000000023 /* LibraryCSVTests.swift in Sources */,
+				A100000000000000000000F1 /* SyncMergeTests.swift in Sources */,
 				A10000000000000000000024 /* PriceCheckDecodeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

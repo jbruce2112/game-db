@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +17,9 @@ import (
 
 	"game-db/internal/barcode"
 )
+
+// ErrRateLimited means eBay is refusing calls until the quota resets.
+var ErrRateLimited = errors.New("ebay rate limit reached")
 
 const (
 	apiBase    = "https://api.ebay.com"
@@ -200,6 +204,9 @@ func (c *Client) search(ctx context.Context, q, gtin string) ([]listing, error) 
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+	if res.StatusCode == http.StatusTooManyRequests {
+		return nil, ErrRateLimited
+	}
 	if res.StatusCode >= 400 {
 		return nil, fmt.Errorf("ebay browse: HTTP %d %s", res.StatusCode, strings.TrimSpace(string(body)))
 	}

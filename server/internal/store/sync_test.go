@@ -376,3 +376,30 @@ func TestPriceQuoteRoundTrip(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 }
+
+func TestReplaceAllLeavesTombstonesForMissingItems(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	const keep, gone = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+	for _, id := range []string{keep, gone} {
+		if _, err := s.Insert(ctx, item(id, id, now)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.ReplaceAll(ctx, []model.Item{item(keep, "kept", now)}); err != nil {
+		t.Fatal(err)
+	}
+	// A phone that had synced both, and still thinks the second one exists.
+	res, err := s.Sync(ctx, 2, []model.Item{item(gone, "stale", now)}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleted := map[string]bool{}
+	for _, it := range res.Changes {
+		deleted[it.ID] = it.DeletedAt != nil
+	}
+	if len(deleted) != 2 || !deleted[gone] || deleted[keep] {
+		t.Fatalf("%v", deleted)
+	}
+}

@@ -44,12 +44,17 @@ func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	h.attachValues(r.Context(), items)
+	pricesPending := h.attachValues(r.Context(), items)
 	h.attachBoxCoverOnDemand(r.Context(), items)
+	coversPending := h.pendingCovers(r.Context(), items)
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"items":          items,
+		"covers_pending": coversPending,
+		"prices_pending": pricesPending,
+	})
 }
 
 func (h *Handler) libraryCover(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +73,9 @@ func (h *Handler) libraryCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.store.CoverExists(r.Context(), item.CoverID) {
-		h.ensureCoverFromIGDB(r.Context(), &item)
+		if misses, err := h.store.IGDBMisses(r.Context()); err == nil && !misses.Has(item) {
+			_ = h.ensureCoverFromIGDB(r.Context(), &item)
+		}
 	}
 	if !h.store.CoverExists(r.Context(), item.CoverID) {
 		writeErr(w, http.StatusNotFound, "not found")
@@ -88,12 +95,12 @@ func (h *Handler) serveCoverFile(w http.ResponseWriter, r *http.Request, coverID
 	http.ServeFile(w, r, path)
 }
 
-func (h *Handler) ensureCoverFromIGDB(ctx context.Context, item *model.Item) {
+func (h *Handler) ensureCoverFromIGDB(ctx context.Context, item *model.Item) error {
 	if item == nil || h.store.CoverExists(ctx, item.CoverID) {
-		return
+		return nil
 	}
 	if h.igdb == nil || !h.cfg.IGDBConfigured() || item.IGDBGameID == nil {
-		return
+		return nil
 	}
 	chI, loaded := h.coverInflight.LoadOrStore(item.ID, make(chan struct{}))
 	ch := chI.(chan struct{})
@@ -101,12 +108,12 @@ func (h *Handler) ensureCoverFromIGDB(ctx context.Context, item *model.Item) {
 		select {
 		case <-ch:
 		case <-ctx.Done():
-			return
+			return ctx.Err()
 		}
 		if fresh, err := h.store.Get(ctx, item.ID); err == nil {
 			*item = fresh
 		}
-		return
+		return nil
 	}
 	defer func() {
 		close(ch)
@@ -117,15 +124,18 @@ func (h *Handler) ensureCoverFromIGDB(ctx context.Context, item *model.Item) {
 		before = *item.CoverID
 	}
 	h.log.Info("cover fetch", "id", item.ID, "igdb", *item.IGDBGameID)
-	h.attachCoverFromIGDBCtx(ctx, item)
+	if err := h.attachCoverFromIGDBCtx(ctx, item); err != nil {
+		return err
+	}
 	if item.CoverID == nil || !h.store.CoverExists(ctx, item.CoverID) {
-		return
+		return nil
 	}
 	if *item.CoverID != before {
 		if err := h.store.SetCoverID(ctx, item.ID, *item.CoverID); err != nil {
 			h.log.Warn("cover set id", "id", item.ID, "err", err)
 		}
 	}
+	return nil
 }
 
 func (h *Handler) clearCache(w http.ResponseWriter, r *http.Request) {
@@ -134,6 +144,8 @@ func (h *Handler) clearCache(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	h.coverCooldown.reset()
+	h.priceCooldown.reset()
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
@@ -176,21 +188,23 @@ func (h *Handler) assignImportPlatforms(ctx context.Context, items []model.Item)
 	}
 }
 
-func (h *Handler) attachCoverFromIGDBCtx(ctx context.Context, item *model.Item) {
+func (h *Handler) attachCoverFromIGDBCtx(ctx context.Context, item *model.Item) error {
 	if h.igdb == nil || item.IGDBGameID == nil {
-		return
+		return nil
 	}
 	game, err := h.igdb.Game(ctx, *item.IGDBGameID)
 	if err != nil {
 		h.log.Warn("cover igdb game", "id", item.ID, "igdb", *item.IGDBGameID, "err", err)
-		return
+		return err
 	}
 	if game.CoverImageID == "" {
-		return
+		return h.store.RememberIGDBMiss(ctx, *item)
 	}
 	if err := h.cacheCover(ctx, item, game.CoverImageID); err != nil {
 		h.log.Warn("cover cache", "id", item.ID, "err", err)
+		return err
 	}
+	return nil
 }
 
 func (h *Handler) exportLibraryCSV(w http.ResponseWriter, r *http.Request) {
@@ -254,6 +268,10 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		item.ID = id
+		// A client that never saw the reply sends the same id again.
+		if h.replyExisting(w, r, id) {
+			return
+		}
 	} else {
 		item.ID = newID()
 	}
@@ -323,16 +341,38 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 
 	out, err := h.store.Insert(r.Context(), item)
 	if err != nil {
+		// The first try may have finished while this repeat was running.
+		if h.replyExisting(w, r, item.ID) {
+			return
+		}
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	if out.Barcode != nil && out.IGDBGameID != nil {
 		_ = h.store.RememberBarcodeGame(r.Context(), *out.Barcode, *out.IGDBGameID)
 	}
-	h.ensurePrice(r.Context(), &out)
+	h.fetchPriceSoon(out)
 	h.decorateBoxCover(r.Context(), &out)
 	h.KickBoxCoverBackfill()
 	writeJSON(w, http.StatusCreated, out)
+}
+
+// replyExisting answers a create for an id that is already stored. It reports
+// false, writing nothing, when the id is new.
+func (h *Handler) replyExisting(w http.ResponseWriter, r *http.Request, id string) bool {
+	item, err := h.store.Get(r.Context(), id)
+	if err != nil {
+		return false
+	}
+	if item.DeletedAt != nil {
+		writeErr(w, http.StatusConflict, "this copy was deleted")
+		return true
+	}
+	one := []model.Item{item}
+	h.attachValues(r.Context(), one)
+	h.decorateBoxCover(r.Context(), &one[0])
+	writeJSON(w, http.StatusOK, one[0])
+	return true
 }
 
 func (h *Handler) snapshotFromIGDB(r *http.Request, item *model.Item, gameID int64, body writeBody) error {

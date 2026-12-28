@@ -24,6 +24,9 @@ struct AddGameView: View {
     @State private var keepScanning = false
     @State private var showReview = false
     @State private var addedFromReview = false
+    /// The last add that got no reply. Repeating it reuses its id, so the
+    /// server doesn't store a second copy.
+    @State private var unconfirmedAdd: (id: String, request: [String])?
 
     var body: some View {
         NavigationStack {
@@ -378,14 +381,25 @@ struct AddGameView: View {
 
     private func addFromIGDB(_ game: SearchGame, platformId: Int64?, notes: String) async throws {
         let code = tab == 1 ? "" : digits(barcode)
+        let request = [String(game.igdbId), platformId.map(String.init) ?? "", region, completeness, code]
+        let id = unconfirmedAdd?.request == request ? unconfirmedAdd!.id : UUID().uuidString.lowercased()
+        unconfirmedAdd = (id, request)
         var item = try await store.api.createFromIGDB(
             gameId: game.igdbId,
             platformId: platformId,
             region: region.isEmpty ? nil : region,
             completeness: completeness,
-            barcode: code.isEmpty ? nil : code
+            barcode: code.isEmpty ? nil : code,
+            notes: notes,
+            id: id
         )
+        unconfirmedAdd = nil
         item.dirty = false
+        if item.notes != notes {
+            // The first try was saved, and the notes changed before this one.
+            item = item.touching()
+            item.notes = notes
+        }
         try store.add(item)
     }
 
