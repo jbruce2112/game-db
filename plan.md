@@ -103,8 +103,9 @@ Shared SQL lives in `schema/schema.sql` and is the contract for Go (`sqlc`) and 
 
 IGDB has one poster per game, so it can't show which release a copy is. Box fronts come from the LaunchBox Games Database, which lists scans per region. The server downloads its archive once a month and keeps an index of names and fronts in `launchbox.sqlite`.
 
+- A copy with an edition only gets a front listed under that edition's name, never the standard one; without a match it shows the IGDB poster until art is picked or uploaded.
 - The copy's region decides which front is used; without one, its barcode does. If the only fronts are from another region, the copy falls back to TheGamesDB (US copies, optional key) and then to the IGDB poster.
-- `box_cover_matches` records how each copy got its art. Changing the title, platform, or region searches again. Copies with no art are retried after 30 days.
+- `box_cover_matches` records how each copy got its art. Changing the title, edition, platform, or region searches again. Copies with no art are retried after 30 days.
 - Art picked or uploaded by hand is stored as both `cover_id` and `box_cover_id`. Searches, sync, CSV import, and clearing the cache leave it alone.
 - New art always gets a new cover id, because devices cache covers by id.
 

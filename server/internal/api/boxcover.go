@@ -56,10 +56,20 @@ func (h *Handler) boxQueryKey(item model.Item) string {
 	}
 	return strings.Join([]string{
 		sources,
-		strings.ToLower(strings.TrimSpace(item.Title)),
+		strings.ToLower(boxTitle(item)),
 		strings.ToLower(strings.TrimSpace(item.Platform)),
 		copyRegion(item),
 	}, "|")
+}
+
+// boxTitle is the name a copy's box would be listed under. An edition is part of
+// it, so an edition no source knows gets no front rather than the standard one.
+func boxTitle(item model.Item) string {
+	title := strings.TrimSpace(item.Title)
+	if item.Edition != nil && strings.TrimSpace(*item.Edition) != "" {
+		title += ": " + strings.TrimSpace(*item.Edition)
+	}
+	return title
 }
 
 // needsBoxCover reports whether to search for item's box art.
@@ -268,7 +278,7 @@ func (h *Handler) ensureBoxCover(ctx context.Context, item *model.Item) error {
 func (h *Handler) findBoxArt(ctx context.Context, item model.Item) (source string, data []byte, err error) {
 	region := copyRegion(item)
 	if h.launchbox != nil && h.launchbox.Ready() {
-		front, ok, err := h.launchbox.Find(ctx, item.Title, item.Platform, region)
+		front, ok, err := h.launchbox.Find(ctx, boxTitle(item), item.Platform, region)
 		if err != nil {
 			return "", nil, err
 		}
@@ -294,12 +304,15 @@ func (h *Handler) findBoxArt(ctx context.Context, item model.Item) (source strin
 	if platID == nil {
 		return "", nil, nil
 	}
-	game, err := h.tgdb.SearchFront(ctx, item.Title, *platID)
+	game, err := h.tgdb.SearchFront(ctx, boxTitle(item), *platID)
 	if errors.Is(err, tgdb.ErrNoFront) {
 		return "", nil, nil
 	}
 	if err != nil {
 		return "", nil, err
+	}
+	if item.Edition != nil && !tgdb.SameTitle(game.Title, boxTitle(item)) {
+		return "", nil, nil // a close title is probably another edition
 	}
 	_, raw, err := h.tgdb.Download(ctx, game.FrontURL)
 	if err != nil {
