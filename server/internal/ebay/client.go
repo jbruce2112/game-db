@@ -70,8 +70,9 @@ type Quote struct {
 	Listings int
 }
 
-func (c *Client) Quote(ctx context.Context, title, platform, region, code string) (Quote, error) {
+func (c *Client) Quote(ctx context.Context, title, platform, region, edition, code string) (Quote, error) {
 	t := newTarget(title, platform, region)
+	t.addEdition(edition)
 	seen := map[string]bool{}
 	var matched []match
 	add := func(in []listing, byBarcode bool) {
@@ -121,7 +122,7 @@ func (c *Client) Quote(ctx context.Context, title, platform, region, code string
 	out := Quote{
 		Name:     title,
 		Console:  platform,
-		URL:      SearchURL(title, platform, code),
+		URL:      SearchURL(strings.Join(append([]string{title}, t.named...), " "), platform, code),
 		Loose:    p.Loose,
 		CIB:      p.CIB,
 		New:      p.New,
@@ -135,11 +136,13 @@ func (c *Client) Quote(ctx context.Context, title, platform, region, code string
 
 // query is the keyword search, naming the release when the title doesn't.
 func (t target) query(title, platform string) string {
-	parts := []string{title, platform}
+	parts := append([]string{title, platform}, t.named...)
+	var inferred []string
 	for e := range t.inferred {
-		parts = append(parts, e)
+		inferred = append(inferred, e)
 	}
-	sort.Strings(parts[2:])
+	sort.Strings(inferred)
+	parts = append(parts, inferred...)
 	switch t.region {
 	case "jp":
 		parts = append(parts, "Japan")

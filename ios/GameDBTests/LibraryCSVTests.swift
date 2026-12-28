@@ -13,6 +13,15 @@ final class LibraryCSVTests: XCTestCase {
         XCTAssertTrue(items[0].createdAt.hasPrefix("2026-08-29"))
     }
 
+    func testEditionRoundTrip() throws {
+        let goty = LibraryItem.newLocal(title: "Bloodborne", platform: "PlayStation 4", region: "eu", completeness: "cib", notes: "", edition: " Game of the  Year Edition ")
+        let standard = LibraryItem.newLocal(title: "Bloodborne", platform: "PlayStation 4", region: "us", completeness: "cib", notes: "", edition: "Standard")
+        let back = try LibraryCSV.parse(LibraryCSV.string(from: [goty, standard]))
+        XCTAssertEqual(back.map(\.edition), ["Game of the Year Edition", nil])
+        XCTAssertEqual(back[0].versionLabel(showRegion: true), "Game of the Year Edition · EU / UK")
+        XCTAssertEqual(back[0].gameKey, back[1].gameKey)
+    }
+
     func testAddedLabelKeepsUTCCalendarDay() {
         XCTAssertEqual(RFC3339.addedLabel("2026-08-29T00:00:00Z"), "Aug 29, 2026")
     }

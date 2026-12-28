@@ -72,7 +72,7 @@ Separate **catalog cache** (IGDB) from **owned copies** (the library). After imp
 
 ### `library_items` (source of truth for the collection)
 
-One row per physical copy. Duplicates allowed (two copies of the same title).
+One row per physical copy. Duplicates allowed (two copies of the same title). A version of a game is its title, platform, region, and edition; there is no separate table of versions, so a release that no catalog knows can still be added.
 
 | Column | Notes |
 |---|---|
@@ -80,9 +80,10 @@ One row per physical copy. Duplicates allowed (two copies of the same title).
 | `title` | Editable snapshot |
 | `platform` | Display name + `igdb_platform_id` |
 | `region` | `us` / `eu` / `jp` / `au` / `other` / null |
+| `edition` | Nullable free text naming a release that isn't the standard one, such as `Collector's Edition` or `Gold foil case` |
 | `completeness` | `unknown` / `loose` / `cib` / `new` |
 | `notes` | Free text |
-| `igdb_game_id` | Nullable, for later re-fetch — not unique |
+| `igdb_game_id` | Nullable, for later re-fetch — not unique. Points at the edition's own IGDB entry when it has one with a cover, else at the game |
 | `cover_id` | Nullable, file on the server volume |
 | `barcode` | Nullable UPC/EAN on this copy |
 | `manual_price_cents` | Nullable price entered by hand; replaces the market price |
@@ -112,6 +113,7 @@ Single-user, few devices, rare concurrent edits → **state-based last-write-win
    - Response: `{ cursor, changes: [...] }` — all rows with `sync_seq >` the request cursor, minus the ones the client just sent if unchanged.
 5. Client upserts the returned rows, clears `dirty` on acknowledged ids, stores the new cursor.
    - A local row that the server neither lists nor sends as a tombstone is unknown to it (new server, restored backup), so the client uploads it. Only a tombstone deletes a game on another device; CSV import writes tombstones for the games it leaves out.
+   - `edition` and `manual_price_cents` missing from a row (not null) mean the app is too old to know them, so the server keeps its own.
    - A row edited while a sync is running keeps the edit and stays `dirty`.
 6. Covers are not in the sync payload. The server downloads missing covers from IGDB (`GET /v1/library/{id}/cover` on demand, plus a background backfill). iOS only GETs `/v1/covers/{id}` for its local cache.
 
@@ -149,6 +151,7 @@ All JSON, prefix `/v1`. OpenAPI file at repo root is the contract (`openapi.yaml
 | POST | `/v1/sync` | Bidirectional sync |
 | GET | `/v1/platforms` | Curated IGDB consoles/handhelds (+ PC) |
 | GET | `/v1/search/games?q=&platform=` | Proxied IGDB search |
+| GET | `/v1/games/{igdb_id}/versions?platform=` | Editions IGDB lists for a game, and the copies already owned |
 | GET | `/v1/search/barcode?q=` | UPC/EAN → product title + IGDB search |
 | GET | `/v1/prices/check?title=&platform=&barcode=` | Loose / CIB / New quotes without adding a copy |
 | GET | `/v1/covers/{id}` | Cached image bytes |
@@ -164,6 +167,7 @@ Web CRUD uses the resource routes. iOS prefers `/sync` after first load but may 
 - Filter by platform; search the local library by title
 - Game detail: cover, title, platform, region, completeness, notes, dates
 - Edit those fields; delete (with confirm)
+- Versions: pick an edition by cover or type one, and add another version from a game's page
 - Add: search IGDB, scan/type a box barcode, or enter manually → pick platform → optional region/completeness → save
 - Manual add when IGDB misses (or iOS has no server)
 - Empty states and a visible sync/offline indicator on iOS
@@ -190,7 +194,7 @@ Web CRUD uses the resource routes. iOS prefers `/sync` after first load but may 
 - Bonjour/NAS discovery, push notifications
 - Android, public App Store listing
 
-CSV export/import, barcode scan, bulk add, IGDB cover backfill, the web + iOS platform sidebars, statistics, eBay asking prices (sorted by condition, edition, platform, and region, with outliers removed), and manual prices are implemented.
+CSV export/import, barcode scan, bulk add, IGDB cover backfill, the web + iOS platform sidebars, statistics, game editions, eBay asking prices (sorted by condition, edition, platform, and region, with outliers removed), and manual prices are implemented.
 
 ## Repo layout (monorepo)
 

@@ -8,6 +8,9 @@ struct GameDetailView: View {
     @State private var title = ""
     @State private var platform = ""
     @State private var region = ""
+    @State private var edition = ""
+    @State private var versions: GameVersions?
+    @State private var addingVersion = false
     @State private var completeness = "unknown"
     @State private var notes = ""
     @State private var barcode = ""
@@ -29,14 +32,8 @@ struct GameDetailView: View {
                 Section("Details") {
                     TextField("Title", text: $title)
                     TextField("Platform", text: $platform)
-                    Picker("Region", selection: $region) {
-                        Text("—").tag("")
-                        Text("US").tag("us")
-                        Text("EU").tag("eu")
-                        Text("JP").tag("jp")
-                        Text("AU").tag("au")
-                        Text("Other").tag("other")
-                    }
+                    EditionFields(edition: $edition, versions: $versions, gameId: item.igdbGameId, platformId: item.igdbPlatformId)
+                    RegionPicker(region: $region)
                     Picker("Completeness", selection: $completeness) {
                         Text("Unknown").tag("unknown")
                         Text("Loose").tag("loose")
@@ -76,6 +73,7 @@ struct GameDetailView: View {
                 Section {
                     Button("Save") { save(item) }
                         .disabled(!priceIsValid)
+                    Button("Add another version") { addingVersion = true }
                     Button("Delete", role: .destructive) {
                         try? store.delete(item)
                         dismiss()
@@ -88,6 +86,9 @@ struct GameDetailView: View {
         .navigationTitle("Game")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { load() }
+        .sheet(isPresented: $addingVersion) {
+            if let item { AddVersionView(item: item) }
+        }
     }
 
     private var priceIsValid: Bool {
@@ -103,6 +104,7 @@ struct GameDetailView: View {
         title = item.title
         platform = item.platform
         region = item.region ?? ""
+        edition = item.edition ?? ""
         completeness = item.completeness
         notes = item.notes
         barcode = item.barcode ?? ""
@@ -114,6 +116,11 @@ struct GameDetailView: View {
         next.title = title
         next.platform = platform
         next.region = region.isEmpty ? nil : region
+        next.edition = LibraryItem.normalizedEdition(edition)
+        if next.edition != item.edition, let id = versions?.igdbId(for: edition) {
+            // Moves the copy to that edition's IGDB entry, and so to its cover.
+            next.igdbGameId = id
+        }
         next.completeness = completeness
         next.notes = notes
         let code = barcode.filter(\.isNumber)

@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS library_items (
     platform         TEXT NOT NULL,
     igdb_platform_id INTEGER,
     region           TEXT,
+    edition          TEXT,
     completeness     TEXT NOT NULL DEFAULT 'unknown',
     notes            TEXT NOT NULL DEFAULT '',
     igdb_game_id     INTEGER,

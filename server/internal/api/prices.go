@@ -209,13 +209,17 @@ func (h *Handler) lookupPriceProduct(ctx context.Context, item model.Item) (pric
 	if item.Region != nil {
 		region = *item.Region
 	}
+	edition := ""
+	if item.Edition != nil {
+		edition = *item.Edition
+	}
 	var none pricedHit
 	if h.ebay != nil {
 		code := ""
 		if item.Barcode != nil {
 			code = *item.Barcode
 		}
-		got, err := h.ebay.Quote(ctx, item.Title, item.Platform, region, code)
+		got, err := h.ebay.Quote(ctx, item.Title, item.Platform, region, edition, code)
 		if err != nil {
 			return pricedHit{}, err
 		}
@@ -243,11 +247,12 @@ func (h *Handler) lookupPriceProduct(ctx context.Context, item model.Item) (pric
 			}
 		}
 	}
-	hits, err := h.pc.Search(ctx, item.Title)
+	title := strings.TrimSpace(item.Title + " " + edition)
+	hits, err := h.pc.Search(ctx, title)
 	if err != nil {
 		return pricedHit{}, err
 	}
-	best, _ := pricecharting.PickBest(hits, item.Title, item.Platform, region)
+	best, _ := pricecharting.PickBest(hits, title, item.Platform, region)
 	if best.ID == "" {
 		return none, nil
 	}

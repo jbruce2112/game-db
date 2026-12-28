@@ -76,6 +76,7 @@ struct LibraryView: View {
                                 NavigationLink(value: item) {
                                     GameGridCell(
                                         item: item,
+                                        version: item.versionLabel(showRegion: store.multipleVersions.contains(item.gameKey)),
                                         price: item.priceCents(quote: store.quotes[item.id]).map(PriceQuote.usd)
                                     )
                                 }
@@ -207,6 +208,7 @@ struct LibraryView: View {
 
 private struct GameGridCell: View {
     var item: LibraryItem
+    var version: String
     var price: String?
 
     var body: some View {
@@ -217,6 +219,12 @@ private struct GameGridCell: View {
                 .font(.caption)
                 .foregroundStyle(.primary)
                 .lineLimit(2)
+            if !version.isEmpty {
+                Text(version)
+                    .font(.caption2)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+            }
             Text(item.platform)
                 .font(.caption2)
                 .foregroundStyle(.secondary)

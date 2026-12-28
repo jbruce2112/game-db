@@ -46,7 +46,11 @@ func QuoteKey(item model.Item) string {
 	if item.Region != nil {
 		region = *item.Region
 	}
-	return strings.Join([]string{pricingRules, barcode, item.Title, item.Platform, region}, "\x1f")
+	parts := []string{pricingRules, barcode, item.Title, item.Platform, region}
+	if item.Edition != nil {
+		parts = append(parts, *item.Edition)
+	}
+	return strings.Join(parts, "\x1f")
 }
 
 func (q PriceQuote) ToValue() *model.Value {

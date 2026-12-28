@@ -18,6 +18,7 @@ type barcodeSearchResponse struct {
 	Source       string            `json:"source"`
 	Platform     string            `json:"platform,omitempty"`
 	PlatformHint string            `json:"platform_hint,omitempty"`
+	Edition      string            `json:"edition,omitempty"`
 	LookupError  string            `json:"lookup_error,omitempty"`
 	Games        []igdb.Game       `json:"games"`
 	Owned        []store.OwnedCopy `json:"owned"`
@@ -75,6 +76,10 @@ func (h *Handler) searchBarcode(w http.ResponseWriter, r *http.Request) {
 	}
 	out.PlatformHint = barcode.PlatformHint(out.ProductTitle)
 	out.Platform = barcode.PlatformDisplay(out.ProductTitle)
+	out.Edition = barcode.EditionName(out.ProductTitle)
+	if len(owned) > 0 && owned[0].Edition != "" {
+		out.Edition = owned[0].Edition
+	}
 
 	if out.ProductTitle != "" && h.igdb != nil && h.cfg.IGDBConfigured() {
 		games, err := h.searchIGDBFallbacks(r, out.ProductTitle)

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -68,6 +69,51 @@ func (h *Handler) searchGames(w http.ResponseWriter, r *http.Request) {
 		games = []igdb.Game{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"games": games})
+}
+
+// gameVersions lists the editions of a game to choose from, and the copies
+// already on the shelf.
+func (h *Handler) gameVersions(w http.ResponseWriter, r *http.Request) {
+	if !h.requireIGDB(w) {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeErr(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	got, err := h.igdb.Versions(r.Context(), id)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	platform := intQuery(r, "platform")
+	versions := []igdb.Version{}
+	for _, v := range got.Versions {
+		if v.Edition == "" || v.Edition == got.Selected || platform == 0 || len(v.Platforms) == 0 || hasPlatform(v.Platforms, platform) {
+			versions = append(versions, v)
+		}
+	}
+	owned, err := h.store.ListByIGDBGames(r.Context(), got.GameIDs)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"title":    got.Game.Name,
+		"selected": got.Selected,
+		"versions": versions,
+		"owned":    owned,
+	})
+}
+
+func hasPlatform(list []igdb.Platform, id int64) bool {
+	for _, p := range list {
+		if p.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *Handler) cover(w http.ResponseWriter, r *http.Request) {
