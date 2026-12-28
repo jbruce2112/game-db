@@ -610,6 +610,7 @@ components:
         cover_url: { type: string, nullable: true }
         box_cover_id: { type: string, format: uuid, nullable: true }
         box_cover_url: { type: string, nullable: true }
+        box_art_waiting: { type: boolean, description: Box art may still turn up without doing anything }
         barcode: { type: string, nullable: true }
         manual_price_cents: { type: integer, nullable: true, minimum: 0, description: Entered by hand; replaces the market price }
         value:

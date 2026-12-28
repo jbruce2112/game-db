@@ -147,6 +147,7 @@ func warm(r, g, b int) bool   { return r >= 85 && r >= g+60 && r >= b+60 }
 func blue(r, g, b int) bool   { return b >= 90 && b >= r+50 && b > g+15 }
 func green(r, g, b int) bool  { return g >= 80 && g >= r+30 && g >= b+20 }
 func yellow(r, g, b int) bool { return r >= 180 && g >= 150 && b <= 110 }
+func gold(r, g, b int) bool   { return r >= 110 && g >= 80 && b <= g-30 && r >= g }
 func silver(r, g, b int) bool { return min(r, g, b) >= 120 && max(r, g, b)-min(r, g, b) <= 30 }
 func dark(r, g, b int) bool   { return max(r, g, b) <= 110 }
 func light(r, g, b int) bool  { return min(r, g, b) >= 150 }
@@ -232,11 +233,13 @@ func (s sample) reissue(platform string) bool {
 			s.share(.3, .005, .7, .04, light) >= .015
 	case "sony playstation 4":
 		return s.share(.4, .015, .97, .07, blue) >= .7 &&
-			s.share(.05, .125, .2, .145, red) >= .8 && s.share(.8, .125, .95, .145, red) >= .8
+			s.share(.05, .125, .2, .145, red) >= .8 && s.share(.8, .125, .95, .145, red) >= .8 &&
+			s.share(.3, .125, .7, .15, light) >= .25
 	case "nintendo gamecube":
 		return s.share(.12, .015, .25, .035, yellow) >= .5 && s.share(.75, .01, .97, .035, yellow) >= .7
 	case "nintendo wii":
-		return s.share(.005, .3, .02, .9, red) >= .8 && s.share(.98, .3, .995, .9, red) >= .8
+		return s.share(.005, .3, .02, .9, red) >= .8 && s.share(.98, .3, .995, .9, red) >= .8 &&
+			s.share(.06, .01, .25, .08, gold) >= .3
 	case "microsoft xbox":
 		return s.share(.35, .02, .6, .07, silver) >= .8 && s.share(.03, .11, .09, .145, silver) >= .8 && s.share(.92, .115, .98, .145, silver) >= .8 &&
 			s.share(.1, .11, .9, .15, silver) >= .5 && s.share(.1, .11, .9, .15, dark) >= .04

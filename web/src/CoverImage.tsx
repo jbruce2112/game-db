@@ -25,10 +25,14 @@ export function CoverImage({ item, layout = "grid" }: { item: LibraryItem; layou
   }
 
   if (box) {
-    return (
+    // A poster stands in when there is no box art, so say that it does.
+    const note =
+      src === item.box_cover_url ? null : item.box_art_waiting ? "Poster. Still looking for the box" : "Poster. No box art found";
+    const img = (
       <img
         src={src}
         alt=""
+        title={note ?? undefined}
         className={`${boxSizeClass(layout)} ${chrome} block`}
         onError={() => {
           if (fallback && src !== fallback) {
@@ -38,6 +42,13 @@ export function CoverImage({ item, layout = "grid" }: { item: LibraryItem; layou
           setFailed(true);
         }}
       />
+    );
+    if (!note || layout === "thumb") return img;
+    return (
+      <div className={`relative ${layout === "detail" ? "w-fit" : ""}`}>
+        {img}
+        <div className="absolute inset-x-px bottom-px rounded-b-lg bg-black/75 px-2 py-1 text-center text-xs text-[#e8eaef]">{note}</div>
+      </div>
     );
   }
 

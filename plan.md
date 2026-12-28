@@ -107,6 +107,7 @@ IGDB has one poster per game, so it can't show which release a copy is. Box fron
 - The copy's region decides which front is used; without one, its barcode does. Fronts from another region are never used.
 - The search order is: a LaunchBox scan, the shop pictures UPCitemdb lists for the barcode, LaunchBox's other pictures (mostly from shops, few of them checked), then TheGamesDB for US copies with exactly the same title (optional key), and then the IGDB poster.
 - Every picture is checked before use (`artwork.CheckFront`): white margins are cut off, the shape has to fit the platform's boxes, and PS4, PS5, Switch, Switch 2 and Xbox One pictures need the platform's logo strip. That turns away posters, whole wraparound covers, and most photos taken at an angle.
+- In box view the web app labels a poster that stands in for missing box art, and says whether the server is still looking (`box_art_waiting`).
 - Copies without a good scan get their barcode looked up in the background, at the pace described under "Barcode fixes" and whether or not that page's lookups are on. `barcode_checks.images` keeps the picture links.
 - `box_cover_matches` records how each copy got its art. Changing the title, edition, platform, region, or barcode searches again. Copies with no art are retried after 30 days.
 - Art picked or uploaded by hand, on the web or iPhone, is stored as both `cover_id` and `box_cover_id`. Searches, sync, CSV import, and clearing the cache leave it alone.
