@@ -11,6 +11,7 @@ struct GameDetailView: View {
     @State private var edition = ""
     @State private var versions: GameVersions?
     @State private var addingVersion = false
+    @State private var changingArtwork = false
     @State private var completeness = "unknown"
     @State private var notes = ""
     @State private var barcode = ""
@@ -24,10 +25,16 @@ struct GameDetailView: View {
         Form {
             if let item {
                 Section {
-                    CoverView(item: item)
-                        .frame(maxWidth: 220, maxHeight: 360)
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
+                    VStack(spacing: 12) {
+                        CoverView(item: item)
+                            .frame(maxWidth: 220, maxHeight: 360)
+                        if store.isPaired {
+                            Button("Change artwork") { changingArtwork = true }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
                 }
                 Section("Details") {
                     TextField("Title", text: $title)
@@ -88,6 +95,9 @@ struct GameDetailView: View {
         .onAppear { load() }
         .sheet(isPresented: $addingVersion) {
             if let item { AddVersionView(item: item) }
+        }
+        .sheet(isPresented: $changingArtwork) {
+            if let item { ArtworkPickerView(item: item) }
         }
     }
 

@@ -18,8 +18,8 @@ final class LibraryStore {
     var syncMessage: String = ""
     var igdbConfigured: Bool = false
     var pricechartingConfigured: Bool = false
-    var tgdbConfigured: Bool = false
-    var coverArt: CoverArtStyle = CoverArtStyle(rawValue: UserDefaults.standard.string(forKey: "coverArt") ?? "") ?? .poster {
+    var boxArtConfigured: Bool = false
+    var coverArt: CoverArtStyle = CoverArtStyle(rawValue: UserDefaults.standard.string(forKey: "coverArt") ?? "") ?? .box {
         didSet { UserDefaults.standard.set(coverArt.rawValue, forKey: "coverArt") }
     }
     var quotes: [String: PriceQuote] = [:]
@@ -245,7 +245,7 @@ final class LibraryStore {
         online = false
         igdbConfigured = false
         pricechartingConfigured = false
-        tgdbConfigured = false
+        boxArtConfigured = false
         syncMessage = "Local only"
     }
 
@@ -279,7 +279,7 @@ final class LibraryStore {
             let result = try await sync.sync(db: db, api: api)
             igdbConfigured = result.igdbConfigured
             pricechartingConfigured = result.pricechartingConfigured
-            tgdbConfigured = result.tgdbConfigured
+            boxArtConfigured = result.boxArtConfigured
             online = true
             lastSync = Date()
             UserDefaults.standard.set(lastSync, forKey: "lastSync")
@@ -355,6 +355,30 @@ final class LibraryStore {
             }
         }
         return await coverImage(for: item.coverId)
+    }
+
+    func chooseArtwork(_ option: String, for item: LibraryItem) async throws {
+        try useArtwork(of: await api.chooseArtwork(id: item.id, option: option))
+    }
+
+    func uploadArtwork(_ jpeg: Data, for item: LibraryItem) async throws {
+        try useArtwork(of: await api.uploadArtwork(id: item.id, jpeg: jpeg))
+    }
+
+    func resetArtwork(for item: LibraryItem) async throws {
+        try useArtwork(of: await api.resetArtwork(id: item.id))
+    }
+
+    /// Takes only the art from the server's reply, so an unsent edit stays.
+    private func useArtwork(of saved: LibraryItem) throws {
+        coverCache["box:\(saved.id)"] = nil
+        try db.write { db in
+            try db.execute(
+                sql: "UPDATE library_items SET cover_id = ?, box_cover_id = ? WHERE id = ?",
+                arguments: [saved.coverId, saved.boxCoverId, saved.id]
+            )
+        }
+        try reload()
     }
 
     private func savePrices(_ remote: [LibraryItem]) async {

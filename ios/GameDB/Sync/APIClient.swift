@@ -178,6 +178,37 @@ final class APIClient {
         return data
     }
 
+    func artwork(id: String, query: String) async throws -> ArtworkChoices {
+        var comps = URLComponents(url: try url("/v1/library/\(id)/artwork"), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty {
+            comps.queryItems = [URLQueryItem(name: "q", value: query)]
+        }
+        let (data, resp) = try await session.data(for: try request(url: comps.url!, method: "GET"))
+        try throwIfNeeded(resp, data: data)
+        return try JSONDecoder().decode(ArtworkChoices.self, from: data)
+    }
+
+    func chooseArtwork(id: String, option: String) async throws -> LibraryItem {
+        try await changeArtwork(id: id, method: "PUT", type: "application/json", body: JSONEncoder().encode(["option": option]))
+    }
+
+    func uploadArtwork(id: String, jpeg: Data) async throws -> LibraryItem {
+        try await changeArtwork(id: id, method: "PUT", type: "image/jpeg", body: jpeg)
+    }
+
+    func resetArtwork(id: String) async throws -> LibraryItem {
+        try await changeArtwork(id: id, method: "DELETE", type: nil, body: nil)
+    }
+
+    private func changeArtwork(id: String, method: String, type: String?, body: Data?) async throws -> LibraryItem {
+        var req = try request(path: "/v1/library/\(id)/artwork", method: method)
+        req.setValue(type, forHTTPHeaderField: "Content-Type")
+        req.httpBody = body
+        let (data, resp) = try await session.data(for: req)
+        try throwIfNeeded(resp, data: data)
+        return try JSONDecoder().decode(LibraryItem.self, from: data)
+    }
+
     private func request(path: String, method: String) throws -> URLRequest {
         try request(url: try url(path), method: method)
     }
@@ -212,13 +243,14 @@ private struct TokenResponse: Codable { var token: String }
 struct MeResponse: Decodable {
     var igdbConfigured: Bool
     var pricechartingConfigured: Bool
-    var tgdbConfigured: Bool
+    var boxArtConfigured: Bool
     enum CodingKeys: String, CodingKey {
         case igdbConfigured = "igdb_configured"
         case pricechartingConfigured = "pricecharting_configured"
         case pricesConfigured = "prices_configured"
         case ebayConfigured = "ebay_configured"
         case tgdbConfigured = "tgdb_configured"
+        case boxArtConfigured = "box_art_configured"
     }
 
     init(from decoder: Decoder) throws {
@@ -228,7 +260,9 @@ struct MeResponse: Decodable {
         let ebay = try c.decodeIfPresent(Bool.self, forKey: .ebayConfigured) ?? false
         let pc = try c.decodeIfPresent(Bool.self, forKey: .pricechartingConfigured) ?? false
         pricechartingConfigured = prices || ebay || pc
-        tgdbConfigured = try c.decodeIfPresent(Bool.self, forKey: .tgdbConfigured) ?? false
+        // Servers from before LaunchBox art only report TheGamesDB.
+        let tgdb = try c.decodeIfPresent(Bool.self, forKey: .tgdbConfigured) ?? false
+        boxArtConfigured = try c.decodeIfPresent(Bool.self, forKey: .boxArtConfigured) ?? tgdb
     }
 }
 private struct SearchEnvelope: Codable { var games: [SearchGame] }

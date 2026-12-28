@@ -11,6 +11,7 @@
 		A10000000000000000000002 /* LibraryItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* LibraryItem.swift */; };
 		A10000000000000000000011 /* LibraryCSV.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* LibraryCSV.swift */; };
 		A10000000000000000000015 /* PriceQuote.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* PriceQuote.swift */; };
+		A200000000000000000000A2 /* Artwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000000000000000000A2 /* Artwork.swift */; };
 		A10000000000000000000003 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* Database.swift */; };
 		A10000000000000000000004 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* LibraryStore.swift */; };
 		A10000000000000000000005 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* KeychainStore.swift */; };
@@ -26,12 +27,14 @@
 		A10000000000000000000013 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* StatsView.swift */; };
 		A10000000000000000000014 /* ShelfStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* ShelfStats.swift */; };
 		A10000000000000000000016 /* PriceCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* PriceCheckView.swift */; };
+		A200000000000000000000A1 /* ArtworkPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000000000000000000A1 /* ArtworkPickerView.swift */; };
 		A1000000000000000000000D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000D /* Assets.xcassets */; };
 		A1000000000000000000000E /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000002 /* GRDB */; };
 		A10000000000000000000020 /* GamePeekPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* GamePeekPreviewTests.swift */; };
 		A10000000000000000000022 /* ShelfStatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000022 /* ShelfStatsTests.swift */; };
 		A10000000000000000000023 /* LibraryCSVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000023 /* LibraryCSVTests.swift */; };
 		A100000000000000000000F1 /* SyncMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000F1 /* SyncMergeTests.swift */; };
+		A200000000000000000000A3 /* ArtworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000000000000000000A3 /* ArtworkTests.swift */; };
 		A10000000000000000000024 /* PriceCheckDecodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000024 /* PriceCheckDecodeTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -51,6 +54,7 @@
 		B10000000000000000000002 /* LibraryItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryItem.swift; sourceTree = "<group>"; };
 		B10000000000000000000011 /* LibraryCSV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCSV.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* PriceQuote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceQuote.swift; sourceTree = "<group>"; };
+		B200000000000000000000A2 /* Artwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Artwork.swift; sourceTree = "<group>"; };
 		B10000000000000000000003 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
 		B10000000000000000000004 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000005 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
@@ -66,12 +70,14 @@
 		B10000000000000000000013 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* ShelfStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfStats.swift; sourceTree = "<group>"; };
 		B10000000000000000000016 /* PriceCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceCheckView.swift; sourceTree = "<group>"; };
+		B200000000000000000000A1 /* ArtworkPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkPickerView.swift; sourceTree = "<group>"; };
 		B1000000000000000000000D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B1000000000000000000000F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B10000000000000000000020 /* GamePeekPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePeekPreviewTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000022 /* ShelfStatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfStatsTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000023 /* LibraryCSVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCSVTests.swift; sourceTree = "<group>"; };
 		B100000000000000000000F1 /* SyncMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncMergeTests.swift; sourceTree = "<group>"; };
+		B200000000000000000000A3 /* ArtworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000024 /* PriceCheckDecodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceCheckDecodeTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000021 /* GameDBTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GameDBTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -134,6 +140,7 @@
 				B10000000000000000000011 /* LibraryCSV.swift */,
 				B10000000000000000000014 /* ShelfStats.swift */,
 				B10000000000000000000015 /* PriceQuote.swift */,
+				B200000000000000000000A2 /* Artwork.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -169,6 +176,7 @@
 				B10000000000000000000E01 /* EditionFields.swift */,
 				B10000000000000000000013 /* StatsView.swift */,
 				B10000000000000000000016 /* PriceCheckView.swift */,
+				B200000000000000000000A1 /* ArtworkPickerView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -180,6 +188,7 @@
 				B10000000000000000000022 /* ShelfStatsTests.swift */,
 				B10000000000000000000023 /* LibraryCSVTests.swift */,
 				B100000000000000000000F1 /* SyncMergeTests.swift */,
+				B200000000000000000000A3 /* ArtworkTests.swift */,
 				B10000000000000000000024 /* PriceCheckDecodeTests.swift */,
 			);
 			path = GameDBTests;
@@ -291,6 +300,7 @@
 				A10000000000000000000002 /* LibraryItem.swift in Sources */,
 				A10000000000000000000011 /* LibraryCSV.swift in Sources */,
 				A10000000000000000000015 /* PriceQuote.swift in Sources */,
+				A200000000000000000000A2 /* Artwork.swift in Sources */,
 				A10000000000000000000003 /* Database.swift in Sources */,
 				A10000000000000000000004 /* LibraryStore.swift in Sources */,
 				A10000000000000000000005 /* KeychainStore.swift in Sources */,
@@ -306,6 +316,7 @@
 				A10000000000000000000013 /* StatsView.swift in Sources */,
 				A10000000000000000000014 /* ShelfStats.swift in Sources */,
 				A10000000000000000000016 /* PriceCheckView.swift in Sources */,
+				A200000000000000000000A1 /* ArtworkPickerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -317,6 +328,7 @@
 				A10000000000000000000022 /* ShelfStatsTests.swift in Sources */,
 				A10000000000000000000023 /* LibraryCSVTests.swift in Sources */,
 				A100000000000000000000F1 /* SyncMergeTests.swift in Sources */,
+				A200000000000000000000A3 /* ArtworkTests.swift in Sources */,
 				A10000000000000000000024 /* PriceCheckDecodeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -4,7 +4,7 @@ import GRDB
 struct SyncResult {
     var igdbConfigured: Bool
     var pricechartingConfigured: Bool
-    var tgdbConfigured: Bool
+    var boxArtConfigured: Bool
     /// The server's current library, with prices.
     var library: [LibraryItem]
 }
@@ -19,7 +19,7 @@ final class SyncService {
         return SyncResult(
             igdbConfigured: me?.igdbConfigured ?? false,
             pricechartingConfigured: me?.pricechartingConfigured ?? false,
-            tgdbConfigured: me?.tgdbConfigured ?? false,
+            boxArtConfigured: me?.boxArtConfigured ?? false,
             library: pass.library
         )
     }
@@ -72,7 +72,7 @@ final class SyncService {
                         continue
                     }
                     item.coverId = item.coverId ?? local.coverId
-                    item.boxCoverId = item.boxCoverId ?? local.boxCoverId
+                    // Box art is the server's to choose, so one it dropped goes away here too.
                 }
                 item.dirty = false
                 try item.save(db)
