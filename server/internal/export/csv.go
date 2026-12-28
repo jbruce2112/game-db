@@ -21,6 +21,7 @@ var csvHeader = []string{
 	"barcode",
 	"created_at",
 	"updated_at",
+	"manual_price",
 }
 
 func LibraryCSV(items []model.Item) ([]byte, error) {
@@ -43,6 +44,7 @@ func LibraryCSV(items []model.Item) ([]byte, error) {
 			deref(it.Barcode),
 			model.FormatTime(it.CreatedAt),
 			model.FormatTime(it.UpdatedAt),
+			fmtDollars(it.ManualPriceCents),
 		}); err != nil {
 			return nil, err
 		}
@@ -63,6 +65,13 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+func fmtDollars(cents *int) string {
+	if cents == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d.%02d", *cents/100, *cents%100)
 }
 
 func fmtInt(n *int64) string {

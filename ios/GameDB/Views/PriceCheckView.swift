@@ -186,7 +186,7 @@ struct PriceCheckView: View {
         }
         if let quote {
             Section(quote.value?.source == "ebay" ? "eBay asking" : "Prices") {
-                if quote.status != "ok" || quote.value == nil {
+                if quote.status == "not_found" || quote.value == nil {
                     Text("No listings found for this title.")
                         .foregroundStyle(.secondary)
                 } else if let value = quote.value {
@@ -196,9 +196,9 @@ struct PriceCheckView: View {
                     if let n = value.listings, n > 0 {
                         LabeledContent("Listings", value: String(n))
                     }
-                    LabeledContent("Loose", value: value.looseCents.map(PriceQuote.usd) ?? "—")
-                    LabeledContent("CIB", value: value.cibCents.map(PriceQuote.usd) ?? "—")
-                    LabeledContent("New", value: value.newCents.map(PriceQuote.usd) ?? "—")
+                    LabeledContent("Loose", value: value.looseCents.map(PriceQuote.usd) ?? "Not enough data")
+                    LabeledContent("CIB", value: value.cibCents.map(PriceQuote.usd) ?? "Not enough data")
+                    LabeledContent("New", value: value.newCents.map(PriceQuote.usd) ?? "Not enough data")
                     if let url = URL(string: value.url), !value.url.isEmpty {
                         Link(value.source == "ebay" ? "See listings on eBay" : "Open on PriceCharting", destination: url)
                     }

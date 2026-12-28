@@ -84,6 +84,37 @@ final class ShelfStatsTests: XCTestCase {
         XCTAssertEqual(ShelfStats.year(from: "2023-11-12T00:00:00Z"), 2023)
     }
 
+    func testManualPriceWinsAndConditionsAreNotSubstituted() {
+        var mine = LibraryItem.newLocal(title: "Ico", platform: "PlayStation 2", region: "us", completeness: "cib", notes: "")
+        let sealed = LibraryItem.newLocal(title: "Ico", platform: "PlayStation 2", region: "us", completeness: "new", notes: "")
+        let market = quote(cib: 6_000, loose: 3_000)
+        XCTAssertEqual(mine.priceCents(quote: market), 6_000)
+        XCTAssertNil(sealed.priceCents(quote: market))
+        mine.manualPriceCents = 4_250
+        XCTAssertEqual(mine.priceCents(quote: market), 4_250)
+        XCTAssertEqual(mine.priceCents(quote: nil), 4_250)
+    }
+
+    func testParsesDollarAmounts() {
+        XCTAssertEqual(PriceQuote.parseUSD("24.99"), 2_499)
+        XCTAssertEqual(PriceQuote.parseUSD(" $1,200 "), 120_000)
+        XCTAssertEqual(PriceQuote.parseUSD(".5"), 50)
+        XCTAssertEqual(PriceQuote.parseUSD("0"), 0)
+        for bad in ["", ".", "abc", "1.234", "-3", "1.2.3"] {
+            XCTAssertNil(PriceQuote.parseUSD(bad), bad)
+        }
+    }
+
+    func testManualPriceSurvivesJSONAndCSV() throws {
+        var item = LibraryItem.newLocal(title: "Ico", platform: "PlayStation 2", region: nil, completeness: "cib", notes: "")
+        let cleared = String(data: try JSONEncoder().encode(item), encoding: .utf8) ?? ""
+        XCTAssertTrue(cleared.contains("\"manual_price_cents\":null"), cleared)
+        item.manualPriceCents = 4_205
+        let decoded = try JSONDecoder().decode(LibraryItem.self, from: JSONEncoder().encode(item))
+        XCTAssertEqual(decoded.manualPriceCents, 4_205)
+        XCTAssertEqual(try LibraryCSV.parse(LibraryCSV.string(from: [item])).first?.manualPriceCents, 4_205)
+    }
+
     private func quote(cib: Int, loose: Int) -> PriceQuote {
         PriceQuote(
             pcId: "ebay",

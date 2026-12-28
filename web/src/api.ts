@@ -143,19 +143,34 @@ export function formatUSD(cents: number | null | undefined): string | null {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
+/** "24.99" or "$1,200" to cents. Blank is null; anything else unreadable is undefined. */
+export function parseUSD(text: string): number | null | undefined {
+  const s = text.trim().replace(/^\$/, "").replace(/,/g, "");
+  if (!s) return null;
+  if (!/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(s)) return undefined;
+  const cents = Math.round(Number(s) * 100);
+  return cents <= 100_000_000 ? cents : undefined;
+}
+
+/**
+ * The price for this copy: entered by hand, else the market price for its
+ * condition. Another condition's price is never substituted.
+ */
 export function valueCents(item: {
   completeness?: string;
+  manual_price_cents?: number | null;
   value?: { loose_cents?: number | null; cib_cents?: number | null; new_cents?: number | null } | null;
 }): number | null {
+  if (item.manual_price_cents != null) return item.manual_price_cents;
   const v = item.value;
   if (!v) return null;
   switch (item.completeness) {
     case "loose":
-      return v.loose_cents ?? v.cib_cents ?? null;
+      return v.loose_cents ?? null;
     case "cib":
-      return v.cib_cents ?? v.loose_cents ?? v.new_cents ?? null;
+      return v.cib_cents ?? null;
     case "new":
-      return v.new_cents ?? v.cib_cents ?? v.loose_cents ?? null;
+      return v.new_cents ?? null;
     default:
       return v.cib_cents ?? v.loose_cents ?? v.new_cents ?? null;
   }

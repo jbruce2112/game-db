@@ -2,7 +2,7 @@ import { FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CoverImage } from "../CoverImage";
-import { api, formatAdded, formatUSD } from "../api";
+import { api, formatAdded, formatUSD, parseUSD } from "../api";
 import type { Completeness, Region } from "../types";
 
 export default function GameDetail() {
@@ -21,6 +21,8 @@ export default function GameDetail() {
   const [completeness, setCompleteness] = useState<Completeness>("unknown");
   const [notes, setNotes] = useState("");
   const [barcode, setBarcode] = useState("");
+  const [price, setPrice] = useState("");
+  const priceCents = parseUSD(price);
 
   useEffect(() => {
     if (!q.data) return;
@@ -30,6 +32,7 @@ export default function GameDetail() {
     setCompleteness(q.data.completeness);
     setNotes(q.data.notes);
     setBarcode(q.data.barcode ?? "");
+    setPrice(q.data.manual_price_cents == null ? "" : (q.data.manual_price_cents / 100).toFixed(2));
   }, [q.data]);
 
   const save = useMutation({
@@ -41,6 +44,7 @@ export default function GameDetail() {
         completeness,
         notes,
         barcode: barcode || null,
+        manual_price_cents: priceCents,
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["library"] });
@@ -61,6 +65,7 @@ export default function GameDetail() {
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
+    if (priceCents === undefined) return;
     await save.mutateAsync();
   }
 
@@ -103,6 +108,18 @@ export default function GameDetail() {
           <Field label="Barcode">
             <input value={barcode} onChange={(e) => setBarcode(e.target.value)} inputMode="numeric" className={inputCls} />
           </Field>
+          <Field label="My price">
+            <input
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              inputMode="decimal"
+              placeholder="Leave blank to use the market price"
+              className={inputCls}
+            />
+            {priceCents === undefined && (
+              <span className="mt-1 block text-xs text-red-400">Enter an amount like 24.99.</span>
+            )}
+          </Field>
           <Field label="Notes">
             <textarea
               value={notes}
@@ -123,13 +140,13 @@ export default function GameDetail() {
               </div>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[#9aa3b2]">
                 <span className={q.data.completeness === "loose" ? "text-[#e2b14a]" : ""}>
-                  Loose {formatUSD(q.data.value.loose_cents) ?? "—"}
+                  Loose {formatUSD(q.data.value.loose_cents) ?? "not enough data"}
                 </span>
                 <span className={q.data.completeness === "cib" ? "text-[#e2b14a]" : ""}>
-                  CIB {formatUSD(q.data.value.cib_cents) ?? "—"}
+                  CIB {formatUSD(q.data.value.cib_cents) ?? "not enough data"}
                 </span>
                 <span className={q.data.completeness === "new" ? "text-[#e2b14a]" : ""}>
-                  New {formatUSD(q.data.value.new_cents) ?? "—"}
+                  New {formatUSD(q.data.value.new_cents) ?? "not enough data"}
                 </span>
               </div>
               {q.data.value.url && (
@@ -150,7 +167,7 @@ export default function GameDetail() {
           <div className="flex gap-2 pt-2">
             <button
               type="submit"
-              disabled={save.isPending}
+              disabled={save.isPending || priceCents === undefined}
               className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111]"
             >
               {save.isSuccess && !save.isPending ? "Saved" : "Save"}

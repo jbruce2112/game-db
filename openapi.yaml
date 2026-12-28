@@ -342,7 +342,7 @@ paths:
                   title: { type: string }
                   platform: { type: string }
                   barcode: { type: string }
-                  status: { type: string, enum: [ok, not_found] }
+                  status: { type: string, enum: [ok, insufficient, not_found] }
                   value:
                     nullable: true
                     allOf:
@@ -414,6 +414,7 @@ components:
         box_cover_id: { type: string, format: uuid, nullable: true }
         box_cover_url: { type: string, nullable: true }
         barcode: { type: string, nullable: true }
+        manual_price_cents: { type: integer, nullable: true, minimum: 0, description: Entered by hand; replaces the market price }
         value:
           $ref: "#/components/schemas/PriceValue"
         created_at: { type: string, format: date-time }
@@ -432,6 +433,7 @@ components:
         notes: { type: string }
         igdb_game_id: { type: integer }
         barcode: { type: string }
+        manual_price_cents: { type: integer, nullable: true, minimum: 0 }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     LibraryItemPatch:
@@ -444,8 +446,10 @@ components:
         completeness: { type: string }
         notes: { type: string }
         barcode: { type: string, nullable: true }
+        manual_price_cents: { type: integer, nullable: true, minimum: 0, description: Entered by hand; replaces the market price }
     PriceValue:
       type: object
+      description: A missing price means fewer than three listings agreed on one
       properties:
         pc_id: { type: string }
         product_name: { type: string }

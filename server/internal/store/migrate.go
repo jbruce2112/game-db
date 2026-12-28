@@ -12,6 +12,9 @@ func migrate(db *sql.DB) error {
 	if err := addColumnIfMissing(db, "library_items", "box_cover_id", "TEXT"); err != nil {
 		return err
 	}
+	if err := addColumnIfMissing(db, "library_items", "manual_price_cents", "INTEGER"); err != nil {
+		return err
+	}
 	if _, err := db.Exec(`
 		CREATE TABLE IF NOT EXISTS barcode_cache (
 			barcode        TEXT PRIMARY KEY NOT NULL,

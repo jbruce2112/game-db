@@ -42,7 +42,7 @@ export default function Stats() {
   async function clearCache() {
     if (
       !confirm(
-        "Clear cached covers, eBay prices, and lookup data? Games, dates, and notes are kept. Covers and prices will download again.",
+        "Clear cached covers, eBay prices, and lookup data? Games, dates, notes, and your own prices are kept. Covers and prices will download again.",
       )
     ) {
       return;
@@ -119,7 +119,7 @@ export default function Stats() {
                 />
               </div>
               <p className="text-xs text-[#9aa3b2]">
-                eBay asking prices. Completeness “unknown” uses the CIB quote when present.
+                Your own prices where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB quote when present.
               </p>
               <MoneySection title="Value by platform" rows={stats.valueByPlatform} totalCents={stats.shelfCents} />
               <Ranked title="Most expensive" rows={stats.mostExpensive} />

@@ -56,7 +56,7 @@ struct StatsView: View {
                         } header: {
                             Text("Asking prices")
                         } footer: {
-                            Text("eBay asking prices. Completeness “unknown” uses the CIB quote when present.")
+                            Text("Your own prices where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB quote when present.")
                         }
                         moneyBars("Value by platform", rows: stats.valueByPlatform, total: shelf)
                         expensive("Most expensive", rows: stats.mostExpensive)
@@ -84,7 +84,7 @@ struct StatsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("eBay prices and downloaded covers are removed. Games, dates, and notes stay. Covers and prices download again afterward.")
+            Text("eBay prices and downloaded covers are removed. Games, dates, notes, and your own prices stay. Covers and prices download again afterward.")
         }
     }
 

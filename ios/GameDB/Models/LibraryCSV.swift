@@ -3,7 +3,7 @@ import Foundation
 enum LibraryCSV {
     static let header = [
         "id", "title", "platform", "region", "completeness", "notes",
-        "igdb_game_id", "igdb_platform_id", "barcode", "created_at", "updated_at",
+        "igdb_game_id", "igdb_platform_id", "barcode", "created_at", "updated_at", "manual_price",
     ]
 
     static func string(from items: [LibraryItem]) -> String {
@@ -21,6 +21,7 @@ enum LibraryCSV {
                 it.barcode ?? "",
                 it.createdAt,
                 it.updatedAt,
+                it.manualPriceCents.map { String(format: "%d.%02d", $0 / 100, $0 % 100) } ?? "",
             ]
             lines.append(row.map(escape).joined(separator: ","))
         }
@@ -100,6 +101,7 @@ enum LibraryCSV {
                     let b = get(row, "barcode").filter(\.isNumber)
                     return b.isEmpty ? nil : b
                 }(),
+                manualPriceCents: PriceQuote.parseUSD(get(row, "manual_price")),
                 createdAt: created,
                 updatedAt: updated,
                 deletedAt: nil,
@@ -152,7 +154,8 @@ enum LibraryCSV {
                 case ",":
                     row.append(field)
                     field = ""
-                case "\n":
+                // Swift reads CRLF, which our own export writes, as one character.
+                case "\n", "\r\n":
                     row.append(field)
                     rows.append(row)
                     row = []

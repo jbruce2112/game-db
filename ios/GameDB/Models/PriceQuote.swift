@@ -22,11 +22,28 @@ struct PriceQuote: Codable, Equatable, Hashable {
         case newCents = "new_cents"
     }
 
+    /// "24.99" or "$1,200" to cents, or nil when it isn't an amount.
+    static func parseUSD(_ text: String) -> Int? {
+        var s = text.trimmingCharacters(in: .whitespaces)
+        if s.hasPrefix("$") { s.removeFirst() }
+        s = s.replacingOccurrences(of: ",", with: "")
+        let parts = s.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count <= 2, !s.isEmpty, s != ".",
+              s.allSatisfy({ $0 == "." || ("0"..."9").contains($0) }),
+              let dollars = parts[0].isEmpty ? 0 : Int(parts[0]), dollars <= 1_000_000 else { return nil }
+        let fraction = parts.count == 2 ? parts[1] : ""
+        guard fraction.count <= 2 else { return nil }
+        let cents = dollars * 100 + (Int(fraction.padding(toLength: 2, withPad: "0", startingAt: 0)) ?? 0)
+        return cents <= 100_000_000 ? cents : nil
+    }
+
+    /// The price for a copy in this condition. Another condition's price is
+    /// never substituted; nil means there wasn't enough data.
     func cents(for completeness: String) -> Int? {
         switch completeness {
-        case "loose": return looseCents ?? cibCents
-        case "cib": return cibCents ?? looseCents ?? newCents
-        case "new": return newCents ?? cibCents ?? looseCents
+        case "loose": return looseCents
+        case "cib": return cibCents
+        case "new": return newCents
         default: return cibCents ?? looseCents ?? newCents
         }
     }

@@ -347,6 +347,13 @@ func foldName(s string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
+// FoldName lowercases s, drops accents, and turns punctuation into spaces.
+func FoldName(s string) string { return foldName(s) }
+
+// CanonToken maps spelling variants of one folded word (roman numerals,
+// plurals) to a single form.
+func CanonToken(t string) string { return canonToken(t) }
+
 func CompactName(s string) string {
 	return strings.ReplaceAll(foldName(s), " ", "")
 }

@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS library_items (
     cover_id         TEXT,
     box_cover_id     TEXT,
     barcode          TEXT,
+    manual_price_cents INTEGER,
     created_at       TEXT NOT NULL,
     updated_at       TEXT NOT NULL,
     deleted_at       TEXT,

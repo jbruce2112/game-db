@@ -65,7 +65,7 @@ func (h *Handler) backfillPrices(ctx context.Context) {
 			h.log.Warn("price fetch", "id", items[i].ID, "err", err)
 			continue
 		}
-		if got.Status == "ok" {
+		if got.Status == store.QuoteOK {
 			fetched++
 		} else {
 			notFound++
@@ -124,14 +124,14 @@ func (h *Handler) refreshPrice(ctx context.Context, item model.Item) (store.Pric
 	q := store.PriceQuote{
 		ItemID:   item.ID,
 		QueryKey: key,
-		Status:   "not_found",
+		Status:   store.QuoteNotFound,
 	}
 	prod, err := h.lookupPriceProduct(ctx, item)
 	if err != nil {
 		return q, err
 	}
 	if prod.ID != "" {
-		q.Status = "ok"
+		q.Status = prod.status()
 		q.PCID = prod.ID
 		q.ProductName = prod.Name
 		q.ConsoleName = prod.Console
@@ -154,26 +154,45 @@ type pricedHit struct {
 	Loose, CIB, New                *int
 }
 
+func (p pricedHit) status() string {
+	switch {
+	case p.ID == "":
+		return store.QuoteNotFound
+	case p.Loose == nil && p.CIB == nil && p.New == nil:
+		return store.QuoteInsufficient
+	default:
+		return store.QuoteOK
+	}
+}
+
+// lookupPriceProduct prefers eBay, then PriceCharting when eBay has no price.
 func (h *Handler) lookupPriceProduct(ctx context.Context, item model.Item) (pricedHit, error) {
+	region := ""
+	if item.Region != nil {
+		region = *item.Region
+	}
+	var none pricedHit
 	if h.ebay != nil {
 		code := ""
 		if item.Barcode != nil {
 			code = *item.Barcode
 		}
-		got, err := h.ebay.Quote(ctx, item.Title, item.Platform, code)
+		got, err := h.ebay.Quote(ctx, item.Title, item.Platform, region, code)
 		if err != nil {
 			return pricedHit{}, err
 		}
-		if got.Listings > 0 && (got.Loose != nil || got.CIB != nil || got.New != nil) {
-			return pricedHit{
-				ID: "ebay", Name: got.Name, Console: got.Console, URL: got.URL,
-				Source: "ebay", Listings: got.Listings,
-				Loose: got.Loose, CIB: got.CIB, New: got.New,
-			}, nil
+		hit := pricedHit{
+			ID: "ebay", Name: got.Name, Console: got.Console, URL: got.URL,
+			Source: "ebay", Listings: got.Listings,
+			Loose: got.Loose, CIB: got.CIB, New: got.New,
 		}
+		if hit.status() == store.QuoteOK {
+			return hit, nil
+		}
+		none = hit
 	}
 	if h.pc == nil {
-		return pricedHit{}, nil
+		return none, nil
 	}
 	if item.Barcode != nil && *item.Barcode != "" {
 		for _, code := range barcode.Variants(*item.Barcode) {
@@ -190,13 +209,9 @@ func (h *Handler) lookupPriceProduct(ctx context.Context, item model.Item) (pric
 	if err != nil {
 		return pricedHit{}, err
 	}
-	region := ""
-	if item.Region != nil {
-		region = *item.Region
-	}
 	best, _ := pricecharting.PickBest(hits, item.Title, item.Platform, region)
 	if best.ID == "" {
-		return pricedHit{}, nil
+		return none, nil
 	}
 	return pcHit(best), nil
 }
@@ -256,13 +271,12 @@ func (h *Handler) checkPrice(w http.ResponseWriter, r *http.Request) {
 	out := priceCheckResponse{
 		Title:    title,
 		Platform: platform,
-		Status:   "not_found",
+		Status:   prod.status(),
 	}
 	if code != nil {
 		out.Barcode = *code
 	}
 	if prod.ID != "" {
-		out.Status = "ok"
 		out.Value = &model.Value{
 			PCID:        prod.ID,
 			ProductName: prod.Name,
