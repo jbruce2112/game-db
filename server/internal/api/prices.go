@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -19,6 +20,10 @@ type priceSource interface {
 	Search(ctx context.Context, q string) ([]pricecharting.Product, error)
 }
 
+// priceBackfillTimeout covers a full pass: several throttled eBay calls for each
+// of many hundreds of games.
+const priceBackfillTimeout = 3 * time.Hour
+
 func (h *Handler) KickPriceBackfill() {
 	if !h.cfg.PricesConfigured() || h.priceCooldown.active() {
 		return
@@ -28,7 +33,7 @@ func (h *Handler) KickPriceBackfill() {
 	}
 	go func() {
 		defer h.priceBackfillBusy.Store(false)
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), priceBackfillTimeout)
 		defer cancel()
 		h.backfillPrices(ctx)
 	}()
@@ -50,6 +55,17 @@ func (h *Handler) backfillPrices(ctx context.Context) {
 		return
 	}
 	now := time.Now()
+	// Games without a usable price go first, then the oldest prices, so a pass
+	// that is cut short doesn't leave out the same games every time.
+	lastPriced := func(it model.Item) time.Time {
+		if q, ok := quotes[it.ID]; ok && q.QueryKey == store.QuoteKey(it) {
+			return q.FetchedAt
+		}
+		return time.Time{}
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		return lastPriced(items[i]).Before(lastPriced(items[j]))
+	})
 	missing, fetched, notFound, failed, inARow := 0, 0, 0, 0, 0
 	defer func() {
 		if failed > 0 && !h.priceCooldown.active() {
@@ -92,7 +108,8 @@ func (h *Handler) backfillPrices(ctx context.Context) {
 }
 
 // attachValues adds cached prices and returns how many items are still waiting
-// for their first lookup.
+// for a lookup. A price found under other pricing rules, or for the game's
+// previous title, is left out: it can be wildly wrong.
 func (h *Handler) attachValues(ctx context.Context, items []model.Item) int {
 	if len(items) == 0 {
 		return 0
@@ -108,7 +125,7 @@ func (h *Handler) attachValues(ctx context.Context, items []model.Item) int {
 	}
 	pending := 0
 	for i := range items {
-		if q, ok := quotes[items[i].ID]; ok {
+		if q, ok := quotes[items[i].ID]; ok && q.QueryKey == store.QuoteKey(items[i]) {
 			items[i].Value = q.ToValue()
 		} else {
 			pending++
@@ -149,7 +166,7 @@ func (h *Handler) ensurePrice(ctx context.Context, item *model.Item) {
 	got, err := h.refreshPrice(ctx, *item)
 	if err != nil {
 		h.log.Warn("price fetch", "id", item.ID, "err", err)
-		if ok {
+		if ok && q.QueryKey == key {
 			item.Value = q.ToValue()
 		}
 		return

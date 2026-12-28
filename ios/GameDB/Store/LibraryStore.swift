@@ -386,7 +386,11 @@ final class LibraryStore {
         do {
             try await db.write { db in
                 for item in remote {
-                    guard let q = item.value else { continue }
+                    guard let q = item.value else {
+                        // The server no longer trusts its old price, so drop ours too.
+                        try db.execute(sql: "DELETE FROM price_quotes WHERE item_id = ?", arguments: [item.id])
+                        continue
+                    }
                     try db.execute(sql: """
                         INSERT INTO price_quotes (item_id, pc_id, product_name, console_name, url, source, listings, loose_cents, cib_cents, new_cents)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

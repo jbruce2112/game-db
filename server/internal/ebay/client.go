@@ -162,6 +162,7 @@ func SearchURL(title, platform, code string) string {
 
 type listing struct {
 	ID          string
+	Seller      string
 	Title       string
 	Cents       int
 	Currency    string
@@ -215,8 +216,11 @@ func (c *Client) search(ctx context.Context, q, gtin string) ([]listing, error) 
 	}
 	var parsed struct {
 		ItemSummaries []struct {
-			ItemID      string `json:"itemId"`
-			GroupType   string `json:"itemGroupType"`
+			ItemID    string `json:"itemId"`
+			GroupType string `json:"itemGroupType"`
+			Seller    struct {
+				Username string `json:"username"`
+			} `json:"seller"`
 			Title       string `json:"title"`
 			Condition   string `json:"condition"`
 			ConditionID string `json:"conditionId"`
@@ -237,6 +241,7 @@ func (c *Client) search(ctx context.Context, q, gtin string) ([]listing, error) 
 		}
 		out = append(out, listing{
 			ID:          it.ItemID,
+			Seller:      it.Seller.Username,
 			Variations:  it.GroupType != "",
 			Title:       it.Title,
 			Cents:       cents,

@@ -335,9 +335,32 @@ type prices struct {
 	Loose, CIB, New *int
 }
 
+// onePerSeller keeps each seller's cheapest copy in a condition. Three copies
+// at one seller's fantasy price aren't three listings that agree.
+func onePerSeller(in []match) []match {
+	type key struct {
+		seller string
+		bucket bucket
+	}
+	at := map[key]int{}
+	var out []match
+	for _, m := range in {
+		k := key{m.Seller, m.bucket}
+		if i, ok := at[k]; ok && m.Seller != "" {
+			if m.Cents < out[i].Cents {
+				out[i] = m
+			}
+			continue
+		}
+		at[k] = len(out)
+		out = append(out, m)
+	}
+	return out
+}
+
 func priceBuckets(in []match) prices {
 	by := map[bucket][]int{}
-	for _, m := range in {
+	for _, m := range onePerSeller(in) {
 		by[m.bucket] = append(by[m.bucket], m.Cents)
 	}
 	p := prices{
@@ -412,7 +435,7 @@ var (
 	cibPhrases  = phrases(
 		"cib", "complete", "boxed", "with box", "w box", "with case", "w case", "with manual", "w manual",
 		"box and manual", "box manual", "case and manual", "case manual", "in box", "in case", "with original case",
-		"with original box", "manual included", "and manual",
+		"with original box", "and case", "manual included", "and manual",
 	)
 	openedPhrases = phrases("opened", "open box", "unsealed", "not sealed", "no shrinkwrap", "no shrink wrap", "resealed")
 
