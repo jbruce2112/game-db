@@ -6,6 +6,8 @@ import (
 )
 
 var platformSuffixes = []string{
+	"nintendo switch 2",
+	"switch 2",
 	"nintendo switch",
 	"nintendo gamecube",
 	"nintendo 64",
@@ -56,6 +58,7 @@ var platformSuffixes = []string{
 }
 
 var platformHints = []string{
+	"nintendo switch 2",
 	"nintendo switch",
 	"nintendo gamecube",
 	"nintendo 64",
@@ -78,10 +81,12 @@ var platformHints = []string{
 }
 
 var platformPretty = map[string]string{
+	"nintendo switch 2": "Nintendo Switch 2",
 	"nintendo switch":   "Nintendo Switch",
 	"nintendo gamecube": "Nintendo GameCube",
 	"nintendo 64":       "Nintendo 64",
 	"nintendo wii u":    "Wii U",
+	"wii u":             "Wii U",
 	"nintendo wii":      "Wii",
 	"game boy advance":  "Game Boy Advance",
 	"game boy color":    "Game Boy Color",
@@ -127,6 +132,20 @@ var publisherPhrases = []string{
 	"2k",
 }
 
+// leadingPublishers are only removed from the start of a title. Listings put them
+// there, and elsewhere they may be part of the game's name.
+var leadingPublishers = []string{
+	"505 games", "aksys games", "arc system works", "aspyr", "aspyr media", "atari",
+	"bandai", "bethesda softworks", "deep silver", "devolver digital", "eidos",
+	"focus entertainment", "gamemill entertainment", "gearbox publishing", "iam8bit",
+	"idea factory", "inin games", "koei tecmo", "limited run", "marvelous",
+	"maximum entertainment", "maximum games", "merge games", "microids",
+	"modus games", "nacon", "numskull games", "outright games", "playstation studios",
+	"plaion", "pqube", "red art games", "sony interactive entertainment",
+	"skybound games", "solutions 2 go", "take two", "team17", "telltale games",
+	"thq nordic", "u&i entertainment", "warner bros games", "wb games", "xseed games", "xseed",
+}
+
 var retailNoise = map[string]struct{}{
 	"physical": {}, "digital": {}, "new": {}, "sealed": {},
 	"video": {}, "game": {}, "games": {}, "videogame": {},
@@ -159,6 +178,7 @@ func SearchQuery(product string) string {
 	s = stripWrapped(s, '(', ')')
 	s = removeWordPhrases(s, platformSuffixes)
 	s = removeWordPhrases(s, publisherPhrases)
+	s = StripPublisher(s)
 	var kept []string
 	for _, f := range strings.Fields(s) {
 		t := strings.Trim(f, ".,;:|-–")
@@ -168,6 +188,70 @@ func SearchQuery(product string) string {
 		kept = append(kept, f)
 	}
 	return trimTrailingPrep(strings.Join(kept, " "))
+}
+
+// StripPublisher removes a publisher that a shop put in front of the title.
+func StripPublisher(s string) string {
+	words := strings.Fields(s)
+	best := 0
+	for _, p := range leadingPublishers {
+		pw := strings.Fields(p)
+		if len(pw) <= best || len(pw) >= len(words) {
+			continue
+		}
+		ok := true
+		for i := range pw {
+			ok = ok && strings.EqualFold(strings.Trim(words[i], ".,;:|-–"), pw[i])
+		}
+		// "Atari 50" and "Atari Flashback Classics" are games, "Atari - Pong" isn't.
+		if ok && p == "atari" && !strings.ContainsAny(words[0], ":|-–") && !strings.ContainsAny(words[1], "|-–") {
+			continue
+		}
+		if ok {
+			best = len(pw)
+		}
+	}
+	if best == 0 {
+		return s
+	}
+	return strings.TrimLeft(strings.Join(words[best:], " "), " .,;:|-–")
+}
+
+// CoreTitle leaves out what shops and boxes add around a game's name: the
+// publisher in front, and a "Starring Lara Croft" at the end.
+func CoreTitle(s string) string {
+	s = StripPublisher(s)
+	words := strings.Fields(s)
+	for i := 2; i < len(words); i++ {
+		if strings.EqualFold(words[i], "starring") {
+			return strings.TrimRight(strings.Join(words[:i], " "), " ,;:|-–")
+		}
+	}
+	return s
+}
+
+// spellRange writes "IV-VI" as "IV V VI", the way IGDB names collections. It
+// returns s unchanged when there is no such range.
+func spellRange(s string) string {
+	roman := []string{"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"}
+	at := func(w string) int {
+		for i, r := range roman {
+			if i > 0 && strings.EqualFold(w, r) {
+				return i
+			}
+		}
+		return 0
+	}
+	words := strings.Fields(strings.ReplaceAll(s, "–", "-"))
+	for i, w := range words {
+		body := strings.TrimRight(w, ",;:")
+		from, to, ok := strings.Cut(body, "-")
+		if a, b := at(from), at(to); ok && a > 0 && b > a {
+			words[i] = strings.Join(roman[a:b+1], " ") + w[len(body):]
+			return strings.Join(words, " ")
+		}
+	}
+	return s
 }
 
 func trimTrailingPrep(s string) string {
@@ -205,9 +289,26 @@ func SearchQueries(product string) []string {
 	}
 	add(primary)
 	add(stripEditions(primary))
+	core := CoreTitle(primary)
+	if core != primary {
+		add(core)
+	}
+	if r := spellRange(core); r != core {
+		add(r)
+	}
 	words := strings.Fields(primary)
 	for n := len(words) - 1; n >= 3; n-- {
 		add(strings.Join(words[:n], " "))
+	}
+	// Nothing found so far may mean that the title starts with a publisher that
+	// isn't on the list.
+	for n := 1; n <= 2 && len(words)-n >= 2; n++ {
+		rest := strings.TrimLeft(strings.Join(words[n:], " "), " .,;:|-–")
+		add(rest)
+		head, _, _ := strings.Cut(CoreTitle(rest), ":")
+		if len(strings.Fields(head)) >= 2 {
+			add(head)
+		}
 	}
 	return out
 }
@@ -492,7 +593,23 @@ func PlatformHint(product string) string {
 			return p
 		}
 	}
+	// Short forms, such as "PS5".
+	consoles, _ := splitConsoles(product)
+	if len(consoles) == 1 {
+		for c := range consoles {
+			return shortHints[c]
+		}
+	}
 	return ""
+}
+
+// shortHints leaves out consoles whose short names are also ordinary words or
+// stand for several consoles, such as "Genesis" and "Xbox".
+var shortHints = map[string]string{
+	"ps5": "playstation 5", "ps4": "playstation 4", "ps3": "playstation 3", "ps2": "playstation 2",
+	"vita": "playstation vita", "switch2": "nintendo switch 2", "n64": "nintendo 64",
+	"gamecube": "nintendo gamecube", "wiiu": "wii u", "gba": "game boy advance",
+	"gbc": "game boy color", "snes": "super nintendo", "xbox360": "xbox 360", "xboxone": "xbox one",
 }
 
 // PlatformDisplay is a user-facing platform name from the product title.

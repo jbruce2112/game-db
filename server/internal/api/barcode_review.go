@@ -191,11 +191,14 @@ const (
 	reviewEdition  = "edition"
 	reviewRegion   = "region"
 	reviewMismatch = "mismatch"
+	reviewTitle    = "title"
+	reviewPlatform = "platform"
 )
 
 type barcodeSuggestion struct {
 	Kind string `json:"kind"`
-	// Value is the edition or region to fill in. For a mismatch it is the
+	// Value is the edition or region to fill in, or the title or platform name to
+	// use instead. For a mismatch it is the
 	// product the barcode belongs to.
 	Value string `json:"value"`
 	// Reason is "listing" or "barcode" for a region, and "title" or "platform"
@@ -203,24 +206,59 @@ type barcodeSuggestion struct {
 	Reason string `json:"reason,omitempty"`
 }
 
-// suggestFixes compares a copy with its barcode. It only fills blanks: what is
-// already set is never up for change.
-func suggestFixes(it model.Item, product string, dismissed map[store.BarcodeDismissal]bool) []barcodeSuggestion {
-	if itemBarcode(it) == "" {
-		return nil
+// reviewer holds what suggestions are based on.
+type reviewer struct {
+	checks    map[string]store.BarcodeCheck
+	dismissed map[store.BarcodeDismissal]bool
+	names     map[int64]string // of IGDB games
+	platforms platformNamer
+}
+
+func (h *Handler) reviewer(ctx context.Context) (rv reviewer, err error) {
+	if rv.checks, err = h.store.BarcodeChecks(ctx); err != nil {
+		return rv, err
 	}
+	if rv.dismissed, err = h.store.BarcodeDismissals(ctx); err != nil {
+		return rv, err
+	}
+	if rv.names, err = h.store.IGDBNames(ctx); err != nil {
+		return rv, err
+	}
+	rv.platforms, err = h.platformNamer(ctx)
+	return rv, err
+}
+
+// suggest compares a copy with its barcode and with the rest of the library. It
+// fills in a blank edition or region, and corrects a title that came from a shop's
+// listing or a platform that is spelled another way than on other copies.
+func (rv reviewer) suggest(it model.Item) []barcodeSuggestion {
 	var out []barcodeSuggestion
 	add := func(s barcodeSuggestion) bool {
-		if s.Value == "" || dismissed[store.BarcodeDismissal{ItemID: it.ID, Kind: s.Kind, Value: s.Value}] {
+		if s.Value == "" || rv.dismissed[store.BarcodeDismissal{ItemID: it.ID, Kind: s.Kind, Value: s.Value}] {
 			return false
 		}
 		out = append(out, s)
 		return true
 	}
-	if why := barcode.Mismatch(it.Title, it.Platform, product); why != "" {
-		if add(barcodeSuggestion{Kind: reviewMismatch, Value: product, Reason: why}) {
-			return out // the rest would describe the wrong game
+	code := itemBarcode(it)
+	product := rv.checks[code].ProductTitle
+	if code != "" {
+		if why := barcode.Mismatch(it.Title, it.Platform, product); why != "" {
+			if add(barcodeSuggestion{Kind: reviewMismatch, Value: product, Reason: why}) {
+				return out // the rest would describe the wrong game
+			}
 		}
+		if product != "" {
+			matched := ""
+			if it.IGDBGameID != nil {
+				matched = rv.names[*it.IGDBGameID]
+			}
+			add(barcodeSuggestion{Kind: reviewTitle, Value: barcode.BetterTitle(it.Title, product, matched)})
+		}
+	}
+	add(barcodeSuggestion{Kind: reviewPlatform, Value: rv.platforms.respelling(it.Platform)})
+	if code == "" {
+		return out
 	}
 	// An edition in the title already says which release this is.
 	if it.Edition == nil && barcode.EditionName(it.Title) == "" {
@@ -273,12 +311,7 @@ func (h *Handler) barcodeReview(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	checks, err := h.store.BarcodeChecks(ctx)
-	if err != nil {
-		fail(err)
-		return
-	}
-	dismissed, err := h.store.BarcodeDismissals(ctx)
+	rv, err := h.reviewer(ctx)
 	if err != nil {
 		fail(err)
 		return
@@ -293,12 +326,15 @@ func (h *Handler) barcodeReview(w http.ResponseWriter, r *http.Request) {
 	progress := barcodeProgress{Enabled: on == "on"}
 	seen := map[string]bool{}
 	for _, it := range items {
+		if s := rv.suggest(it); len(s) > 0 {
+			entries = append(entries, reviewEntry{Game: toReviewGame(it), ProductTitle: rv.checks[itemBarcode(it)].ProductTitle, Suggestions: s})
+		}
 		if it.Barcode == nil || strings.TrimSpace(*it.Barcode) == "" {
 			noBarcode = append(noBarcode, toReviewGame(it))
 			continue
 		}
 		code := itemBarcode(it)
-		product, done := checks[code].ProductTitle, barcodeChecked(checks, code)
+		product, done := rv.checks[code].ProductTitle, barcodeChecked(rv.checks, code)
 		if code != "" && !seen[code] {
 			seen[code] = true
 			progress.Total++
@@ -308,9 +344,6 @@ func (h *Handler) barcodeReview(w http.ResponseWriter, r *http.Request) {
 		}
 		if product == "" && (done || code == "") {
 			notFound = append(notFound, toReviewGame(it))
-		}
-		if s := suggestFixes(it, product, dismissed); len(s) > 0 {
-			entries = append(entries, reviewEntry{Game: toReviewGame(it), ProductTitle: product, Suggestions: s})
 		}
 	}
 	c := &h.barcodeChecks
@@ -374,9 +407,9 @@ func (h *Handler) decideBarcodeReview(w http.ResponseWriter, r *http.Request) {
 		switch s.Kind {
 		case reviewEdition:
 			edition = s.Value
-		case reviewRegion:
+		case reviewRegion, reviewTitle, reviewPlatform:
 		default:
-			writeErr(w, http.StatusBadRequest, "only an edition or region can be accepted")
+			writeErr(w, http.StatusBadRequest, "a wrong match can only be dismissed")
 			return
 		}
 	}
@@ -385,18 +418,13 @@ func (h *Handler) decideBarcodeReview(w http.ResponseWriter, r *http.Request) {
 	if item, ok = h.liveItem(w, r); !ok {
 		return
 	}
-	checks, err := h.store.BarcodeChecks(ctx)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	dismissed, err := h.store.BarcodeDismissals(ctx)
+	rv, err := h.reviewer(ctx)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	offered := map[barcodeSuggestion]bool{}
-	for _, s := range suggestFixes(item, checks[itemBarcode(item)].ProductTitle, dismissed) {
+	for _, s := range rv.suggest(item) {
 		offered[barcodeSuggestion{Kind: s.Kind, Value: s.Value}] = true
 	}
 	for _, s := range append(append([]barcodeSuggestion{}, body.Accept...), body.Dismiss...) {
@@ -417,6 +445,10 @@ func (h *Handler) decideBarcodeReview(w http.ResponseWriter, r *http.Request) {
 				}
 			case reviewRegion:
 				item.Region = model.NormalizeRegion(s.Value)
+			case reviewTitle:
+				item.Title = s.Value
+			case reviewPlatform:
+				item.Platform = s.Value
 			}
 		}
 		if err := h.dropStaleArt(ctx, before, &item); err != nil {

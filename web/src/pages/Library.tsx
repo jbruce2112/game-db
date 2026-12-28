@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { CoverImage } from "../CoverImage";
 import { api, formatAdded, formatUSD, valueCents } from "../api";
 import { useCoverArt } from "../coverArt";
-import { gameKey, versionLabel } from "../versions";
+import { gameKey, unifyPlatforms, versionLabel } from "../versions";
 import type { LibraryItem } from "../types";
 
 export default function Library({
@@ -35,7 +35,7 @@ export default function Library({
     },
   });
 
-  const allItems = lib.data?.items ?? [];
+  const allItems = useMemo(() => unifyPlatforms(lib.data?.items ?? []), [lib.data]);
   const platformCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const item of allItems) {

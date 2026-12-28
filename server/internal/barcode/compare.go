@@ -34,6 +34,7 @@ var consolePhrases = map[string]string{
 	"sega game gear": "gamegear", "game gear": "gamegear",
 	"sega saturn": "saturn", "sega dreamcast": "dreamcast", "dreamcast": "dreamcast",
 	"pc": "pc", "pc dvd": "pc", "pc cd rom": "pc", "pc cd": "pc", "windows": "pc",
+	"pc microsoft windows": "pc", "microsoft windows": "pc",
 }
 
 // vagueConsoles are names that sellers also use for the later consoles listed.
@@ -211,6 +212,85 @@ func RegionNamed(product string) string {
 		if strings.Contains(text, " "+p.phrase+" ") {
 			return p.region
 		}
+	}
+	return ""
+}
+
+var consoleMakers = map[string]bool{"sony": true, "nintendo": true, "sega": true, "microsoft": true}
+
+// ConsoleKey is equal for two platform names that mean the same console, however
+// they are spelled ("PS5", "Playstation 5").
+func ConsoleKey(platform string) string {
+	compact := CompactName(platform)
+	for p, console := range consolePhrases {
+		if strings.ReplaceAll(p, " ", "") == compact {
+			return console
+		}
+	}
+	consoles, rest := splitConsoles(platform)
+	if len(consoles) != 1 {
+		return compact
+	}
+	for _, w := range rest {
+		if !consoleMakers[w] {
+			return compact
+		}
+	}
+	for c := range consoles {
+		return c
+	}
+	return compact
+}
+
+// SameSpelling reports whether two names differ only in capitals, spacing, or
+// punctuation.
+func SameSpelling(a, b string) bool { return CompactName(a) == CompactName(b) }
+
+// ConsoleName is the usual spelling of a well-known console, or "".
+func ConsoleName(platform string) string {
+	key := ConsoleKey(platform)
+	if key == "xboxseries" {
+		return "Xbox Series X|S"
+	}
+	for _, name := range platformPretty {
+		if ConsoleKey(name) == key {
+			return name
+		}
+	}
+	return ""
+}
+
+// OtherEntry reports whether title seems to be another entry of the series than
+// name is, such as "Tomb Raider IV" for "Tomb Raider".
+func OtherEntry(name, title string) bool {
+	return otherNumber(strings.Fields(foldName(name)), strings.Fields(foldName(title)))
+}
+
+// BetterTitle is what to call a copy whose title came from a shop's listing, or
+// "" when its title is fine. matched is the name of the IGDB entry it was linked
+// to, if known.
+func BetterTitle(title, product, matched string) string {
+	listed := tokenSet(product)
+	for t := range tokenSet(title) {
+		if _, ok := listed[t]; !ok {
+			return "" // typed by hand
+		}
+	}
+	if matched != "" {
+		have := tokenSet(spellRange(title))
+		inTitle := true
+		for t := range tokenSet(matched) {
+			if _, ok := have[t]; !ok {
+				inTitle = false
+			}
+		}
+		// The match may only shorten the title, not turn it into another game.
+		if inTitle && !SameSpelling(matched, title) && !OtherEntry(matched, title) {
+			return matched
+		}
+	}
+	if short := StripPublisher(title); !SameSpelling(short, title) {
+		return short
 	}
 	return ""
 }

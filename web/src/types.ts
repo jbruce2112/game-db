@@ -114,8 +114,8 @@ export type BarcodeSearch = {
 };
 
 export type BarcodeSuggestion = {
-  kind: "edition" | "region" | "mismatch";
-  /** The edition or region to fill in, or the product a mismatched barcode belongs to. */
+  kind: "title" | "platform" | "edition" | "region" | "mismatch";
+  /** What to put in that field, or the product a mismatched barcode belongs to. */
   value: string;
   reason?: "listing" | "barcode" | "title" | "platform";
 };

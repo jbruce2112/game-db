@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import type { GameVersion, OwnedCopy, Region } from "./types";
+import type { GameVersion, LibraryItem, OwnedCopy, Region } from "./types";
 
 export const regionNames: Record<Region, string> = {
   us: "US",
@@ -37,6 +37,37 @@ export function versionLabel(item: { edition?: string | null; region?: string | 
 
 export function ownedLabel(o: OwnedCopy): string {
   return [o.title, o.platform, versionLabel({ edition: o.edition || "Standard", region: o.region })].join(" · ");
+}
+
+/** Adds a copy, asking first when the library already has the same one. */
+export async function addCopy(body: Record<string, unknown>): Promise<LibraryItem> {
+  try {
+    return await api.create({ ...body, check_owned: true });
+  } catch (err) {
+    const owned = (err as { owned?: OwnedCopy[] }).owned;
+    if (!owned?.length) throw err;
+    if (!confirm(`You already have this:\n\n${owned.map(ownedLabel).join("\n")}\n\nAdd another copy?`)) {
+      throw new Error("you already have this copy");
+    }
+    return api.create(body);
+  }
+}
+
+/**
+ * Gives each platform one name, the most used one, where copies spell it with other
+ * capitals, spacing, or punctuation.
+ */
+export function unifyPlatforms(items: LibraryItem[]): LibraryItem[] {
+  const key = (name: string) => name.toLowerCase().replace(/[\s\p{P}]+/gu, "");
+  const counts = new Map<string, number>();
+  for (const { platform } of items) counts.set(platform, (counts.get(platform) ?? 0) + 1);
+  const names = new Map<string, string>();
+  for (const [name, n] of counts) {
+    const best = names.get(key(name));
+    if (best === undefined || n > counts.get(best)!) names.set(key(name), name);
+  }
+  if (names.size === counts.size) return items;
+  return items.map((item) => ({ ...item, platform: names.get(key(item.platform))! }));
 }
 
 /** Identifies copies that differ only by version. */

@@ -11,7 +11,6 @@ import (
 
 	"game-db/internal/barcode"
 	"game-db/internal/model"
-	"game-db/internal/store"
 )
 
 type reviewReply struct {
@@ -178,7 +177,7 @@ func TestBarcodeChecksStopAtTheDailyLimit(t *testing.T) {
 }
 
 func TestSuggestionsNeedABarcode(t *testing.T) {
-	if s := suggestFixes(model.Item{Title: "Haze"}, "Halo", map[store.BarcodeDismissal]bool{}); s != nil {
+	if s := (reviewer{}).suggest(model.Item{Title: "Haze"}); s != nil {
 		t.Fatalf("%+v", s)
 	}
 }

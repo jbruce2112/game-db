@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"game-db/internal/barcode"
 	"game-db/internal/export"
 	"game-db/internal/igdb"
 	"game-db/internal/model"
@@ -29,6 +30,8 @@ type writeBody struct {
 	Notes          *string `json:"notes"`
 	IGDBGameID     *int64  `json:"igdb_game_id"`
 	Barcode        *string `json:"barcode"`
+	// CheckOwned refuses to add a copy like one already in the library.
+	CheckOwned bool `json:"check_owned"`
 	// Absent leaves the price alone; null clears it.
 	ManualPriceCents json.RawMessage `json:"manual_price_cents"`
 	CreatedAt        *string         `json:"created_at"`
@@ -346,6 +349,24 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	namer, err := h.platformNamer(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	item.Platform = namer.name(item.Platform)
+	if body.CheckOwned {
+		owned, err := h.sameCopies(r.Context(), item)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if len(owned) > 0 {
+			writeJSON(w, http.StatusConflict, map[string]any{"error": "already in the library", "owned": owned})
+			return
+		}
+	}
+
 	out, err := h.store.Insert(r.Context(), item)
 	if err != nil {
 		// The first try may have finished while this repeat was running.
@@ -362,6 +383,34 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 	h.decorateBoxCover(r.Context(), &out)
 	h.KickBoxCoverBackfill()
 	writeJSON(w, http.StatusCreated, out)
+}
+
+// sameCopies finds copies in the library that item would duplicate: the same
+// barcode, or the same game, platform, edition, and region.
+func (h *Handler) sameCopies(ctx context.Context, item model.Item) ([]store.OwnedCopy, error) {
+	items, err := h.store.List(ctx, store.ListFilter{})
+	if err != nil {
+		return nil, err
+	}
+	text := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+		return *s
+	}
+	code, console := itemBarcode(item), barcode.ConsoleKey(item.Platform)
+	out := []store.OwnedCopy{}
+	for _, it := range items {
+		sameGame := barcode.SameSpelling(it.Title, item.Title) ||
+			it.IGDBGameID != nil && item.IGDBGameID != nil && *it.IGDBGameID == *item.IGDBGameID
+		// A copy without a region may be the same one.
+		sameRegion := it.Region == nil || item.Region == nil || *it.Region == *item.Region
+		if code != "" && itemBarcode(it) == code ||
+			sameGame && sameRegion && barcode.ConsoleKey(it.Platform) == console && barcode.SameSpelling(text(it.Edition), text(item.Edition)) {
+			out = append(out, store.OwnedCopy{ID: it.ID, Title: it.Title, Platform: it.Platform, Region: text(it.Region), Edition: text(it.Edition)})
+		}
+	}
+	return out, nil
 }
 
 // replyExisting answers a create for an id that is already stored. It reports
@@ -463,7 +512,14 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 		item.Title = strings.TrimSpace(*body.Title)
 	}
 	if body.Platform != nil {
-		item.Platform = strings.TrimSpace(*body.Platform)
+		if p := strings.TrimSpace(*body.Platform); p != item.Platform {
+			namer, err := h.platformNamer(r.Context())
+			if err != nil {
+				writeErr(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			item.Platform = namer.name(p)
+		}
 	}
 	if body.IGDBPlatformID != nil {
 		item.IGDBPlatformID = body.IGDBPlatformID

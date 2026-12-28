@@ -102,6 +102,19 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/LibraryItem" }
+        "409":
+          description: >
+            check_owned was set and the library has a copy with the same barcode, or of the
+            same game, platform, edition, and region
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  owned:
+                    type: array
+                    items: { $ref: "#/components/schemas/OwnedCopy" }
   /v1/library/import:
     post:
       summary: Replace the entire library with a CSV (same columns as export)
@@ -485,7 +498,7 @@ paths:
               properties:
                 accept:
                   type: array
-                  description: Editions and regions to fill in; a mismatch can only be dismissed
+                  description: Values to put in; a mismatch can only be dismissed
                   items: { $ref: "#/components/schemas/BarcodeSuggestion" }
                 dismiss:
                   type: array
@@ -619,6 +632,7 @@ components:
         igdb_game_id: { type: integer }
         barcode: { type: string }
         manual_price_cents: { type: integer, nullable: true, minimum: 0 }
+        check_owned: { type: boolean, description: Refuse a copy like one already in the library }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     LibraryItemPatch:
@@ -669,8 +683,8 @@ components:
       type: object
       required: [kind, value]
       properties:
-        kind: { type: string, enum: [edition, region, mismatch] }
-        value: { type: string, description: "The edition or region, or for a mismatch the product the barcode belongs to" }
+        kind: { type: string, enum: [title, platform, edition, region, mismatch] }
+        value: { type: string, description: "What to put in the field, or for a mismatch the product the barcode belongs to" }
         reason: { type: string, enum: [listing, barcode, title, platform] }
     Platform:
       type: object

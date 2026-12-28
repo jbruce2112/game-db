@@ -38,6 +38,9 @@ func (h *Handler) matchLibraryItem(ctx context.Context, item *model.Item, plats 
 		h.log.Warn("igdb match save", "id", item.ID, "err", err)
 		return false, err
 	}
+	if err := h.store.SaveIGDBName(ctx, hit.ID, hit.Name); err != nil {
+		h.log.Warn("igdb match name", "id", item.ID, "err", err)
+	}
 	if hit.CoverImageID != "" {
 		if err := h.cacheCover(ctx, item, hit.CoverImageID); err != nil {
 			h.log.Warn("igdb match cover", "id", item.ID, "err", err)

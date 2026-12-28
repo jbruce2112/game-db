@@ -221,3 +221,82 @@ func TestEditionName(t *testing.T) {
 		}
 	}
 }
+
+func TestPublisherInFront(t *testing.T) {
+	for in, want := range map[string]string{
+		"Aspyr Tomb Raider IV-VI Remastered: Starring Lara Croft - PlayStation 5": "Tomb Raider IV-VI Remastered: Starring Lara Croft",
+		"Atari 50: The Anniversary Celebration":                                   "Atari 50: The Anniversary Celebration",
+		"Atari Flashback Classics":                                                "Atari Flashback Classics",
+		"Mario Kart World - Nintendo Switch 2":                                    "Mario Kart World",
+	} {
+		if got := SearchQuery(in); got != want {
+			t.Errorf("%q: got %q want %q", in, got, want)
+		}
+	}
+	has := func(product, query string) {
+		t.Helper()
+		for _, q := range SearchQueries(product) {
+			if q == query {
+				return
+			}
+		}
+		t.Errorf("%q isn't searched as %q: %q", product, query, SearchQueries(product))
+	}
+	has("Aspyr Tomb Raider IV-VI Remastered: Starring Lara Croft", "Tomb Raider IV-VI Remastered")
+	has("Aspyr Tomb Raider IV-VI Remastered: Starring Lara Croft", "Tomb Raider IV V VI Remastered")
+	has("Newpub Tomb Raider IV-VI Remastered: Starring Lara Croft", "Tomb Raider IV-VI Remastered")
+}
+
+func TestPlatformHintShortForms(t *testing.T) {
+	for in, want := range map[string]string{
+		"Yooka-Replaylee PS5":                      "PlayStation 5",
+		"Mario Kart World Nintendo Switch 2":       "Nintendo Switch 2",
+		"Neon Genesis Evangelion":                  "",
+		"Some Game for PS4 / PS5":                  "",
+		"Tetris Effect: Connected - PlayStation 5": "PlayStation 5",
+	} {
+		if got := PlatformDisplay(in); got != want {
+			t.Errorf("%q: got %q want %q", in, got, want)
+		}
+	}
+}
+
+func TestConsoleKey(t *testing.T) {
+	for _, same := range [][]string{
+		{"PlayStation 5", "Playstation 5", "PS5", "playstation5", "Sony PlayStation 5"},
+		{"Genesis / Mega Drive", "Sega Mega Drive/Genesis", "Genesis"},
+		{"Xbox Series X|S", "Xbox Series X"},
+		{"PC (Microsoft Windows)", "PC"},
+		{"Neo Geo Pocket", "neo-geo pocket"},
+	} {
+		for _, s := range same[1:] {
+			if ConsoleKey(s) != ConsoleKey(same[0]) {
+				t.Errorf("%q and %q are the same console", same[0], s)
+			}
+		}
+	}
+	seen := map[string]string{}
+	for _, p := range []string{"PlayStation", "PlayStation 2", "PlayStation 5", "PlayStation VR", "Nintendo Switch", "Nintendo Switch 2",
+		"Super Famicom", "Super Nintendo Entertainment System", "Xbox", "Xbox One", "Sega Master System", "Game Boy", "Game Boy Color"} {
+		if o, dup := seen[ConsoleKey(p)]; dup {
+			t.Errorf("%q and %q are different consoles", o, p)
+		}
+		seen[ConsoleKey(p)] = p
+	}
+}
+
+func TestBetterTitle(t *testing.T) {
+	const listed = "Aspyr Tomb Raider IV-VI Remastered: Starring Lara Croft"
+	for _, c := range []struct{ title, product, matched, want string }{
+		{listed, listed, "", "Tomb Raider IV-VI Remastered: Starring Lara Croft"},
+		{listed, listed, "Tomb Raider IV\u2022V\u2022VI Remastered", "Tomb Raider IV\u2022V\u2022VI Remastered"},
+		{listed, listed, "Tomb Raider", "Tomb Raider IV-VI Remastered: Starring Lara Croft"},
+		{listed, listed, "Tomb Raider I-III Remastered", "Tomb Raider IV-VI Remastered: Starring Lara Croft"},
+		{"Bloodborne", "Bloodborne - PlayStation 4", "Bloodborne", ""},
+		{"Aspyr Something Mine", listed, "", ""}, // not the shop's name
+	} {
+		if got := BetterTitle(c.title, c.product, c.matched); got != c.want {
+			t.Errorf("%+v: got %q", c, got)
+		}
+	}
+}

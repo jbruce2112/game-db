@@ -22,6 +22,10 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 	if body.Changes == nil {
 		body.Changes = []model.Item{}
 	}
+	if err := h.namePlatforms(r.Context(), body.Changes); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	res, err := h.store.Sync(r.Context(), body.Cursor, body.Changes, time.Now())
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
