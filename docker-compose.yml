@@ -1,5 +1,8 @@
 services:
   app:
+    # Published from main by .github/workflows/server-image.yml.
+    # `docker compose up --build` builds from this checkout instead.
+    image: ghcr.io/jbruce2112/game-db:latest
     build: .
     ports:
       # Host port comes from HTTP_PORT in .env (default 8080).
