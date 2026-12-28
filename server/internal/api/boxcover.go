@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"game-db/internal/artwork"
+	"game-db/internal/barcode"
 	"game-db/internal/launchbox"
 	"game-db/internal/model"
 	"game-db/internal/store"
@@ -28,7 +29,7 @@ type regionalArtSource interface {
 	Refresh(ctx context.Context) error
 	Ready() bool
 	Building() bool
-	Find(ctx context.Context, title, platform, region string) (launchbox.Front, bool, error)
+	Find(ctx context.Context, title, platform, region string) ([]launchbox.Front, error)
 	Search(ctx context.Context, title, platform, region string, limit int) ([]launchbox.Front, error)
 	Has(ctx context.Context, file string) (bool, error)
 	ImageURL(file string) string
@@ -50,9 +51,9 @@ func (h *Handler) boxArtReady() bool {
 // boxQueryKey identifies a search for box art. A result found under another key
 // is out of date.
 func (h *Handler) boxQueryKey(item model.Item) string {
-	sources := "tgdb"
+	sources := "tgdb-2"
 	if h.launchbox != nil && h.launchbox.Ready() {
-		sources = "regional"
+		sources = "regional-2"
 	}
 	return strings.Join([]string{
 		sources,
@@ -62,18 +63,41 @@ func (h *Handler) boxQueryKey(item model.Item) string {
 	}, "|")
 }
 
+// awaitingBarcode ends the key of a search that ended without a good scan before
+// the copy's barcode was looked up. The barcode's pictures reopen it.
+const awaitingBarcode = "|barcode?"
+
+func awaitsBarcode(m store.BoxMatch) bool { return strings.HasSuffix(m.QueryKey, awaitingBarcode) }
+
 // boxTitle is the name a copy's box would be listed under. An edition is part of
 // it, so an edition no source knows gets no front rather than the standard one.
 func boxTitle(item model.Item) string {
 	title := strings.TrimSpace(item.Title)
-	if item.Edition != nil && strings.TrimSpace(*item.Edition) != "" {
+	if hasEdition(item) && !wantsReissue(item) {
 		title += ": " + strings.TrimSpace(*item.Edition)
 	}
 	return title
 }
 
+func hasEdition(item model.Item) bool {
+	return item.Edition != nil && strings.TrimSpace(*item.Edition) != ""
+}
+
+// wantsReissue reports whether the copy is from a budget line, whose boxes are
+// listed with the standard ones and only differ in a colored strip.
+func wantsReissue(item model.Item) bool {
+	if !hasEdition(item) {
+		return false
+	}
+	switch barcode.FoldName(*item.Edition) {
+	case "greatest hits", "platinum hits", "playstation hits", "player s choice", "players choice", "nintendo selects":
+		return true
+	}
+	return false
+}
+
 // needsBoxCover reports whether to search for item's box art.
-func (h *Handler) needsBoxCover(ctx context.Context, item model.Item, match store.BoxMatch) bool {
+func (h *Handler) needsBoxCover(ctx context.Context, item model.Item, match store.BoxMatch, checks map[string]store.BarcodeCheck) bool {
 	if !h.boxArtReady() {
 		return false
 	}
@@ -84,7 +108,11 @@ func (h *Handler) needsBoxCover(ctx context.Context, item model.Item, match stor
 	if have && h.launchbox != nil && !h.launchbox.Ready() {
 		return false // keep what's there until the better source is back
 	}
-	if match.Current(h.boxQueryKey(item)) {
+	key := h.boxQueryKey(item)
+	if awaitsBarcode(match) && !checks[itemBarcode(item)].ImagesKnown {
+		key += awaitingBarcode
+	}
+	if match.Current(key) {
 		return match.Status == store.BoxFound && !have
 	}
 	return true
@@ -174,6 +202,7 @@ func (h *Handler) KickBoxCoverBackfill() {
 			}
 		}
 		h.backfillMissingBoxCovers(ctx)
+		h.KickBarcodeChecks()
 	}()
 }
 
@@ -188,13 +217,18 @@ func (h *Handler) backfillMissingBoxCovers(ctx context.Context) {
 		h.log.Error("box cover backfill matches", "err", err)
 		return
 	}
+	checks, err := h.store.BarcodeChecks(ctx)
+	if err != nil {
+		h.log.Error("box cover backfill barcodes", "err", err)
+		return
+	}
 	tried, fetched, inARow := 0, 0, 0
 	for i := range items {
 		if ctx.Err() != nil {
 			h.log.Warn("box cover backfill cancelled", "tried", tried, "fetched", fetched)
 			return
 		}
-		if !h.needsBoxCover(ctx, items[i], matches[items[i].ID]) {
+		if !h.needsBoxCover(ctx, items[i], matches[items[i].ID], checks) {
 			continue
 		}
 		tried++
@@ -247,23 +281,31 @@ func (h *Handler) ensureBoxCover(ctx context.Context, item *model.Item) error {
 	if err != nil {
 		return err
 	}
-	if item.DeletedAt != nil || !h.needsBoxCover(ctx, *item, match) {
+	checks, err := h.store.BarcodeChecks(ctx)
+	if err != nil {
+		return err
+	}
+	if item.DeletedAt != nil || !h.needsBoxCover(ctx, *item, match, checks) {
 		return nil
 	}
 
 	key := h.boxQueryKey(*item)
-	source, data, err := h.findBoxArt(ctx, *item)
+	code := itemBarcode(*item)
+	art, err := h.findBoxArt(ctx, *item, checks[code])
 	if err != nil {
 		h.log.Warn("box cover search", "id", item.ID, "title", item.Title, "err", err)
 		return err
 	}
 	coverID := ""
-	if source != "" {
-		if coverID, err = h.saveArtwork(ctx, source, data); err != nil {
+	if art.source != "" {
+		if coverID, err = h.saveArtwork(ctx, art.source, art.data); err != nil {
 			return err
 		}
 	}
-	if saved, err := h.store.SaveBoxMatch(ctx, item.ID, key, source, coverID); err != nil {
+	if code != "" && !checks[code].ImagesKnown && !art.sure {
+		key += awaitingBarcode
+	}
+	if saved, err := h.store.SaveBoxMatch(ctx, item.ID, key, art.source, coverID); err != nil {
 		return err
 	} else if !saved && coverID != "" {
 		h.dropArtwork(coverID)
@@ -272,57 +314,6 @@ func (h *Handler) ensureBoxCover(ctx context.Context, item *model.Item) error {
 		*item = fresh
 	}
 	return nil
-}
-
-// findBoxArt returns an empty source when no box front fits the copy.
-func (h *Handler) findBoxArt(ctx context.Context, item model.Item) (source string, data []byte, err error) {
-	region := copyRegion(item)
-	if h.launchbox != nil && h.launchbox.Ready() {
-		front, ok, err := h.launchbox.Find(ctx, boxTitle(item), item.Platform, region)
-		if err != nil {
-			return "", nil, err
-		}
-		if ok {
-			data, err := h.launchbox.Download(ctx, front.File)
-			if err == nil {
-				if data, err = artwork.Normalize(data); err == nil {
-					return "launchbox:" + front.File, data, nil
-				}
-			} else if !launchbox.Gone(err) {
-				return "", nil, err
-			}
-			h.log.Warn("launchbox image", "file", front.File, "err", err)
-		}
-	}
-	// TheGamesDB doesn't say reliably which region a front is from, and most are
-	// American, so it only fills in for copies that aren't known to be imports.
-	if h.tgdb == nil || (region != "" && region != "us") {
-		return "", nil, nil
-	}
-	h.refreshTGDBPlatformsIfStale(ctx)
-	platID := h.tgdbPlatformID(ctx, item.Platform)
-	if platID == nil {
-		return "", nil, nil
-	}
-	game, err := h.tgdb.SearchFront(ctx, boxTitle(item), *platID)
-	if errors.Is(err, tgdb.ErrNoFront) {
-		return "", nil, nil
-	}
-	if err != nil {
-		return "", nil, err
-	}
-	if item.Edition != nil && !tgdb.SameTitle(game.Title, boxTitle(item)) {
-		return "", nil, nil // a close title is probably another edition
-	}
-	_, raw, err := h.tgdb.Download(ctx, game.FrontURL)
-	if err != nil {
-		return "", nil, err
-	}
-	if data, err = artwork.Normalize(raw); err != nil {
-		h.log.Warn("tgdb image", "url", game.FrontURL, "err", err)
-		return "", nil, nil
-	}
-	return game.SourceID, data, nil
 }
 
 // saveArtwork stores a normalized picture under a new id. Devices keep covers by
@@ -363,12 +354,16 @@ func (h *Handler) attachBoxCoverOnDemand(ctx context.Context, items []model.Item
 	if err != nil {
 		return 0
 	}
+	checks, err := h.store.BarcodeChecks(ctx)
+	if err != nil {
+		return 0
+	}
 	if h.launchbox != nil && h.launchbox.Building() {
 		return len(items)
 	}
 	pending := 0
 	for i := range items {
-		if !h.needsBoxCover(ctx, items[i], matches[items[i].ID]) {
+		if !h.needsBoxCover(ctx, items[i], matches[items[i].ID], checks) {
 			continue
 		}
 		pending++

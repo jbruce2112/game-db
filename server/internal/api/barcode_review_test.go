@@ -149,7 +149,7 @@ func TestBarcodeChecksStopAtTheDailyLimit(t *testing.T) {
 	h := testHandler(t)
 	ctx := context.Background()
 	for i := 0; i < barcodeChecksDaily; i++ {
-		if err := h.store.SaveBarcodeCheck(ctx, newID(), ""); err != nil {
+		if err := h.store.SaveBarcodeCheck(ctx, newID(), "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}

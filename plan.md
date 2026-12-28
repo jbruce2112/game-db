@@ -103,8 +103,11 @@ Shared SQL lives in `schema/schema.sql` and is the contract for Go (`sqlc`) and 
 
 IGDB has one poster per game, so it can't show which release a copy is. Box fronts come from the LaunchBox Games Database, which lists scans per region. The server downloads its archive once a month and keeps an index of names and fronts in `launchbox.sqlite`.
 
-- A copy with an edition only gets a front listed under that edition's name, never the standard one; without a match it shows the IGDB poster until art is picked or uploaded.
-- The copy's region decides which front is used; without one, its barcode does. If the only fronts are from another region, the copy falls back to TheGamesDB (US copies, optional key) and then to the IGDB poster.
+- A copy with an edition only gets a front listed under that edition's name, never the standard one; without a match it shows the IGDB poster until art is picked or uploaded. Budget lines such as Greatest Hits are the exception: they are listed with the standard boxes and told apart by their colored strip, so a copy only gets one when its edition says so.
+- The copy's region decides which front is used; without one, its barcode does. Fronts from another region are never used.
+- The search order is: a LaunchBox scan, the shop pictures UPCitemdb lists for the barcode, LaunchBox's other pictures (mostly from shops, few of them checked), then TheGamesDB for US copies with exactly the same title (optional key), and then the IGDB poster.
+- Every picture is checked before use (`artwork.CheckFront`): white margins are cut off, the shape has to fit the platform's boxes, and PS4, PS5, Switch, Switch 2 and Xbox One pictures need the platform's logo strip. That turns away posters, whole wraparound covers, and most photos taken at an angle.
+- Copies without a good scan get their barcode looked up in the background, at the pace described under "Barcode fixes" and whether or not that page's lookups are on. `barcode_checks.images` keeps the picture links.
 - `box_cover_matches` records how each copy got its art. Changing the title, edition, platform, or region searches again. Copies with no art are retried after 30 days.
 - Art picked or uploaded by hand, on the web or iPhone, is stored as both `cover_id` and `box_cover_id`. Searches, sync, CSV import, and clearing the cache leave it alone.
 - New art always gets a new cover id, because devices cache covers by id.
@@ -114,7 +117,7 @@ IGDB has one poster per game, so it can't show which release a copy is. Box fron
 The web page "Barcode fixes" compares games already in the library with what product catalogs call their barcodes.
 
 - It suggests an edition or region only where that field is blank, and nothing changes until a suggestion is approved. A barcode that seems to belong to another title or console is flagged, never fixed automatically.
-- The lookups are off until started on that page. They run at 4 a minute and 80 a day, because UPCitemdb allows 6 and 100 without a key and scanning shares that. Go-UPC isn't used for this, because its terms don't allow automated tools.
+- The lookups for the whole library are off until started on that page. They run at 4 a minute and 80 a day, because UPCitemdb allows 6 and 100 without a key and scanning shares that. Go-UPC isn't used for this, because its terms don't allow automated tools.
 - `barcode_checks` keeps the answers, also when the cache is cleared. Codes no catalog lists are tried again after 90 days. `barcode_dismissals` keeps what was turned down.
 
 ## Sync protocol

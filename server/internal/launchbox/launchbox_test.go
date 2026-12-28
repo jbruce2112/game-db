@@ -29,6 +29,15 @@ const metadata = `<?xml version="1.0" standalone="yes"?>
   <GameImage><DatabaseID>3</DatabaseID><FileName>arcade.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
   <GameImage><DatabaseID>4</DatabaseID><FileName>re.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
   <GameImage><DatabaseID>5</DatabaseID><FileName>hunters.jpg</FileName><Type>Box - Front</Type><Region>Japan</Region></GameImage>
+  <Game><Name>Tomb Raider IV-V-VI Remastered</Name><DatabaseID>8</DatabaseID><Platform>Sony Playstation 5</Platform></Game>
+  <GameImage><DatabaseID>8</DatabaseID><FileName>tr.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
+  <Game><Name>Control: Ultimate Edition</Name><DatabaseID>9</DatabaseID><Platform>Sony Playstation 5</Platform></Game>
+  <GameImage><DatabaseID>9</DatabaseID><FileName>control.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
+  <Game><Name>Control Resonant</Name><DatabaseID>10</DatabaseID><Platform>Sony Playstation 5</Platform></Game>
+  <GameImage><DatabaseID>10</DatabaseID><FileName>resonant.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
+  <Game><Name>Silent Hill f</Name><DatabaseID>11</DatabaseID><Platform>Sony Playstation 5</Platform></Game>
+  <GameImage><DatabaseID>11</DatabaseID><FileName>shf-it.jpg</FileName><Type>Box - Front</Type><Region>Italy</Region></GameImage>
+  <GameImage><DatabaseID>11</DatabaseID><FileName>shf.jpg</FileName><Type>Fanart - Box - Front</Type></GameImage>
 </LaunchBox>`
 
 func testClient(t *testing.T) *Client {
@@ -75,15 +84,24 @@ func TestFindMatchesRegion(t *testing.T) {
 		{"Resident Evil", "PS1", "us", "re.jpg"},
 		{"Resident Evil 4", "PlayStation 5", "us", "re4.jpg"},
 		{"Metroid Prime 4: Beyond", "Nintendo Switch 2", "us", "mp4.jpg"},
+		{"Tomb Raider IV-VI Remastered", "PlayStation 5", "us", "tr.jpg"},
+		{"Control", "PlayStation 5", "us", "control.jpg"}, // the only edition, and not Resonant
+		{"Resident Evil 4: 20th Anniversary Edition", "PlayStation 5", "us", "re4.jpg"},
+		{"Silent Hill f", "PlayStation 5", "us", "shf.jpg"},
+		{"Silent Hill f", "PlayStation 5", "eu", ""},
 		{"Bloodborne", "PlayStation 5", "us", ""},
 		{"Bloodborne", "Toaster", "us", ""},
 	} {
-		f, ok, err := c.Find(context.Background(), tc.title, tc.platform, tc.region)
+		found, err := c.Find(context.Background(), tc.title, tc.platform, tc.region)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if f.File != tc.want || ok != (tc.want != "") {
-			t.Errorf("%s %s %q: got %q, want %q", tc.title, tc.platform, tc.region, f.File, tc.want)
+		got := ""
+		if len(found) > 0 {
+			got = found[0].File
+		}
+		if got != tc.want {
+			t.Errorf("%s %s %q: got %q, want %q", tc.title, tc.platform, tc.region, got, tc.want)
 		}
 	}
 }

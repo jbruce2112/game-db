@@ -236,7 +236,7 @@ paths:
                       type: object
                       properties:
                         id: { type: string }
-                        source: { type: string, enum: [launchbox, igdb] }
+                        source: { type: string, enum: [launchbox, barcode, igdb] }
                         title: { type: string }
                         region: { type: string }
                         preview_url: { type: string }

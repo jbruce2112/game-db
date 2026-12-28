@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"image"
+	"image/color"
+	"image/draw"
 	"image/jpeg"
 	"image/png"
 	"io"
@@ -16,6 +18,8 @@ import (
 
 	"encoding/json"
 
+	"game-db/internal/artwork"
+	"game-db/internal/barcode"
 	"game-db/internal/launchbox"
 	"game-db/internal/model"
 	"game-db/internal/store"
@@ -24,8 +28,23 @@ import (
 
 func testPicture(t *testing.T, w, h int) []byte {
 	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{120, 90, 40, 255}), image.Point{}, draw.Src)
 	var b bytes.Buffer
-	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, w, h))); err != nil {
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// testBox is a picture shaped and marked like the front of a PS4 box.
+func testBox(t *testing.T, w int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, w*5/4))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{120, 90, 40, 255}), image.Point{}, draw.Src)
+	draw.Draw(img, image.Rect(0, 0, w, w/8), image.NewUniform(color.RGBA{0, 80, 180, 255}), image.Point{}, draw.Src)
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
 		t.Fatal(err)
 	}
 	return b.Bytes()
@@ -44,12 +63,15 @@ func (f *fakeRegional) Refresh(context.Context) error { return nil }
 func (f *fakeRegional) Ready() bool                   { return !f.notReady }
 func (f *fakeRegional) Building() bool                { return f.notReady }
 func (f *fakeRegional) ImageURL(file string) string   { return "https://images.example/" + file }
-func (f *fakeRegional) Find(_ context.Context, title, _, region string) (launchbox.Front, bool, error) {
+func (f *fakeRegional) Find(_ context.Context, title, _, region string) ([]launchbox.Front, error) {
 	if title != "Bloodborne" {
 		region = title
 	}
 	file, ok := f.fronts[region]
-	return launchbox.Front{File: file, Region: region}, ok, nil
+	if !ok {
+		return nil, nil
+	}
+	return []launchbox.Front{{File: file, Region: region}}, nil
 }
 func (f *fakeRegional) Search(context.Context, string, string, string, int) ([]launchbox.Front, error) {
 	var out []launchbox.Front
@@ -81,7 +103,7 @@ func newArtworkFixture(t *testing.T) artworkFixture {
 	h := testHandler(t)
 	src := &fakeRegional{
 		fronts:   map[string]string{"us": "us.png", "eu": "eu.png"},
-		pictures: map[string][]byte{"us.png": testPicture(t, 10, 20), "eu.png": testPicture(t, 11, 20)},
+		pictures: map[string][]byte{"us.png": testBox(t, 100), "eu.png": testBox(t, 110)},
 	}
 	h.launchbox = src
 	now := time.Now().UTC().Truncate(time.Second).Add(-time.Hour)
@@ -136,7 +158,7 @@ func TestBoxArtFollowsRegion(t *testing.T) {
 	f := newArtworkFixture(t)
 	ctx := context.Background()
 	f.h.backfillMissingBoxCovers(ctx)
-	if w := f.width(t); w != 10 {
+	if w := f.width(t); w != 100 {
 		t.Fatalf("us art: width %d", w)
 	}
 	before, _ := f.h.store.Get(ctx, f.item.ID)
@@ -149,7 +171,7 @@ func TestBoxArtFollowsRegion(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.h.backfillMissingBoxCovers(ctx)
-	if w := f.width(t); w != 11 {
+	if w := f.width(t); w != 110 {
 		t.Fatalf("eu art: width %d", w)
 	}
 	after, _ := f.h.store.Get(ctx, f.item.ID)
@@ -176,16 +198,16 @@ func TestBoxArtFollowsEdition(t *testing.T) {
 	f := newArtworkFixture(t)
 	ctx := context.Background()
 	f.src.fronts["Bloodborne: Game of the Year Edition"] = "goty.png"
-	f.src.pictures["goty.png"] = testPicture(t, 12, 20)
+	f.src.pictures["goty.png"] = testBox(t, 120)
 	f.h.tgdb = fakeBoxArt{ // only knows the standard game
 		plats:   []tgdb.Platform{{ID: 4919, Name: "Sony Playstation 4"}},
 		game:    tgdb.Game{ID: 1, Title: "Bloodborne", FrontURL: "x", SourceID: "tgdb:x"},
-		payload: testPicture(t, 33, 40),
+		payload: testBox(t, 130),
 	}
 	for _, step := range []struct {
 		edition string
 		width   int
-	}{{"Game of the Year Edition", 12}, {"Gold foil case", 0}, {"", 10}} {
+	}{{"Game of the Year Edition", 120}, {"Gold foil case", 0}, {"", 100}} {
 		body, _ := json.Marshal(map[string]string{"edition": step.edition})
 		if code, b := f.call("PATCH", "/v1/library/"+f.item.ID, "application/json", body); code != 200 {
 			t.Fatalf("%d %s", code, b)
@@ -200,7 +222,7 @@ func TestBoxArtFollowsEdition(t *testing.T) {
 func TestOldRegionBlindArtIsReplaced(t *testing.T) {
 	f := newArtworkFixture(t)
 	ctx := context.Background()
-	id, err := f.h.saveArtwork(ctx, "tgdb:old.jpg", testPicture(t, 99, 20))
+	id, err := f.h.saveArtwork(ctx, "tgdb:old.jpg", testBox(t, 90))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +242,7 @@ func TestOldRegionBlindArtIsReplaced(t *testing.T) {
 	}
 	f.src.failing = false
 	f.h.backfillMissingBoxCovers(ctx)
-	if w := f.width(t); w != 10 {
+	if w := f.width(t); w != 100 {
 		t.Fatalf("width %d", w)
 	}
 }
@@ -231,10 +253,10 @@ func TestTGDBOnlyFillsInForAmericanCopies(t *testing.T) {
 	f.h.tgdb = fakeBoxArt{
 		plats:   []tgdb.Platform{{ID: 4919, Name: "Sony Playstation 4"}},
 		game:    tgdb.Game{ID: 1, Title: "Bloodborne", FrontURL: "x", SourceID: "tgdb:x"},
-		payload: testPicture(t, 33, 40),
+		payload: testBox(t, 130),
 	}
 	f.h.backfillMissingBoxCovers(context.Background())
-	if w := f.width(t); w != 33 {
+	if w := f.width(t); w != 130 {
 		t.Fatalf("us: width %d", w)
 	}
 	f.call("PATCH", "/v1/library/"+f.item.ID, "application/json", []byte(`{"region":"eu"}`))
@@ -259,7 +281,7 @@ func TestChosenArtworkStays(t *testing.T) {
 	if code, b := f.call("PUT", path, "application/json", []byte(`{"option":"launchbox:eu.png"}`)); code != 200 {
 		t.Fatalf("%d %s", code, b)
 	}
-	if w := f.width(t); w != 11 {
+	if w := f.width(t); w != 110 {
 		t.Fatalf("picked: width %d", w)
 	}
 	if code, _ := f.call("PUT", path, "image/png", []byte("not a picture")); code != 415 {
@@ -312,7 +334,7 @@ func TestChosenArtworkStays(t *testing.T) {
 		t.Fatalf("%d %s", code, b)
 	}
 	f.h.backfillMissingBoxCovers(ctx)
-	if m, _ := f.h.store.BoxMatch(ctx, f.item.ID); m.Status != store.BoxFound || f.width(t) != 11 {
+	if m, _ := f.h.store.BoxMatch(ctx, f.item.ID); m.Status != store.BoxFound || f.width(t) != 110 {
 		t.Fatalf("automatic again: %+v", m)
 	}
 }
@@ -330,5 +352,90 @@ func TestCopyRegionFromBarcode(t *testing.T) {
 	us := "045496596958"
 	if got := copyRegion(model.Item{Barcode: &us, Region: &eu}); got != "eu" {
 		t.Errorf("the entered region wins, got %q", got)
+	}
+}
+
+func TestBarcodePicturesFillIn(t *testing.T) {
+	f := newArtworkFixture(t)
+	ctx := context.Background()
+	const code = "711719501251"
+	pictures := map[string][]byte{
+		"/poster.png": testPicture(t, 300, 400),
+		"/thumb.png":  testBox(t, 200),
+		"/box.png":    testBox(t, 320),
+	}
+	shop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p, ok := pictures[r.URL.Path]; ok {
+			_, _ = w.Write(p)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(shop.Close)
+	f.h.pictures = shop.Client()
+	lookups := 0
+	f.h.barcodeChecks.pace = time.Millisecond
+	f.h.barcodeChecks.look = func(context.Context, string) (barcode.CheckResult, error) {
+		lookups++
+		return barcode.CheckResult{Remaining: -1, Product: barcode.Product{
+			Title:  "Bloodborne - PlayStation 4",
+			Images: []string{shop.URL + "/gone.png", shop.URL + "/poster.png", shop.URL + "/thumb.png", shop.URL + "/box.png"},
+		}}, nil
+	}
+	if _, err := f.h.store.DB.Exec(`UPDATE library_items SET barcode = ?`, code); err != nil {
+		t.Fatal(err)
+	}
+
+	// A good scan needs no lookup.
+	f.h.backfillMissingBoxCovers(ctx)
+	f.h.runBarcodeChecks(ctx)
+	if w := f.width(t); w != 100 || lookups != 0 {
+		t.Fatalf("width %d, lookups %d", w, lookups)
+	}
+
+	// Without one, the barcode is looked up and its picture used.
+	f.src.fronts = nil
+	if _, err := f.h.store.DB.Exec(`DELETE FROM box_cover_matches`); err != nil {
+		t.Fatal(err)
+	}
+	f.h.backfillMissingBoxCovers(ctx)
+	if w := f.width(t); w != 0 {
+		t.Fatalf("width %d", w)
+	}
+	f.h.runBarcodeChecks(ctx)
+	f.h.backfillMissingBoxCovers(ctx)
+	for wait := 0; f.width(t) != 320 && wait < 100; wait++ {
+		time.Sleep(20 * time.Millisecond) // the lookup starts its own search
+	}
+	if w := f.width(t); w != 320 || lookups != 1 {
+		t.Fatalf("width %d, lookups %d", w, lookups)
+	}
+	if m, _ := f.h.store.BoxMatch(ctx, f.item.ID); awaitsBarcode(m) {
+		t.Fatalf("%+v", m)
+	}
+}
+
+func TestReissueNeedsItsEdition(t *testing.T) {
+	hits := "Greatest Hits"
+	regular := model.Item{Title: "Bloodborne"}
+	budget := model.Item{Title: "Bloodborne", Edition: &hits}
+	if wantsReissue(regular) || !wantsReissue(budget) || boxTitle(budget) != "Bloodborne" {
+		t.Fatal("a budget line is listed under the game's own name")
+	}
+	p := boxPick{platform: "sony playstation 4"}
+	if p.rightLine(artwork.Front{Reissue: true}) || !p.rightLine(artwork.Front{}) {
+		t.Fatal("a regular copy should not get the budget box")
+	}
+	p.reissue = true
+	if !p.rightLine(artwork.Front{Reissue: true}) || p.rightLine(artwork.Front{}) {
+		t.Fatal("a budget copy should get the budget box")
+	}
+}
+
+func TestPicturesOnlyFromPublicAddresses(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+	if _, err := publicHTTPClient().Get(srv.URL); err == nil || !strings.Contains(err.Error(), "not a public address") {
+		t.Fatalf("got %v", err)
 	}
 }

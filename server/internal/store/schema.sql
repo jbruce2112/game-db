@@ -109,7 +109,8 @@ CREATE TABLE IF NOT EXISTS igdb_misses (
 CREATE TABLE IF NOT EXISTS barcode_checks (
     barcode       TEXT PRIMARY KEY NOT NULL,
     product_title TEXT NOT NULL,
-    checked_at    TEXT NOT NULL
+    checked_at    TEXT NOT NULL,
+    images        TEXT -- JSON list of product pictures; NULL when not asked yet
 );
 
 -- Barcode suggestions that were turned down.

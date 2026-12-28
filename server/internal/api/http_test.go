@@ -552,7 +552,7 @@ func TestLibraryBoxCover(t *testing.T) {
 	h.tgdb = fakeBoxArt{
 		plats:   []tgdb.Platform{{ID: 2, Name: "Nintendo GameCube", Alias: "GC"}},
 		game:    tgdb.Game{ID: 42, Title: "Super Mario Sunshine", Platform: 2, FrontURL: "http://cdn.example/front.jpg", SourceID: "tgdb:front.jpg"},
-		payload: testPicture(t, 30, 40),
+		payload: testPicture(t, 71, 100),
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	item, err := h.store.Insert(context.Background(), model.Item{
@@ -583,7 +583,7 @@ func TestLibraryBoxCover(t *testing.T) {
 	if res.StatusCode != 200 {
 		t.Fatalf("status %d %s", res.StatusCode, got)
 	}
-	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(got)); err != nil || cfg.Width != 30 {
+	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(got)); err != nil || cfg.Width != 71 {
 		t.Fatalf("body %v %v", cfg, err)
 	}
 
