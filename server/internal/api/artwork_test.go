@@ -422,6 +422,10 @@ func TestReissueNeedsItsEdition(t *testing.T) {
 	if wantsReissue(regular) || !wantsReissue(budget) || boxTitle(budget) != "Bloodborne" {
 		t.Fatal("a budget line is listed under the game's own name")
 	}
+	h := testHandler(t)
+	if h.boxQueryKey(regular) == h.boxQueryKey(budget) {
+		t.Fatal("setting the edition should search again")
+	}
 	p := boxPick{platform: "sony playstation 4"}
 	if p.rightLine(artwork.Front{Reissue: true}) || !p.rightLine(artwork.Front{}) {
 		t.Fatal("a regular copy should not get the budget box")

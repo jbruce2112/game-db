@@ -55,11 +55,17 @@ func (h *Handler) boxQueryKey(item model.Item) string {
 	if h.launchbox != nil && h.launchbox.Ready() {
 		sources = "regional-2"
 	}
+	line := ""
+	if wantsReissue(item) {
+		line = "reissue"
+	}
 	return strings.Join([]string{
 		sources,
 		strings.ToLower(boxTitle(item)),
 		strings.ToLower(strings.TrimSpace(item.Platform)),
 		copyRegion(item),
+		itemBarcode(item),
+		line,
 	}, "|")
 }
 
