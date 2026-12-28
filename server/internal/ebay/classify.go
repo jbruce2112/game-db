@@ -322,6 +322,7 @@ func phrases(list ...string) []string {
 var (
 	titleStopWords = map[string]bool{
 		"the": true, "a": true, "an": true, "of": true, "and": true, "for": true, "in": true, "to": true,
+		"version": true, // "Pokemon Red" is "Pokemon Red Version"
 	}
 
 	skipPhrases = phrases(

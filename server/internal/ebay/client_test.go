@@ -144,6 +144,9 @@ func TestClassify(t *testing.T) {
 		{"Mario Kart 64", "Nintendo 64", "", "Mario Kart Nintendo 64 cartridge", "3000", false, bucketLoose},
 		{"Final Fantasy VII", "PlayStation", "", "Final Fantasy VII 3 discs PS1 CIB", "3000", false, bucketCIB},
 		{"The Legend of Zelda: Breath of the Wild", "Nintendo Switch", "", "Zelda Breath of the Wild Switch cartridge only", "3000", false, bucketLoose},
+		{"Pokémon Red Version", "Game Boy", "", "Pokemon Red Nintendo Gameboy cartridge", "3000", false, bucketLoose},
+		{"Pokémon Red Version", "Game Boy", "", "Pokemon Blue Version Gameboy cartridge", "3000", false, none},
+		{"Super Mario Bros.", "Nintendo Entertainment System", "", "Mario Bros NES cart", "3000", false, none},
 		// editions
 		{"Bioshock Infinite", "PlayStation 3", "", "Bioshock Infinite Collector's Edition PS3 CIB", "3000", false, none},
 		{"Bioshock Infinite Collector's Edition", "PlayStation 3", "", "Bioshock Infinite Collectors Edition PS3 CIB", "3000", false, bucketCIB},
