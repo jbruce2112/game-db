@@ -165,6 +165,9 @@ func hasEdition(title string) bool {
 	return strings.Contains(" "+foldPlat(title)+" ", " edition ")
 }
 
+// SameTitle reports whether two titles differ only in case and punctuation.
+func SameTitle(a, b string) bool { return namesMatch(a, b) }
+
 func namesMatch(a, b string) bool {
 	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) ||
 		foldPlat(a) == foldPlat(b) ||

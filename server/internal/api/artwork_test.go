@@ -44,7 +44,10 @@ func (f *fakeRegional) Refresh(context.Context) error { return nil }
 func (f *fakeRegional) Ready() bool                   { return !f.notReady }
 func (f *fakeRegional) Building() bool                { return f.notReady }
 func (f *fakeRegional) ImageURL(file string) string   { return "https://images.example/" + file }
-func (f *fakeRegional) Find(_ context.Context, _, _, region string) (launchbox.Front, bool, error) {
+func (f *fakeRegional) Find(_ context.Context, title, _, region string) (launchbox.Front, bool, error) {
+	if title != "Bloodborne" {
+		region = title
+	}
 	file, ok := f.fronts[region]
 	return launchbox.Front{File: file, Region: region}, ok, nil
 }
@@ -166,6 +169,31 @@ func TestBoxArtFollowsRegion(t *testing.T) {
 	f.h.backfillMissingBoxCovers(ctx)
 	if f.src.downloads != n {
 		t.Fatal("a miss should be remembered")
+	}
+}
+
+func TestBoxArtFollowsEdition(t *testing.T) {
+	f := newArtworkFixture(t)
+	ctx := context.Background()
+	f.src.fronts["Bloodborne: Game of the Year Edition"] = "goty.png"
+	f.src.pictures["goty.png"] = testPicture(t, 12, 20)
+	f.h.tgdb = fakeBoxArt{ // only knows the standard game
+		plats:   []tgdb.Platform{{ID: 4919, Name: "Sony Playstation 4"}},
+		game:    tgdb.Game{ID: 1, Title: "Bloodborne", FrontURL: "x", SourceID: "tgdb:x"},
+		payload: testPicture(t, 33, 40),
+	}
+	for _, step := range []struct {
+		edition string
+		width   int
+	}{{"Game of the Year Edition", 12}, {"Gold foil case", 0}, {"", 10}} {
+		body, _ := json.Marshal(map[string]string{"edition": step.edition})
+		if code, b := f.call("PATCH", "/v1/library/"+f.item.ID, "application/json", body); code != 200 {
+			t.Fatalf("%d %s", code, b)
+		}
+		f.h.backfillMissingBoxCovers(ctx)
+		if w := f.width(t); w != step.width {
+			t.Fatalf("%q: width %d, want %d", step.edition, w, step.width)
+		}
 	}
 }
 
