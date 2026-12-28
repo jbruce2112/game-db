@@ -30,6 +30,9 @@ struct AddGameView: View {
     /// The last add that got no reply. Repeating it reuses its id, so the
     /// server doesn't store a second copy.
     @State private var unconfirmedAdd: (id: String, request: [String])?
+    /// Copies already on the shelf, shown before adding another one.
+    @State private var ownedCopies: [LibraryItem] = []
+    @State private var askingAboutOwned = false
 
     var body: some View {
         NavigationStack {
@@ -73,6 +76,13 @@ struct AddGameView: View {
                     Button(addedCount > 0 ? "Done" : "Close") { dismiss() }
                 }
             }
+            .ownedAlert(ownedCopies, isPresented: $askingAboutOwned) {
+                if tab == 1 {
+                    Task { await addFromIGDBPicked() }
+                } else {
+                    addManual(title: title, platform: platform, notes: notes)
+                }
+            }
             .sheet(isPresented: $showReview, onDismiss: {
                 if addedFromReview {
                     addedFromReview = false
@@ -95,6 +105,9 @@ struct AddGameView: View {
                     initialTitle: title,
                     initialPlatform: platform,
                     hintedEdition: barcodeResult?.edition ?? "",
+                    findOwned: { title, platform, gameId, edition in
+                        copiesOwned(title: title, platform: platform, gameId: gameId, edition: edition)
+                    },
                     onCancel: {
                         keepScanning = false
                         showReview = false
@@ -208,7 +221,19 @@ struct AddGameView: View {
                         .foregroundStyle(.secondary)
                 }
                 regionCompleteness
-                Button("Add to library") { Task { await addFromIGDBPicked() } }
+                Button("Add to library") {
+                    ownedCopies = copiesOwned(
+                        title: versions?.title ?? picked.name,
+                        platform: Self.platformName(picked, id: resolvedPlatformId(picked)) ?? platform,
+                        gameId: versions?.igdbId(for: edition) ?? picked.igdbId,
+                        edition: edition
+                    )
+                    if ownedCopies.isEmpty {
+                        Task { await addFromIGDBPicked() }
+                    } else {
+                        askingAboutOwned = true
+                    }
+                }
                     .disabled(!Self.completenessChosen(completeness))
             }
             .onChange(of: picked.igdbId) { _, _ in
@@ -253,7 +278,14 @@ struct AddGameView: View {
             EditionFields(edition: $edition, versions: .constant(nil))
             regionCompleteness
             TextField("Notes", text: $notes, axis: .vertical)
-            Button("Add to library") { addManual(title: title, platform: platform, notes: notes) }
+            Button("Add to library") {
+                ownedCopies = copiesOwned(title: title, platform: platform, gameId: nil, edition: edition)
+                if ownedCopies.isEmpty {
+                    addManual(title: title, platform: platform, notes: notes)
+                } else {
+                    askingAboutOwned = true
+                }
+            }
                 .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || platform.trimmingCharacters(in: .whitespaces).isEmpty || !Self.completenessChosen(completeness))
         }
     }
@@ -276,6 +308,20 @@ struct AddGameView: View {
 
     static func completenessChosen(_ value: String) -> Bool {
         value == "loose" || value == "cib" || value == "new"
+    }
+
+    static func platformName(_ game: SearchGame, id: Int64?) -> String? {
+        game.platforms.first { $0.id == id }?.name
+    }
+
+    private func copiesOwned(title: String, platform: String, gameId: Int64?, edition: String) -> [LibraryItem] {
+        let code = tab == 1 ? "" : digits(barcode)
+        var copy = LibraryItem.newLocal(
+            title: title, platform: platform, region: region.isEmpty ? nil : region, completeness: completeness,
+            notes: "", barcode: code.isEmpty ? nil : code, edition: edition
+        )
+        copy.igdbGameId = gameId
+        return store.items.filter { ($0.deletedAt ?? "").isEmpty && copy.isSameCopy(as: $0) }
     }
 
     private func digits(_ raw: String) -> String {
@@ -478,7 +524,10 @@ private struct ScanReviewSheet: View {
     @State private var versions: GameVersions?
     @State private var saving = false
     @State private var error: String?
+    @State private var ownedCopies: [LibraryItem] = []
+    @State private var askingAboutOwned = false
 
+    var findOwned: (String, String, Int64?, String) -> [LibraryItem]
     var onCancel: () -> Void
     var onSaveIGDB: (SearchGame, Int64?, String, String, GameVersions?) async throws -> Void
     var onSaveManual: (String, String, String, String) -> Void
@@ -498,6 +547,7 @@ private struct ScanReviewSheet: View {
         initialTitle: String,
         initialPlatform: String,
         hintedEdition: String,
+        findOwned: @escaping (String, String, Int64?, String) -> [LibraryItem],
         onCancel: @escaping () -> Void,
         onSaveIGDB: @escaping (SearchGame, Int64?, String, String, GameVersions?) async throws -> Void,
         onSaveManual: @escaping (String, String, String, String) -> Void,
@@ -512,6 +562,7 @@ private struct ScanReviewSheet: View {
         self.coverBase = coverBase
         self._region = region
         self._completeness = completeness
+        self.findOwned = findOwned
         self.onCancel = onCancel
         self.onSaveIGDB = onSaveIGDB
         self.onSaveManual = onSaveManual
@@ -627,6 +678,7 @@ private struct ScanReviewSheet: View {
                     Section { Text(error).foregroundStyle(.red) }
                 }
             }
+            .ownedAlert(ownedCopies, isPresented: $askingAboutOwned) { Task { await save() } }
             .navigationTitle("Review copy")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -640,7 +692,12 @@ private struct ScanReviewSheet: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                     Button {
-                        Task { await save() }
+                        ownedCopies = copiesOwned()
+                        if ownedCopies.isEmpty {
+                            Task { await save() }
+                        } else {
+                            askingAboutOwned = true
+                        }
                     } label: {
                         if saving {
                             ProgressView()
@@ -680,6 +737,16 @@ private struct ScanReviewSheet: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+
+    private func copiesOwned() -> [LibraryItem] {
+        guard let picked else { return findOwned(title, platform, nil, edition) }
+        return findOwned(
+            versions?.title ?? picked.name,
+            AddGameView.platformName(picked, id: resolvedPlatformId(picked)) ?? platform,
+            versions?.igdbId(for: edition) ?? picked.igdbId,
+            edition
+        )
     }
 
     private func save() async {
@@ -730,5 +797,16 @@ private struct ScanReviewSheet: View {
         let root = base.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard !root.isEmpty else { return nil }
         return URL(string: root + (raw.hasPrefix("/") ? raw : "/" + raw))
+    }
+}
+
+private extension View {
+    func ownedAlert(_ copies: [LibraryItem], isPresented: Binding<Bool>, add: @escaping () -> Void) -> some View {
+        alert("You already have this", isPresented: isPresented) {
+            Button("Add another copy", action: add)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(copies.map(\.copyLabel).joined(separator: "\n"))
+        }
     }
 }
