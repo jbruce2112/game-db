@@ -417,6 +417,87 @@ paths:
                     items: { $ref: "#/components/schemas/OwnedCopy" }
         "400":
           $ref: "#/components/responses/Error"
+  /v1/barcode-review:
+    get:
+      summary: Suggested fixes for games in the library, based on their barcodes
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  progress:
+                    type: object
+                    description: How far the background lookup is; counts different barcodes
+                    properties:
+                      enabled: { type: boolean }
+                      total: { type: integer }
+                      checked: { type: integer }
+                      wait_until: { type: string, format: date-time, nullable: true }
+                      error: { type: string }
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        game: { $ref: "#/components/schemas/ReviewGame" }
+                        product_title: { type: string }
+                        suggestions:
+                          type: array
+                          items: { $ref: "#/components/schemas/BarcodeSuggestion" }
+                  no_barcode:
+                    type: array
+                    items: { $ref: "#/components/schemas/ReviewGame" }
+                  not_found:
+                    type: array
+                    items: { $ref: "#/components/schemas/ReviewGame" }
+    put:
+      summary: Start or pause looking up the library's barcodes in the background
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "204": { description: Saved }
+        "400":
+          $ref: "#/components/responses/Error"
+  /v1/barcode-review/{id}:
+    post:
+      summary: Accept or dismiss suggestions for one game
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accept:
+                  type: array
+                  description: Editions and regions to fill in; a mismatch can only be dismissed
+                  items: { $ref: "#/components/schemas/BarcodeSuggestion" }
+                dismiss:
+                  type: array
+                  items: { $ref: "#/components/schemas/BarcodeSuggestion" }
+      responses:
+        "204": { description: Done }
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          description: The game changed since the suggestion was made
   /v1/prices/check:
     get:
       summary: Look up Loose, CIB, and New asking prices without adding a library item
@@ -574,6 +655,23 @@ components:
         loose_cents: { type: integer, nullable: true }
         cib_cents: { type: integer, nullable: true }
         new_cents: { type: integer, nullable: true }
+    ReviewGame:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        platform: { type: string }
+        region: { type: string, nullable: true }
+        edition: { type: string, nullable: true }
+        barcode: { type: string, nullable: true }
+        cover_url: { type: string, nullable: true }
+    BarcodeSuggestion:
+      type: object
+      required: [kind, value]
+      properties:
+        kind: { type: string, enum: [edition, region, mismatch] }
+        value: { type: string, description: "The edition or region, or for a mismatch the product the barcode belongs to" }
+        reason: { type: string, enum: [listing, barcode, title, platform] }
     Platform:
       type: object
       properties:

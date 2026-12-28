@@ -53,6 +53,7 @@ func main() {
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
+	h.KickBarcodeChecks()
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           h.Router(),

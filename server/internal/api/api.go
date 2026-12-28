@@ -51,6 +51,7 @@ type Handler struct {
 	boxInflight       sync.Map
 	boxCooldown       cooldown
 	launchbox         regionalArtSource
+	barcodeChecks     barcodeChecker
 }
 
 func New(cfg config.Config, st *store.Store, ig *igdb.Client, log *slog.Logger, frontend fs.FS) *Handler {
@@ -91,6 +92,9 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /v1/search/games", h.auth(h.searchGames))
 	mux.HandleFunc("GET /v1/games/{id}/versions", h.auth(h.gameVersions))
 	mux.HandleFunc("GET /v1/search/barcode", h.auth(h.searchBarcode))
+	mux.HandleFunc("GET /v1/barcode-review", h.auth(h.barcodeReview))
+	mux.HandleFunc("PUT /v1/barcode-review", h.auth(h.setBarcodeChecks))
+	mux.HandleFunc("POST /v1/barcode-review/{id}", h.auth(h.decideBarcodeReview))
 	mux.HandleFunc("GET /v1/prices/check", h.auth(h.checkPrice))
 	mux.HandleFunc("GET /v1/covers/{id}", h.auth(h.cover))
 	mux.HandleFunc("GET /v1/library/{id}/cover", h.auth(h.libraryCover))

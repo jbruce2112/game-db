@@ -51,6 +51,7 @@ func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
+	h.KickBarcodeChecks()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items":          items,
 		"covers_pending": coversPending,
@@ -457,7 +458,7 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	prevBoxKey := h.boxQueryKey(item)
+	before := item
 	if body.Title != nil {
 		item.Title = strings.TrimSpace(*body.Title)
 	}
@@ -477,18 +478,8 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 	if body.Edition != nil {
 		item.Edition = model.NormalizeEdition(*body.Edition)
 	}
-	if body.IGDBGameID != nil && *body.IGDBGameID > 0 && (item.IGDBGameID == nil || *item.IGDBGameID != *body.IGDBGameID) {
+	if body.IGDBGameID != nil && *body.IGDBGameID > 0 {
 		item.IGDBGameID = body.IGDBGameID
-		match, err := h.store.BoxMatch(r.Context(), item.ID)
-		if err != nil {
-			writeErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		if !match.Chosen() {
-			// The cover belongs to the old entry; the backfill fetches the new one.
-			item.CoverID = nil
-			item.CoverURL = nil
-		}
 	}
 	if body.ManualPriceCents != nil {
 		cents, err := model.ParseManualPrice(body.ManualPriceCents)
@@ -516,16 +507,9 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "title and platform are required")
 		return
 	}
-	if h.boxQueryKey(item) != prevBoxKey {
-		match, err := h.store.BoxMatch(r.Context(), item.ID)
-		if err != nil {
-			writeErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		if !match.Chosen() {
-			item.BoxCoverID = nil
-			item.BoxCoverURL = nil
-		}
+	if err := h.dropStaleArt(r.Context(), before, &item); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 	item.UpdatedAt = model.TimeUTC(time.Now())
 	out, err := h.store.Replace(r.Context(), item)
@@ -538,6 +522,27 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 	h.KickBoxCoverBackfill()
 	h.decorateBoxCover(r.Context(), &out)
 	writeJSON(w, http.StatusOK, out)
+}
+
+// dropStaleArt clears the automatic art that an edit made out of date, so that
+// the backfills fetch it again. Art picked by hand stays.
+func (h *Handler) dropStaleArt(ctx context.Context, before model.Item, item *model.Item) error {
+	newGame := item.IGDBGameID != nil && (before.IGDBGameID == nil || *before.IGDBGameID != *item.IGDBGameID)
+	newBox := h.boxQueryKey(before) != h.boxQueryKey(*item)
+	if !newGame && !newBox {
+		return nil
+	}
+	match, err := h.store.BoxMatch(ctx, item.ID)
+	if err != nil || match.Chosen() {
+		return err
+	}
+	if newGame {
+		item.CoverID, item.CoverURL = nil, nil
+	}
+	if newBox {
+		item.BoxCoverID, item.BoxCoverURL = nil, nil
+	}
+	return nil
 }
 
 func (h *Handler) deleteLibrary(w http.ResponseWriter, r *http.Request) {

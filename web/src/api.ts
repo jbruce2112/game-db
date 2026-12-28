@@ -1,4 +1,4 @@
-import type { Artwork, BarcodeSearch, GameVersions, LibraryItem, Platform, PriceCheck, SearchGame } from "./types";
+import type { Artwork, BarcodeReview, BarcodeSearch, BarcodeSuggestion, GameVersions, LibraryItem, Platform, PriceCheck, SearchGame } from "./types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -109,6 +109,11 @@ export const api = {
     req<GameVersions>(`/v1/games/${igdbId}/versions${platform ? `?platform=${platform}` : ""}`),
   searchBarcode: (q: string) =>
     req<BarcodeSearch>(`/v1/search/barcode?${new URLSearchParams({ q })}`),
+  barcodeReview: () => req<BarcodeReview>("/v1/barcode-review"),
+  setBarcodeChecks: (enabled: boolean) =>
+    req<void>("/v1/barcode-review", { method: "PUT", body: JSON.stringify({ enabled }) }),
+  decideBarcode: (id: string, body: { accept?: BarcodeSuggestion[]; dismiss?: BarcodeSuggestion[] }) =>
+    req<void>(`/v1/barcode-review/${id}`, { method: "POST", body: JSON.stringify(body) }),
   checkPrice: (params: { title?: string; platform?: string; barcode?: string }) => {
     const qs = new URLSearchParams();
     if (params.title) qs.set("title", params.title);

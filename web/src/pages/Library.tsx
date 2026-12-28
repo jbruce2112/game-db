@@ -97,7 +97,7 @@ export default function Library({
             {coverArt === "box" && !boxArt && " · box art is turned off on the server"}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link
             to="/stats"
             className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
@@ -109,6 +109,12 @@ export default function Library({
             className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
           >
             Price check
+          </Link>
+          <Link
+            to="/barcode-review"
+            className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
+          >
+            Barcode fixes
           </Link>
           <button
             onClick={() => api.exportCSV({ q, platform, sort })}

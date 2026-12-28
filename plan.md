@@ -109,6 +109,14 @@ IGDB has one poster per game, so it can't show which release a copy is. Box fron
 - Art picked or uploaded by hand is stored as both `cover_id` and `box_cover_id`. Searches, sync, CSV import, and clearing the cache leave it alone.
 - New art always gets a new cover id, because devices cache covers by id.
 
+### Barcode fixes
+
+The web page "Barcode fixes" compares games already in the library with what product catalogs call their barcodes.
+
+- It suggests an edition or region only where that field is blank, and nothing changes until a suggestion is approved. A barcode that seems to belong to another title or console is flagged, never fixed automatically.
+- The lookups are off until started on that page. They run at 4 a minute and 80 a day, because UPCitemdb allows 6 and 100 without a key and scanning shares that. Go-UPC isn't used for this, because its terms don't allow automated tools.
+- `barcode_checks` keeps the answers, also when the cache is cleared. Codes no catalog lists are tried again after 90 days. `barcode_dismissals` keeps what was turned down.
+
 ## Sync protocol
 
 Single-user, few devices, rare concurrent edits → **state-based last-write-wins**, not CRDTs.
@@ -163,6 +171,9 @@ All JSON, prefix `/v1`. OpenAPI file at repo root is the contract (`openapi.yaml
 | GET | `/v1/search/games?q=&platform=` | Proxied IGDB search |
 | GET | `/v1/games/{igdb_id}/versions?platform=` | Editions IGDB lists for a game, and the copies already owned |
 | GET | `/v1/search/barcode?q=` | UPC/EAN → product title + IGDB search |
+| GET | `/v1/barcode-review` | Suggested fixes from barcodes, and lookup progress |
+| PUT | `/v1/barcode-review` | Start or pause the background lookup |
+| POST | `/v1/barcode-review/{id}` | Accept or dismiss suggestions for a copy |
 | GET | `/v1/prices/check?title=&platform=&barcode=` | Loose / CIB / New quotes without adding a copy |
 | GET | `/v1/covers/{id}` | Cached image bytes |
 | GET | `/v1/library/{id}/cover` | Cached cover, or re-download from IGDB |

@@ -112,3 +112,25 @@ export type BarcodeSearch = {
   games: SearchGame[];
   owned: OwnedCopy[];
 };
+
+export type BarcodeSuggestion = {
+  kind: "edition" | "region" | "mismatch";
+  /** The edition or region to fill in, or the product a mismatched barcode belongs to. */
+  value: string;
+  reason?: "listing" | "barcode" | "title" | "platform";
+};
+
+export type ReviewGame = Pick<LibraryItem, "id" | "title" | "platform" | "region" | "edition" | "barcode" | "cover_url">;
+
+export type BarcodeReview = {
+  progress: {
+    enabled: boolean;
+    total: number;
+    checked: number;
+    wait_until: string | null;
+    error?: string;
+  };
+  entries: { game: ReviewGame; product_title: string; suggestions: BarcodeSuggestion[] }[];
+  no_barcode: ReviewGame[];
+  not_found: ReviewGame[];
+};
