@@ -12,10 +12,22 @@ cp .env.example .env
 # set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET (https://api-docs.igdb.com/#getting-started)
 # optional: EBAY_CLIENT_ID + EBAY_CLIENT_SECRET for asking prices (https://developer.ebay.com)
 # optional: THEGAMESDB_API_KEY for physical box fronts (https://thegamesdb.net/api.php)
-docker compose up --build
+docker compose pull
+docker compose up -d
 ```
 
 Open http://localhost:8080 and sign in with `APP_PASSWORD`. To publish a different host port, set `HTTP_PORT` in `.env` (for example `HTTP_PORT=8078`) and recreate the container. Compose still uses port 8080 *inside* the container; `HTTP_ADDR` in `.env` is ignored by Compose.
+
+### Updating
+
+Every change to the server or web app on `main` is tested, built, and published to `ghcr.io/jbruce2112/game-db` for Intel/AMD and ARM. To update the server:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+`./data` and `.env` are kept. Run `git pull` too when `docker-compose.yml` or `.env.example` has changed. Each build is also tagged with its commit, such as `sha-e739c5c`; to go back to one, put that tag in place of `latest` in `docker-compose.yml`. To run your own changes, use `docker compose up --build`.
 
 ### Other machines on the LAN
 
@@ -39,7 +51,7 @@ If the port is only on `127.0.0.1`, Docker is publishing localhost-only (common 
 
 ```bash
 docker compose down
-docker compose up --build
+docker compose up -d
 ```
 
 If it still does not load from another device, open the port on the host firewall:
