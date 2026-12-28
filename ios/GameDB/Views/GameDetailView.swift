@@ -25,14 +25,16 @@ struct GameDetailView: View {
         Form {
             if let item {
                 Section {
-                    CoverView(item: item)
-                        .frame(maxWidth: 220, maxHeight: 360)
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                    if store.isPaired {
-                        Button("Change artwork") { changingArtwork = true }
-                            .frame(maxWidth: .infinity)
+                    VStack(spacing: 12) {
+                        CoverView(item: item)
+                            .frame(maxWidth: 220, maxHeight: 360)
+                        if store.isPaired {
+                            Button("Change artwork") { changingArtwork = true }
+                                .buttonStyle(.borderless)
+                        }
                     }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
                 }
                 Section("Details") {
                     TextField("Title", text: $title)
