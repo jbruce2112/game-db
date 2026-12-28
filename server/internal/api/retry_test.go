@@ -14,6 +14,7 @@ import (
 	"game-db/internal/ebay"
 	"game-db/internal/igdb"
 	"game-db/internal/model"
+	"game-db/internal/store"
 )
 
 type roundTrip func(*http.Request) (int, string)
@@ -124,6 +125,53 @@ func TestPriceBackfillStopsAtRateLimit(t *testing.T) {
 	h.KickPriceBackfill()
 	if h.priceBackfillBusy.Load() {
 		t.Fatal("started again during the cooldown")
+	}
+}
+
+func TestPriceFromOldRulesIsHiddenAndReplacedFirst(t *testing.T) {
+	h := testHandler(t)
+	addGames(t, h, "Ape Escape", "Yoshi")
+	ctx := context.Background()
+	list := func() []model.Item {
+		t.Helper()
+		items, err := h.store.List(ctx, store.ListFilter{})
+		if err != nil || len(items) != 2 {
+			t.Fatalf("%v %v", items, err)
+		}
+		return items
+	}
+	items := list()
+	save := func(it model.Item, key string, cents int, at time.Time) {
+		t.Helper()
+		if err := h.store.UpsertPriceQuote(ctx, store.PriceQuote{
+			ItemID: it.ID, QueryKey: key, PCID: "ebay", Status: store.QuoteOK, CIBCents: &cents, FetchedAt: at,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// One is only a day old; the other was priced before the rules changed.
+	save(items[0], store.QuoteKey(items[0]), 2000, time.Now().Add(-25*time.Hour))
+	save(items[1], "\x1fYoshi\x1fPlayStation 2\x1f", 100000, time.Now())
+
+	var searched []string
+	useEbay(h, func(r *http.Request) (int, string) {
+		if !strings.Contains(r.URL.Path, "token") {
+			searched = append(searched, r.URL.Query().Get("q"))
+		}
+		return 429, `{}`
+	})
+	if pending := h.attachValues(ctx, items); pending != 1 || items[0].Value == nil || items[1].Value != nil {
+		t.Fatalf("pending %d values %+v %+v", pending, items[0].Value, items[1].Value)
+	}
+	one := list()[1]
+	h.ensurePrice(ctx, &one)
+	if one.Value != nil {
+		t.Fatalf("old price came back after a failed lookup: %+v", one.Value)
+	}
+	searched = nil
+	h.backfillPrices(ctx)
+	if len(searched) != 1 || !strings.HasPrefix(searched[0], "Yoshi") {
+		t.Fatalf("searched %q", searched)
 	}
 }
 

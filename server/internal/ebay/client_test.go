@@ -166,7 +166,9 @@ func TestClassify(t *testing.T) {
 		{"Okami", "PlayStation 2", "", "Okami PS2 PAL CIB", "3000", false, none},
 		{"Okami", "PlayStation 2", "eu", "Okami PS2 PAL CIB", "3000", false, bucketCIB},
 		{"Okami", "PlayStation 2", "jp", "Okami PS2 CIB", "3000", false, none},
+		{"Yoshi's Crafted World", "Nintendo Switch", "", "Yoshi's Crafted World", "3000", false, none},
 		// condition
+		{"Yoshi's Crafted World", "Nintendo Switch", "", "Yoshi’s Crafted World Nintendo Switch game and case", "3000", false, bucketCIB},
 		{"New Super Mario Bros.", "Nintendo DS", "", "New Super Mario Bros. Nintendo DS", "3000", false, bucketUnlabelled},
 		{"Okami", "PlayStation 2", "", "Okami PS2 brand new", "1000", false, bucketNew},
 		{"Okami", "PlayStation 2", "", "Okami PS2 disc only", "1000", false, none},
@@ -223,6 +225,16 @@ func TestMarketPrice(t *testing.T) {
 	wantPrice(t, "two", marketPrice([]int{1000, 1100}), 0)
 	wantPrice(t, "outliers", marketPrice([]int{100, 1000, 1100, 1200, 9900}), 1100)
 	wantPrice(t, "too few after outliers", marketPrice([]int{1000, 1100, 9900}), 0)
+}
+
+func TestOneSellerCannotSetThePrice(t *testing.T) {
+	mk := func(seller string, cents int) match {
+		return match{listing{Seller: seller, Cents: cents}, bucketCIB}
+	}
+	p := priceBuckets([]match{mk("a", 100000), mk("a", 100000), mk("a", 99900)})
+	wantPrice(t, "one seller", p.CIB, 0)
+	p = priceBuckets([]match{mk("a", 100000), mk("a", 100000), mk("a", 100000), mk("a", 100000), mk("b", 3500), mk("c", 3700), mk("d", 4000)})
+	wantPrice(t, "others", p.CIB, 3700)
 }
 
 func TestUnlabelledCountsAsLooseOnlyWhenNeeded(t *testing.T) {
