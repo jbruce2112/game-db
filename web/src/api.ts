@@ -43,7 +43,7 @@ export const api = {
     if (params?.platform) qs.set("platform", params.platform);
     if (params?.sort) qs.set("sort", params.sort);
     const s = qs.toString();
-    return req<{ items: LibraryItem[] }>(`/v1/library${s ? `?${s}` : ""}`);
+    return req<{ items: LibraryItem[]; covers_pending?: number; prices_pending?: number }>(`/v1/library${s ? `?${s}` : ""}`);
   },
   get: (id: string) => req<LibraryItem>(`/v1/library/${id}`),
   create: (body: Record<string, unknown>) =>

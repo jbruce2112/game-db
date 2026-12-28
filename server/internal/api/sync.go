@@ -36,7 +36,7 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) KickCoverBackfill() {
-	if h.igdb == nil || !h.cfg.IGDBConfigured() {
+	if h.igdb == nil || !h.cfg.IGDBConfigured() || h.coverCooldown.active() {
 		return
 	}
 	if !h.coverBackfillBusy.CompareAndSwap(false, true) {
@@ -60,26 +60,54 @@ func (h *Handler) backfillMissingCovers(ctx context.Context) {
 		h.log.Error("cover backfill list", "err", err)
 		return
 	}
-	missing, noIGDB, matched, fetched := 0, 0, 0, 0
+	misses, err := h.store.IGDBMisses(ctx)
+	if err != nil {
+		h.log.Error("cover backfill misses", "err", err)
+		return
+	}
+	missing, noIGDB, matched, fetched, inARow := 0, 0, 0, 0, 0
+	// fail reports whether to give up on this pass.
+	fail := func() bool {
+		inARow++
+		h.coverCooldown.start(errorCooldown)
+		return inARow >= maxBackfillErrors
+	}
 	for i := range items {
 		if ctx.Err() != nil {
 			h.log.Warn("cover backfill cancelled", "fetched", fetched, "matched", matched)
 			return
 		}
-		if h.store.CoverExists(ctx, items[i].CoverID) {
+		if h.store.CoverExists(ctx, items[i].CoverID) || misses.Has(items[i]) {
 			continue
 		}
 		missing++
 		if items[i].IGDBGameID == nil {
-			if h.matchLibraryItem(ctx, &items[i], igdbPlats) {
+			ok, err := h.matchLibraryItem(ctx, &items[i], igdbPlats)
+			if err != nil {
+				if fail() {
+					return
+				}
+				continue
+			}
+			if ok {
 				matched++
 			}
 		}
 		if items[i].IGDBGameID == nil {
 			noIGDB++
+			inARow = 0
+			if err := h.store.RememberIGDBMiss(ctx, items[i]); err != nil {
+				h.log.Warn("igdb miss save", "id", items[i].ID, "err", err)
+			}
 			continue
 		}
-		h.ensureCoverFromIGDB(ctx, &items[i])
+		if err := h.ensureCoverFromIGDB(ctx, &items[i]); err != nil {
+			if fail() {
+				return
+			}
+			continue
+		}
+		inARow = 0
 		if h.store.CoverExists(ctx, items[i].CoverID) {
 			fetched++
 		}
@@ -88,4 +116,23 @@ func (h *Handler) backfillMissingCovers(ctx context.Context) {
 		}
 	}
 	h.log.Info("cover backfill", "items", len(items), "missing", missing, "matched", matched, "no_igdb_id", noIGDB, "fetched", fetched)
+}
+
+// pendingCovers counts items whose IGDB match hasn't been tried yet.
+func (h *Handler) pendingCovers(ctx context.Context, items []model.Item) int {
+	if h.igdb == nil || !h.cfg.IGDBConfigured() || h.coverCooldown.active() {
+		return 0
+	}
+	misses, err := h.store.IGDBMisses(ctx)
+	if err != nil {
+		h.log.Warn("igdb misses", "err", err)
+		return 0
+	}
+	n := 0
+	for _, it := range items {
+		if it.CoverURL == nil && it.IGDBGameID == nil && !misses.Has(it) {
+			n++
+		}
+	}
+	return n
 }

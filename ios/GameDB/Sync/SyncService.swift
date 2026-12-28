@@ -5,94 +5,94 @@ struct SyncResult {
     var igdbConfigured: Bool
     var pricechartingConfigured: Bool
     var tgdbConfigured: Bool
+    /// The server's current library, with prices.
+    var library: [LibraryItem]
 }
 
 final class SyncService {
     func sync(db: DatabaseQueue, api: APIClient) async throws -> SyncResult {
         let me = try? await api.me()
-        let igdb = me?.igdbConfigured ?? false
-        let pc = me?.pricechartingConfigured ?? false
-        let tgdb = me?.tgdbConfigured ?? false
-        var cursor: Int64 = try await db.read { db in
-            let row = try Row.fetchOne(db, sql: "SELECT value FROM meta WHERE key = ?", arguments: ["sync_cursor"])
-            guard let row else { return 0 }
-            let raw: String = row["value"]
-            return Int64(raw) ?? 0
+        var pass = try await syncOnce(db: db, api: api)
+        if pass.needsPush {
+            pass = try await syncOnce(db: db, api: api)
         }
-        var outgoing: [LibraryItem] = try await db.read { db in
-            try LibraryItem.filter(sql: "dirty = 1").fetchAll(db)
-        }
+        return SyncResult(
+            igdbConfigured: me?.igdbConfigured ?? false,
+            pricechartingConfigured: me?.pricechartingConfigured ?? false,
+            tgdbConfigured: me?.tgdbConfigured ?? false,
+            library: pass.library
+        )
+    }
 
-        // Empty server (fresh Docker volume) + phone already synced to an old
-        // DB: locals are dirty=0 so a delta push sends nothing. Treat an empty
-        // remote shelf as first pairing and upload the whole local library.
-        let snapshotBefore = (try? await api.libraryItems()) ?? []
-        if snapshotBefore.isEmpty {
-            let locals: [LibraryItem] = try await db.read { db in
-                try LibraryItem.fetchAll(db)
-            }
-            if !locals.isEmpty {
-                outgoing = locals
-                cursor = 0
-            }
+    private func syncOnce(db: DatabaseQueue, api: APIClient) async throws -> (library: [LibraryItem], needsPush: Bool) {
+        let (cursor, outgoing) = try await db.read { db in
+            let raw = try String.fetchOne(db, sql: "SELECT value FROM meta WHERE key = 'sync_cursor'")
+            return (raw.flatMap(Int64.init) ?? 0, try LibraryItem.filter(sql: "dirty = 1").fetchAll(db))
         }
-
         var response = try await api.sync(cursor: cursor, changes: outgoing)
         if response.cursor < cursor {
-            // Server seq went backwards (CSV replace, restored DB). Re-pull
-            // from zero. Do not upload the whole local shelf — that replays
-            // tombstones over resurrected rows and they vanish on the phone.
+            // A new server, or one restored from a backup: pull from the start.
             response = try await api.sync(cursor: 0, changes: outgoing)
         }
-
-        let snapshot = (try? await api.libraryItems()) ?? snapshotBefore
+        let snapshot = try? await api.libraryItems()
         let applied = response
-        let sent = outgoing
-        try await db.write { db in
-            for var item in applied.changes {
-                item.dirty = false
-                try item.save(db)
-            }
+        let needsPush = try await db.write { db in
+            try Self.apply(applied, snapshot: snapshot, sent: outgoing, to: db)
+        }
+        return (snapshot ?? [], needsPush)
+    }
+
+    /// Merges a server reply into the local library. Returns true when the
+    /// server turned out to lack something that is now marked for upload.
+    static func apply(_ response: SyncResponse, snapshot: [LibraryItem]?, sent: [LibraryItem], to db: Database) throws -> Bool {
+        let sentByID = Dictionary(sent.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        // Edited while the request was running: keep it for the next sync.
+        func editedSince(_ local: LibraryItem) -> Bool {
+            local.dirty && local != sentByID[local.id]
+        }
+
+        for var item in response.changes {
+            if let local = try LibraryItem.fetchOne(db, key: item.id), editedSince(local) { continue }
+            item.dirty = false
+            try item.save(db)
+        }
+
+        var needsPush = false
+        if let snapshot {
             var remoteIDs = Set<String>()
             for var item in snapshot {
                 remoteIDs.insert(item.id)
-                if let existing = try LibraryItem.fetchOne(db, key: item.id), existing.dirty {
-                    continue
-                }
-                if item.coverId == nil, let existing = try LibraryItem.fetchOne(db, key: item.id), existing.coverId != nil {
-                    item.coverId = existing.coverId
-                }
-                if item.boxCoverId == nil, let existing = try LibraryItem.fetchOne(db, key: item.id), existing.boxCoverId != nil {
-                    item.boxCoverId = existing.boxCoverId
-                }
-                item.dirty = false
-                try item.save(db)
-            }
-            for var item in sent {
-                if applied.changes.contains(where: { $0.id == item.id }) || remoteIDs.contains(item.id) {
-                    continue
-                }
-                item.dirty = false
-                try item.save(db)
-            }
-            if !snapshot.isEmpty {
-                let locals = try LibraryItem.fetchAll(db)
-                for var item in locals {
-                    if remoteIDs.contains(item.id) || item.dirty {
+                if var local = try LibraryItem.fetchOne(db, key: item.id) {
+                    if local.dirty { continue }
+                    if local.updatedAt > item.updatedAt {
+                        // The server went back to an older copy (a restored backup).
+                        local.dirty = true
+                        try local.save(db)
+                        needsPush = true
                         continue
                     }
-                    if item.deletedAt == nil || item.deletedAt?.isEmpty == true {
-                        item.deletedAt = LibraryItem.now()
-                        item.dirty = false
-                        try item.save(db)
-                    }
+                    item.coverId = item.coverId ?? local.coverId
+                    item.boxCoverId = item.boxCoverId ?? local.boxCoverId
                 }
+                item.dirty = false
+                try item.save(db)
             }
-            try db.execute(
-                sql: "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                arguments: ["sync_cursor", String(applied.cursor)]
-            )
+            // Deleting a game on the server always sends a tombstone. One that
+            // is missing without a tombstone is unknown to this server (new,
+            // or restored from a backup), so upload it. The edit time stays the
+            // same, so a tombstone we haven't seen yet still wins.
+            for var local in try LibraryItem.fetchAll(db)
+            where !local.dirty && (local.deletedAt ?? "").isEmpty && !remoteIDs.contains(local.id) {
+                local.dirty = true
+                try local.save(db)
+                needsPush = true
+            }
         }
-        return SyncResult(igdbConfigured: igdb, pricechartingConfigured: pc, tgdbConfigured: tgdb)
+
+        try db.execute(
+            sql: "INSERT INTO meta(key, value) VALUES('sync_cursor', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            arguments: [String(response.cursor)]
+        )
+        return needsPush
     }
 }

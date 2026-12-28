@@ -118,8 +118,10 @@ final class APIClient {
         return try PriceCheckResult.decode(from: data)
     }
 
-    func createFromIGDB(gameId: Int64, platformId: Int64?, region: String?, completeness: String, barcode: String? = nil) async throws -> LibraryItem {
+    func createFromIGDB(gameId: Int64, platformId: Int64?, region: String?, completeness: String, barcode: String? = nil, notes: String = "", id: String) async throws -> LibraryItem {
         struct Body: Codable {
+            var id: String
+            var notes: String
             var igdbGameId: Int64
             var igdbPlatformId: Int64?
             var region: String?
@@ -128,13 +130,13 @@ final class APIClient {
             enum CodingKeys: String, CodingKey {
                 case igdbGameId = "igdb_game_id"
                 case igdbPlatformId = "igdb_platform_id"
-                case region, completeness, barcode
+                case id, notes, region, completeness, barcode
             }
         }
         var req = try request(path: "/v1/library", method: "POST")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONEncoder().encode(Body(
-            igdbGameId: gameId, igdbPlatformId: platformId, region: region, completeness: completeness, barcode: barcode
+            id: id, notes: notes, igdbGameId: gameId, igdbPlatformId: platformId, region: region, completeness: completeness, barcode: barcode
         ))
         let (data, resp) = try await session.data(for: req)
         try throwIfNeeded(resp, data: data)

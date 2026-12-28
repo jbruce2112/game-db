@@ -18,9 +18,9 @@ func toIGDBPlatforms(plats []store.Platform) []igdb.Platform {
 	return out
 }
 
-func (h *Handler) matchLibraryItem(ctx context.Context, item *model.Item, plats []igdb.Platform) bool {
+func (h *Handler) matchLibraryItem(ctx context.Context, item *model.Item, plats []igdb.Platform) (bool, error) {
 	if h.igdb == nil || item == nil || item.Title == "" {
-		return false
+		return false, nil
 	}
 	if item.IGDBPlatformID == nil {
 		item.IGDBPlatformID = igdb.MatchPlatformID(item.Platform, plats)
@@ -29,14 +29,14 @@ func (h *Handler) matchLibraryItem(ctx context.Context, item *model.Item, plats 
 	if item.IGDBPlatformID != nil {
 		pid = *item.IGDBPlatformID
 	}
-	hit := h.searchPick(ctx, item.Title, pid)
+	hit, err := h.searchPick(ctx, item.Title, pid)
 	if hit == nil {
-		return false
+		return false, err
 	}
 	item.IGDBGameID = &hit.ID
 	if err := h.store.LinkIGDB(ctx, item.ID, hit.ID, item.IGDBPlatformID); err != nil {
 		h.log.Warn("igdb match save", "id", item.ID, "err", err)
-		return false
+		return false, err
 	}
 	if hit.CoverImageID != "" {
 		if err := h.cacheCover(ctx, item, hit.CoverImageID); err != nil {
@@ -47,10 +47,13 @@ func (h *Handler) matchLibraryItem(ctx context.Context, item *model.Item, plats 
 			}
 		}
 	}
-	return true
+	return true, nil
 }
 
-func (h *Handler) searchPick(ctx context.Context, title string, pid int64) *igdb.Game {
+// searchPick returns an error when nothing matched and a search failed, since a
+// match may exist after all.
+func (h *Handler) searchPick(ctx context.Context, title string, pid int64) (*igdb.Game, error) {
+	var failed error
 	seen := map[int64]struct{}{}
 	var pool []igdb.Game
 	add := func(q string, plat int64, contains bool) *igdb.Game {
@@ -63,6 +66,7 @@ func (h *Handler) searchPick(ctx context.Context, title string, pid int64) *igdb
 		}
 		if err != nil {
 			h.log.Warn("igdb match search", "title", title, "q", q, "err", err)
+			failed = err
 			return igdb.PickGame(title, pid, pool)
 		}
 		for _, g := range games {
@@ -78,7 +82,7 @@ func (h *Handler) searchPick(ctx context.Context, title string, pid int64) *igdb
 	queries := igdb.SearchTitles(title)
 	for _, q := range queries {
 		if hit := add(q, pid, false); hit != nil {
-			return hit
+			return hit, nil
 		}
 	}
 	if pid > 0 {
@@ -88,7 +92,7 @@ func (h *Handler) searchPick(ctx context.Context, title string, pid int64) *igdb
 		}
 		for _, q := range queries[:limit] {
 			if hit := add(q, 0, false); hit != nil {
-				return hit
+				return hit, nil
 			}
 		}
 	}
@@ -105,7 +109,7 @@ func (h *Handler) searchPick(ctx context.Context, title string, pid int64) *igdb
 			continue
 		}
 		if hit := add(q, pid, true); hit != nil {
-			return hit
+			return hit, nil
 		}
 	}
 	if pid > 0 {
@@ -114,9 +118,9 @@ func (h *Handler) searchPick(ctx context.Context, title string, pid int64) *igdb
 				continue
 			}
 			if hit := add(q, 0, true); hit != nil {
-				return hit
+				return hit, nil
 			}
 		}
 	}
-	return nil
+	return nil, failed
 }

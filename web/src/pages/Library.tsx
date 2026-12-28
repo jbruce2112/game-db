@@ -8,11 +8,9 @@ import type { LibraryItem } from "../types";
 
 export default function Library({
   igdb,
-  prices = false,
   tgdb = false,
 }: {
   igdb: boolean;
-  prices?: boolean;
   tgdb?: boolean;
 }) {
   const [q, setQ] = useState("");
@@ -30,12 +28,11 @@ export default function Library({
     queryFn: () => api.library({ sort }),
     refetchInterval: (query) => {
       const items = query.state.data?.items ?? [];
-      const pendingCovers = items.filter((item) => !item.cover_url && !item.igdb_game_id).length;
-      if (pendingCovers > 0) return 4000;
+      if (query.state.data?.covers_pending) return 4000;
       if (tgdb && coverArt === "box" && items.some((item) => !item.box_cover_id && item.box_cover_url)) {
         return 4000;
       }
-      if (prices && items.length > 0 && items.some((item) => !item.value)) return 10_000;
+      if (query.state.data?.prices_pending) return 10_000;
       return false;
     },
   });

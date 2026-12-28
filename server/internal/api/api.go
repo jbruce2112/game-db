@@ -39,10 +39,12 @@ type Handler struct {
 	frontend          fs.FS
 	productLookup     func(ctx context.Context, codes []string) (barcode.Product, error)
 	coverBackfillBusy atomic.Bool
+	coverCooldown     cooldown
 	coverInflight     sync.Map
 	pc                priceSource
 	ebay              *ebay.Client
 	priceBackfillBusy atomic.Bool
+	priceCooldown     cooldown
 	tgdb              boxArtSource
 	boxBackfillBusy   atomic.Bool
 	boxInflight       sync.Map

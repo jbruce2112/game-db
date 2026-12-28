@@ -39,7 +39,6 @@ export default function App() {
           element={
             <Library
               igdb={!!me.data?.igdb_configured}
-              prices={!!me.data?.prices_configured}
               tgdb={!!me.data?.tgdb_configured}
             />
           }

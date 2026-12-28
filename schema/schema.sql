@@ -93,3 +93,9 @@ CREATE TABLE IF NOT EXISTS box_cover_misses (
     query_key  TEXT NOT NULL,
     fetched_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS igdb_misses (
+    item_id    TEXT PRIMARY KEY NOT NULL,
+    query_key  TEXT NOT NULL,
+    fetched_at TEXT NOT NULL
+);

@@ -143,12 +143,21 @@ func (s *Store) ReplaceAll(ctx context.Context, items []model.Item) error {
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sync_seq), 0) FROM library_items`).Scan(&maxSeq); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM library_items`); err != nil {
+	now := model.TimeUTC(time.Now())
+	for _, item := range items {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM library_items WHERE id = ?`, item.ID); err != nil {
+			return err
+		}
+	}
+	// Everything the import leaves out becomes a tombstone, so that devices
+	// can tell a deleted game from one this server has never seen.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE library_items SET deleted_at = ?, updated_at = ?, sync_seq = ?
+		WHERE deleted_at IS NULL`, model.FormatTime(now), model.FormatTime(now), maxSeq+1); err != nil {
 		return err
 	}
-	now := model.TimeUTC(time.Now())
 	for i, item := range items {
-		item.SyncSeq = maxSeq + int64(i) + 1
+		item.SyncSeq = maxSeq + int64(i) + 2
 		item.UpdatedAt = now
 		item.DeletedAt = nil
 		if item.CreatedAt.IsZero() {
