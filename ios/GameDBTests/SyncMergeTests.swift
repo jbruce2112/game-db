@@ -2,6 +2,9 @@ import GRDB
 import XCTest
 @testable import GameDB
 
+// Xcode's DeveloperToolsSupport also has a LibraryItem.
+private typealias LibraryItem = GameDB.LibraryItem
+
 final class SyncMergeTests: XCTestCase {
     private var db: DatabaseQueue!
 
