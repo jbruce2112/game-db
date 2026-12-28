@@ -44,12 +44,12 @@ struct SettingsView: View {
                         Text("IGDB posters").tag(CoverArtStyle.poster)
                         Text("Platform boxes").tag(CoverArtStyle.box)
                     }
-                    if store.coverArt == .box && !store.tgdbConfigured {
-                        Text("Set THEGAMESDB_API_KEY on the server to fetch physical box fronts.")
+                    if store.coverArt == .box && store.online && !store.boxArtConfigured {
+                        Text("Box art is turned off on the server.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
-                        Text("Posters are IGDB storefront art. Boxes are platform-branded fronts from TheGamesDB.")
+                        Text("Posters are IGDB storefront art. Boxes are physical fronts for each copy's region, from the LaunchBox Games Database and TheGamesDB.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

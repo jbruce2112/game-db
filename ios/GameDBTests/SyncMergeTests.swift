@@ -33,6 +33,14 @@ final class SyncMergeTests: XCTestCase {
         }
     }
 
+    func testBoxArtFollowsTheServer() throws {
+        var mine = game("a")
+        mine.coverId = "poster"
+        mine.boxCoverId = "old"
+        XCTAssertNil(try merge(local: [mine], snapshot: [game("a")]).items["a"]?.boxCoverId)
+        XCTAssertEqual(try merge(local: [mine], snapshot: [game("a")]).items["a"]?.coverId, "poster")
+    }
+
     func testGamesUnknownToTheServerAreUploadedNotDeleted() throws {
         for snapshot in [[], [game("other")]] {
             let r = try merge(local: [game("mine")], snapshot: snapshot)
