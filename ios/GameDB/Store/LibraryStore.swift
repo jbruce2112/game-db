@@ -70,7 +70,7 @@ final class LibraryStore {
         var sum = 0
         var n = 0
         for item in filtered {
-            if let cents = quotes[item.id]?.cents(for: item.completeness) {
+            if let cents = item.priceCents(quote: quotes[item.id]) {
                 sum += cents
                 n += 1
             }

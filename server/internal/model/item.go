@@ -1,6 +1,8 @@
 package model
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -11,24 +13,62 @@ const CompletenessCIB = "cib"
 const CompletenessNew = "new"
 
 type Item struct {
-	ID             string     `json:"id"`
-	Title          string     `json:"title"`
-	Platform       string     `json:"platform"`
-	IGDBPlatformID *int64     `json:"igdb_platform_id"`
-	Region         *string    `json:"region"`
-	Completeness   string     `json:"completeness"`
-	Notes          string     `json:"notes"`
-	IGDBGameID     *int64     `json:"igdb_game_id"`
-	CoverID        *string    `json:"cover_id"`
-	CoverURL       *string    `json:"cover_url,omitempty"`
-	BoxCoverID     *string    `json:"box_cover_id"`
-	BoxCoverURL    *string    `json:"box_cover_url,omitempty"`
-	Barcode        *string    `json:"barcode"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
-	DeletedAt      *time.Time `json:"deleted_at"`
-	SyncSeq        int64      `json:"sync_seq"`
-	Value          *Value     `json:"value,omitempty"`
+	ID             string  `json:"id"`
+	Title          string  `json:"title"`
+	Platform       string  `json:"platform"`
+	IGDBPlatformID *int64  `json:"igdb_platform_id"`
+	Region         *string `json:"region"`
+	Completeness   string  `json:"completeness"`
+	Notes          string  `json:"notes"`
+	IGDBGameID     *int64  `json:"igdb_game_id"`
+	CoverID        *string `json:"cover_id"`
+	CoverURL       *string `json:"cover_url,omitempty"`
+	BoxCoverID     *string `json:"box_cover_id"`
+	BoxCoverURL    *string `json:"box_cover_url,omitempty"`
+	Barcode        *string `json:"barcode"`
+	// ManualPriceCents is entered by hand and replaces the market price.
+	ManualPriceCents *int `json:"manual_price_cents"`
+	// ManualPriceOmitted marks JSON from a client too old to know the field, so
+	// its edits don't erase the price.
+	ManualPriceOmitted bool       `json:"-"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+	DeletedAt          *time.Time `json:"deleted_at"`
+	SyncSeq            int64      `json:"sync_seq"`
+	Value              *Value     `json:"value,omitempty"`
+}
+
+func (it *Item) UnmarshalJSON(data []byte) error {
+	type plain Item
+	aux := struct {
+		*plain
+		ManualPriceCents json.RawMessage `json:"manual_price_cents"`
+	}{plain: (*plain)(it)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	it.ManualPriceOmitted = aux.ManualPriceCents == nil
+	it.ManualPriceCents = nil
+	if it.ManualPriceOmitted {
+		return nil
+	}
+	var err error
+	it.ManualPriceCents, err = ParseManualPrice(aux.ManualPriceCents)
+	return err
+}
+
+const maxManualPriceCents = 100_000_000
+
+// ParseManualPrice reads a price in cents; null clears it.
+func ParseManualPrice(raw json.RawMessage) (*int, error) {
+	var cents *int
+	if err := json.Unmarshal(raw, &cents); err != nil {
+		return nil, fmt.Errorf("manual_price_cents must be a whole number of cents")
+	}
+	if cents != nil && (*cents < 0 || *cents > maxManualPriceCents) {
+		return nil, fmt.Errorf("manual_price_cents is out of range")
+	}
+	return cents, nil
 }
 
 // Value is a market snapshot (eBay asking prices, or PriceCharting if configured).

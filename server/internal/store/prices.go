@@ -25,6 +25,18 @@ type PriceQuote struct {
 	FetchedAt   time.Time
 }
 
+// Quote statuses. Insufficient means listings were checked but too few matched
+// to give any price.
+const (
+	QuoteOK           = "ok"
+	QuoteNotFound     = "not_found"
+	QuoteInsufficient = "insufficient"
+)
+
+// pricingRules changes when listings are matched or averaged differently, so
+// quotes made under the old rules are fetched again.
+const pricingRules = "v2"
+
 func QuoteKey(item model.Item) string {
 	barcode := ""
 	if item.Barcode != nil {
@@ -34,11 +46,11 @@ func QuoteKey(item model.Item) string {
 	if item.Region != nil {
 		region = *item.Region
 	}
-	return strings.Join([]string{barcode, item.Title, item.Platform, region}, "\x1f")
+	return strings.Join([]string{pricingRules, barcode, item.Title, item.Platform, region}, "\x1f")
 }
 
 func (q PriceQuote) ToValue() *model.Value {
-	if q.Status != "ok" || q.PCID == "" {
+	if (q.Status != QuoteOK && q.Status != QuoteInsufficient) || q.PCID == "" {
 		return nil
 	}
 	return &model.Value{
@@ -179,7 +191,7 @@ func QuoteStale(q PriceQuote, key string, now time.Time) bool {
 		return true
 	}
 	age := now.Sub(q.FetchedAt)
-	if q.Status == "ok" {
+	if q.Status == QuoteOK || q.Status == QuoteInsufficient {
 		return age > 24*time.Hour
 	}
 	return age > time.Hour

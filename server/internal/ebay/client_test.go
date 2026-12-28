@@ -2,66 +2,205 @@ package ebay
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
-func TestQuoteFromBrowse(t *testing.T) {
+type item struct {
+	title, cond, price string
+}
+
+// browseServer answers barcode and keyword searches from fixed listings.
+func browseServer(t *testing.T, byCode, byWords []item) (*Client, *[]string) {
+	t.Helper()
+	var queries []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "/token") {
 			_, _ = w.Write([]byte(`{"access_token":"tok","expires_in":7200}`))
 			return
 		}
-		if r.URL.Query().Get("gtin") == "" && r.URL.Query().Get("q") == "" {
-			t.Errorf("missing search %s", r.URL.String())
+		list, prefix := byWords, "q"
+		if r.URL.Query().Get("gtin") != "" {
+			list, prefix = byCode, "gtin"
 		}
-		_, _ = w.Write([]byte(`{"itemSummaries":[
-			{"title":"Super Mario Sunshine Nintendo GameCube CIB","condition":"Used","conditionId":"3000","price":{"value":"54.99","currency":"USD"}},
-			{"title":"Super Mario Sunshine GameCube disc only","condition":"Used","conditionId":"3000","price":{"value":"19.00","currency":"USD"}},
-			{"title":"Super Mario Sunshine Nintendo GameCube","condition":"New","conditionId":"1000","price":{"value":"120.00","currency":"USD"}},
-			{"title":"Random Zelda lot of 10","condition":"Used","conditionId":"3000","price":{"value":"5.00","currency":"USD"}},
-			{"title":"Super Mario Sunshine GameCube CIB signed exclusive","condition":"Used","conditionId":"3000","price":{"value":"999.00","currency":"USD"}}
-		]}`))
+		queries = append(queries, prefix+"="+r.URL.Query().Get(prefix))
+		out := []map[string]any{}
+		for i, it := range list {
+			out = append(out, map[string]any{
+				"itemId": fmt.Sprintf("%s-%d", prefix, i), "title": it.title, "conditionId": it.cond,
+				"price": map[string]string{"value": it.price, "currency": "USD"},
+			})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"itemSummaries": out})
 	}))
 	t.Cleanup(srv.Close)
 	c := New("id", "secret", "EBAY_US")
 	c.HTTP = srv.Client()
 	c.BaseURL = srv.URL
 	c.TokenURL = srv.URL + "/identity/v1/oauth2/token"
-	q, err := c.Quote(context.Background(), "Super Mario Sunshine", "Nintendo GameCube", "")
-	if err != nil {
-		t.Fatal(err)
+	return c, &queries
+}
+
+func wantPrice(t *testing.T, name string, got *int, want int) {
+	t.Helper()
+	if want == 0 {
+		if got != nil {
+			t.Errorf("%s = %d, want none", name, *got)
+		}
+		return
 	}
-	if q.Listings != 3 {
-		t.Fatalf("listings %d", q.Listings)
-	}
-	if q.New == nil || *q.New != 12000 {
-		t.Fatalf("new %+v", q.New)
-	}
-	if q.Loose == nil || *q.Loose != 1900 {
-		t.Fatalf("loose %+v", q.Loose)
-	}
-	if q.CIB == nil || *q.CIB != 5499 {
-		t.Fatalf("cib %+v", q.CIB)
+	if got == nil || *got != want {
+		t.Errorf("%s = %v, want %d", name, deref(got), want)
 	}
 }
 
-func TestSkipSignedAndExclusiveListings(t *testing.T) {
-	in := []listing{
-		{Title: "The Last of Us Firefly Edition PS3 CIB", Cents: 8000},
-		{Title: "The Last of Us Firefly Edition PS3 CIB signed exclusive", Cents: 99900},
-		{Title: "The Last of Us Firefly Edition autographed", Cents: 50000},
-		{Title: "The Last of Us Firefly Edition numbered 12/100", Cents: 40000},
+func deref(v *int) any {
+	if v == nil {
+		return nil
 	}
-	got := filterListings(in, "The Last of Us Firefly Edition", "PlayStation 3")
-	if len(got) != 1 || got[0].Cents != 8000 {
-		t.Fatalf("%+v", got)
+	return *v
+}
+
+func TestQuoteSortsNoisyListings(t *testing.T) {
+	c, _ := browseServer(t, nil, []item{
+		{"Super Mario Sunshine Nintendo GameCube CIB", "3000", "50.00"},
+		{"Super Mario Sunshine (GameCube, 2002) Complete w/ Manual", "4000", "54.00"},
+		{"Super Mario Sunshine GameCube case and manual", "5000", "58.00"},
+		{"Super Mario Sunshine GameCube CIB", "3000", "400.00"},
+		{"Super Mario Sunshine GameCube disc only", "3000", "19.00"},
+		{"Super Mario Sunshine GameCube loose", "3000", "21.00"},
+		{"Super Mario Sunshine Gamecube no manual", "3000", "25.00"},
+		{"Super Mario Sunshine GameCube", "3000", "45.00"},
+		{"Super Mario Sunshine Nintendo GameCube Sealed", "1000", "120.00"},
+		{"Super Mario Sunshine GameCube open box", "1500", "60.00"},
+		{"Super Mario Sunshine GameCube Player's Choice CIB", "3000", "30.00"},
+		{"Super Mario Sunshine GameCube manual only", "3000", "9.00"},
+		{"Super Mario Sunshine GameCube Japan CIB", "3000", "15.00"},
+		{"Super Mario Sunshine lot of 10 GameCube", "3000", "5.00"},
+	})
+	q, err := c.Quote(context.Background(), "Super Mario Sunshine", "Nintendo GameCube", "us", "")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if skipListingTitle("The Last of Us Firefly Edition unsigned CIB") {
-		t.Fatal("unsigned")
+	wantPrice(t, "loose", q.Loose, 2100)
+	wantPrice(t, "cib", q.CIB, 5400)
+	wantPrice(t, "new", q.New, 0) // one sealed copy isn't enough
+}
+
+func TestQuoteLearnsEditionFromBarcode(t *testing.T) {
+	c, queries := browseServer(t, []item{
+		{"Halo 3 Limited Edition Xbox 360 complete", "3000", "20.00"},
+		{"Halo 3 Limited Edition Steel Tin Xbox 360 CIB", "3000", "22.00"},
+		{"Halo 3 Limited Edition complete", "3000", "24.00"},
+		{"Halo 3 Xbox 360 complete", "3000", "8.00"},
+	}, []item{
+		{"Halo 3 Xbox 360 CIB", "3000", "7.00"},
+		{"Halo 3 Xbox 360 CIB", "3000", "7.00"},
+		{"Halo 3 Xbox 360 CIB", "3000", "7.00"},
+	})
+	q, err := c.Quote(context.Background(), "Halo 3", "Xbox 360", "", "882224444477")
+	if err != nil {
+		t.Fatal(err)
 	}
+	wantPrice(t, "cib", q.CIB, 2200)
+	if last := (*queries)[len(*queries)-1]; last != "q=Halo 3 Xbox 360 limited" {
+		t.Errorf("queries %v", *queries)
+	}
+}
+
+func TestClassify(t *testing.T) {
+	const none = bucket(-1)
+	for _, tc := range []struct {
+		title, platform, region string
+		listing                 string
+		cond                    string
+		byBarcode               bool
+		want                    bucket
+	}{
+		// platform
+		{"Halo 3", "Xbox 360", "", "Halo 3 (Microsoft Xbox 360, 2007) CIB", "3000", false, bucketCIB},
+		{"Halo 3", "Xbox 360", "", "Halo 3 CIB", "3000", false, none},
+		{"Halo 3", "Xbox 360", "", "Halo 3 CIB", "3000", true, bucketCIB},
+		{"FIFA 14", "PlayStation 3", "", "FIFA 14 Sony PlayStation PS4 CIB", "3000", true, none},
+		{"Tomb Raider", "PlayStation", "", "Tomb Raider PlayStation PS2 CIB", "3000", false, none},
+		{"Tomb Raider", "PlayStation", "", "Tomb Raider Sony PS1 CIB", "3000", false, bucketCIB},
+		{"Tetris", "Game Boy", "", "Tetris Nintendo Gameboy cartridge", "3000", false, bucketLoose},
+		{"Contra III: The Alien Wars", "Super Nintendo Entertainment System", "", "Contra 3 The Alien Wars SNES cart only", "3000", false, bucketLoose},
+		{"Sonic the Hedgehog", "Sega Mega Drive/Genesis", "", "Sonic The Hedgehog Sega Genesis complete", "3000", false, bucketCIB},
+		{"Forza Motorsport", "Xbox Series X|S", "", "Forza Motorsport Xbox Series X with case", "3000", false, bucketCIB},
+		{"Mario Kart World", "Nintendo Switch", "", "Mario Kart World Nintendo Switch 2 CIB", "3000", false, none},
+		{"Myst", "Odd System", "", "Myst Odd System CIB", "3000", false, bucketCIB},
+		// sequels and shortened names
+		{"Mario Party", "Nintendo 64", "", "Mario Party 2 N64 CIB", "3000", false, none},
+		{"Mario Party 2", "Nintendo 64", "", "Mario Party N64 CIB", "3000", false, none},
+		{"Final Fantasy X", "PlayStation 2", "", "Final Fantasy X-2 PS2 CIB", "3000", false, none},
+		{"The Last of Us", "PlayStation 4", "", "Last of Us Part II PS4 CIB", "3000", false, none},
+		{"Jak II", "PlayStation 2", "", "Jak and Daxter PlayStation 2 CIB", "3000", false, none},
+		{"Grand Theft Auto V", "PlayStation 4", "", "Grand Theft Auto 5 PS4 complete", "3000", false, bucketCIB},
+		{"Mario Kart 64", "Nintendo 64", "", "Mario Kart Nintendo 64 cartridge", "3000", false, bucketLoose},
+		{"Final Fantasy VII", "PlayStation", "", "Final Fantasy VII 3 discs PS1 CIB", "3000", false, bucketCIB},
+		{"The Legend of Zelda: Breath of the Wild", "Nintendo Switch", "", "Zelda Breath of the Wild Switch cartridge only", "3000", false, bucketLoose},
+		// editions
+		{"Bioshock Infinite", "PlayStation 3", "", "Bioshock Infinite Collector's Edition PS3 CIB", "3000", false, none},
+		{"Bioshock Infinite Collector's Edition", "PlayStation 3", "", "Bioshock Infinite Collectors Edition PS3 CIB", "3000", false, bucketCIB},
+		{"Bioshock Infinite Collector's Edition", "PlayStation 3", "", "Bioshock Infinite PS3 CIB", "3000", false, none},
+		{"The Last of Us Firefly Edition", "PlayStation 3", "", "The Last of Us Firefly Edition PS3 CIB", "3000", false, bucketCIB},
+		{"The Last of Us Firefly Edition", "PlayStation 3", "", "The Last of Us Firefly Edition PS3 CIB signed", "3000", false, none},
+		{"The Last of Us Firefly Edition", "PlayStation 3", "", "The Last of Us Firefly Edition PS3 CIB unsigned", "3000", false, bucketCIB},
+		{"Fallout 3: Game of the Year Edition", "Xbox 360", "", "Fallout 3 GOTY Xbox 360 complete", "3000", false, bucketCIB},
+		{"Fallout 3: Game of the Year Edition", "Xbox 360", "", "Fallout 3 Xbox 360 complete", "3000", false, none},
+		{"Pokémon Yellow Version: Special Pikachu Edition", "Game Boy", "", "Pokemon Yellow Version Gameboy cart", "3000", false, bucketLoose},
+		{"The Witcher 3: Complete Edition", "PlayStation 4", "", "Witcher 3 Complete Edition PS4", "3000", false, bucketUnlabelled},
+		{"The Witcher 3: Complete Edition", "PlayStation 4", "", "The Witcher 3 PS4 complete", "3000", false, none},
+		{"Celeste", "Nintendo Switch", "", "Celeste Limited Run Games Switch CIB", "3000", false, bucketCIB},
+		{"Celeste", "Nintendo Switch", "", "Celeste steel book Switch CIB", "3000", false, none},
+		{"Halo 3", "Xbox 360", "", "Halo 3 Xbox 360 Sealed WATA 9.4", "1000", false, none},
+		// region
+		{"Okami", "PlayStation 2", "", "Okami PS2 PAL CIB", "3000", false, none},
+		{"Okami", "PlayStation 2", "eu", "Okami PS2 PAL CIB", "3000", false, bucketCIB},
+		{"Okami", "PlayStation 2", "jp", "Okami PS2 CIB", "3000", false, none},
+		// condition
+		{"New Super Mario Bros.", "Nintendo DS", "", "New Super Mario Bros. Nintendo DS", "3000", false, bucketUnlabelled},
+		{"Okami", "PlayStation 2", "", "Okami PS2 brand new", "1000", false, bucketNew},
+		{"Okami", "PlayStation 2", "", "Okami PS2 disc only", "1000", false, none},
+		{"Okami", "PlayStation 2", "", "Okami PS2 CIB", "1500", false, bucketCIB},
+		{"Okami", "PlayStation 2", "", "Okami PS2 CIB", "7000", false, none},
+		{"Demon's Souls", "PlayStation 3", "", "Demons Souls PS3 complete", "3000", false, bucketCIB},
+	} {
+		got, ok := newTarget(tc.title, tc.platform, tc.region).classify(listing{Title: tc.listing, ConditionID: tc.cond}, tc.byBarcode)
+		if !ok {
+			got = none
+		}
+		if got != tc.want {
+			t.Errorf("%s [%s %s]: %q = %d, want %d", tc.title, tc.platform, tc.region, tc.listing, got, tc.want)
+		}
+	}
+	if _, ok := newTarget("Okami", "PlayStation 2", "").classify(listing{Title: "Okami PS2 CIB", Variations: true}, false); ok {
+		t.Error("multi-item listing accepted")
+	}
+}
+
+func TestMarketPrice(t *testing.T) {
+	wantPrice(t, "two", marketPrice([]int{1000, 1100}), 0)
+	wantPrice(t, "outliers", marketPrice([]int{100, 1000, 1100, 1200, 9900}), 1100)
+	wantPrice(t, "too few after outliers", marketPrice([]int{1000, 1100, 9900}), 0)
+}
+
+func TestUnlabelledCountsAsLooseOnlyWhenNeeded(t *testing.T) {
+	mk := func(b bucket, cents ...int) (out []match) {
+		for _, c := range cents {
+			out = append(out, match{listing{Cents: c}, b})
+		}
+		return out
+	}
+	p := priceBuckets(append(mk(bucketLoose, 1000, 1100, 1200), mk(bucketUnlabelled, 2000, 2100, 2200)...))
+	wantPrice(t, "labelled", p.Loose, 1100)
+	p = priceBuckets(append(mk(bucketLoose, 1000), mk(bucketUnlabelled, 1500, 1600)...))
+	wantPrice(t, "fallback", p.Loose, 1500)
 }
 
 func TestMedianAveragesEvenCounts(t *testing.T) {

@@ -90,6 +90,9 @@ enum AppDatabase {
         migrator.registerMigration("v5-box-cover") { db in
             try db.execute(sql: "ALTER TABLE library_items ADD COLUMN box_cover_id TEXT")
         }
+        migrator.registerMigration("v6-manual-price") { db in
+            try db.execute(sql: "ALTER TABLE library_items ADD COLUMN manual_price_cents INTEGER")
+        }
         return migrator
     }
 }

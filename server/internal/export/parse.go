@@ -81,17 +81,18 @@ func ParseLibraryCSV(data []byte) ([]model.Item, error) {
 			updated = t
 		}
 		item := model.Item{
-			ID:             id,
-			Title:          title,
-			Platform:       platform,
-			Region:         model.NormalizeRegion(getNamed(rec, "region")),
-			Completeness:   model.NormalizeCompleteness(getNamed(rec, "completeness", "complete")),
-			Notes:          getNamed(rec, "notes"),
-			IGDBGameID:     parseInt64(getNamed(rec, "igdb_game_id")),
-			IGDBPlatformID: parseInt64(getNamed(rec, "igdb_platform_id")),
-			Barcode:        parseBarcode(getNamed(rec, "barcode", "upc", "ean")),
-			CreatedAt:      created,
-			UpdatedAt:      updated,
+			ID:               id,
+			Title:            title,
+			Platform:         platform,
+			Region:           model.NormalizeRegion(getNamed(rec, "region")),
+			Completeness:     model.NormalizeCompleteness(getNamed(rec, "completeness", "complete")),
+			Notes:            getNamed(rec, "notes"),
+			IGDBGameID:       parseInt64(getNamed(rec, "igdb_game_id")),
+			IGDBPlatformID:   parseInt64(getNamed(rec, "igdb_platform_id")),
+			Barcode:          parseBarcode(getNamed(rec, "barcode", "upc", "ean")),
+			ManualPriceCents: parseDollars(getNamed(rec, "manual_price")),
+			CreatedAt:        created,
+			UpdatedAt:        updated,
 		}
 		items = append(items, item)
 	}
@@ -140,6 +141,16 @@ func parseBarcode(s string) *string {
 		return nil
 	}
 	return &out
+}
+
+func parseDollars(s string) *int {
+	s = strings.NewReplacer("$", "", ",", "").Replace(s)
+	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	if err != nil || !(f >= 0 && f <= 1_000_000) {
+		return nil
+	}
+	cents := int(f*100 + 0.5)
+	return &cents
 }
 
 func parseInt64(s string) *int64 {

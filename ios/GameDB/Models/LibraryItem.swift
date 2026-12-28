@@ -13,6 +13,8 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
     var coverId: String?
     var boxCoverId: String?
     var barcode: String?
+    /// Entered by hand; replaces the market price.
+    var manualPriceCents: Int?
     var createdAt: String
     var updatedAt: String
     var deletedAt: String?
@@ -34,6 +36,7 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
             coverId: nil,
             boxCoverId: nil,
             barcode: barcode,
+            manualPriceCents: nil,
             createdAt: now,
             updatedAt: now,
             deletedAt: nil,
@@ -45,6 +48,10 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
 
     static func now() -> String {
         RFC3339.string(Date())
+    }
+
+    func priceCents(quote: PriceQuote?) -> Int? {
+        manualPriceCents ?? quote?.cents(for: completeness)
     }
 
     func touching() -> LibraryItem {
@@ -63,6 +70,7 @@ extension LibraryItem: Codable {
         case coverId = "cover_id"
         case boxCoverId = "box_cover_id"
         case barcode
+        case manualPriceCents = "manual_price_cents"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case deletedAt = "deleted_at"
@@ -87,6 +95,7 @@ extension LibraryItem: Codable {
         } else {
             barcode = nil
         }
+        manualPriceCents = try c.decodeIfPresent(Int.self, forKey: .manualPriceCents)
         createdAt = try c.decode(String.self, forKey: .createdAt)
         updatedAt = try c.decode(String.self, forKey: .updatedAt)
         if let deleted = try c.decodeIfPresent(String.self, forKey: .deletedAt), !deleted.isEmpty {
@@ -116,6 +125,12 @@ extension LibraryItem: Codable {
         } else {
             try c.encodeNil(forKey: .barcode)
         }
+        // Always sent: the server keeps its price when the key is missing.
+        if let manualPriceCents {
+            try c.encode(manualPriceCents, forKey: .manualPriceCents)
+        } else {
+            try c.encodeNil(forKey: .manualPriceCents)
+        }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(updatedAt, forKey: .updatedAt)
         try c.encodeIfPresent(deletedAt, forKey: .deletedAt)
@@ -138,6 +153,7 @@ extension LibraryItem: FetchableRecord, PersistableRecord {
         coverId = row["cover_id"]
         boxCoverId = row["box_cover_id"]
         barcode = row["barcode"]
+        manualPriceCents = row["manual_price_cents"]
         createdAt = row["created_at"]
         updatedAt = row["updated_at"]
         deletedAt = row["deleted_at"]
@@ -159,6 +175,7 @@ extension LibraryItem: FetchableRecord, PersistableRecord {
         container["cover_id"] = coverId
         container["box_cover_id"] = boxCoverId
         container["barcode"] = barcode
+        container["manual_price_cents"] = manualPriceCents
         container["created_at"] = createdAt
         container["updated_at"] = updatedAt
         container["deleted_at"] = deletedAt

@@ -75,7 +75,7 @@ struct ShelfStats: Equatable {
             region[r, default: 0] += 1
             let c = item.completeness.isEmpty ? "unknown" : item.completeness
             complete[c, default: 0] += 1
-            if let cents = quotes[item.id]?.cents(for: item.completeness) {
+            if let cents = item.priceCents(quote: quotes[item.id]) {
                 platValue[item.platform, default: 0] += cents
                 pricedRows.append(ShelfPriceRow(id: item.id, title: item.title, platform: item.platform, cents: cents))
             }

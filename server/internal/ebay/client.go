@@ -54,6 +54,8 @@ func New(clientID, secret, marketplace string) *Client {
 	}
 }
 
+// Quote holds median asking prices. A nil price means there were too few
+// matching listings to trust one.
 type Quote struct {
 	Name     string
 	Console  string
@@ -64,46 +66,83 @@ type Quote struct {
 	Listings int
 }
 
-func (c *Client) Quote(ctx context.Context, title, platform, code string) (Quote, error) {
-	var listings []listing
-	var err error
-	searchURL := SearchURL(title, platform, code)
+func (c *Client) Quote(ctx context.Context, title, platform, region, code string) (Quote, error) {
+	t := newTarget(title, platform, region)
+	seen := map[string]bool{}
+	var matched []match
+	add := func(in []listing, byBarcode bool) {
+		for _, l := range in {
+			if l.ID != "" && seen[l.ID] {
+				continue
+			}
+			b, ok := t.classify(l, byBarcode)
+			if !ok {
+				continue
+			}
+			seen[l.ID] = true
+			matched = append(matched, match{listing: l, bucket: b})
+		}
+	}
+
 	if code != "" {
 		for _, gtin := range barcode.Variants(code) {
-			listings, err = c.search(ctx, "", gtin)
+			found, err := c.search(ctx, "", gtin)
 			if err != nil {
 				return Quote{}, err
 			}
-			if len(listings) > 0 {
+			if len(found) > 0 {
+				t.inferEditions(found)
+				add(found, true)
 				break
 			}
 		}
 	}
-	if len(listings) == 0 {
-		q := strings.TrimSpace(title + " " + platform)
-		listings, err = c.search(ctx, q, "")
-		if err != nil {
-			return Quote{}, err
+	p := priceBuckets(matched)
+	if q := t.query(title, platform); q != "" && t.hasTitle {
+		// The second search helps sellers' complete copies surface when the
+		// first is mostly unlabelled.
+		for _, extra := range []string{"", " complete"} {
+			if p.CIB != nil && (extra != "" || (p.Loose != nil && p.New != nil)) {
+				break
+			}
+			found, err := c.search(ctx, q+extra, "")
+			if err != nil {
+				return Quote{}, err
+			}
+			add(found, false)
+			p = priceBuckets(matched)
 		}
 	}
-	matched := filterListings(listings, title, platform)
-	if len(matched) == 0 {
-		return Quote{}, nil
-	}
-	loose, cib, neu := bucketPrices(matched)
-	name := matched[0].Title
-	if score := barcode.NameScore(name, title, nil, ""); score < 50 {
-		name = title
-	}
-	return Quote{
-		Name:     name,
+
+	out := Quote{
+		Name:     title,
 		Console:  platform,
-		URL:      searchURL,
-		Loose:    medianPtr(loose),
-		CIB:      medianPtr(cib),
-		New:      medianPtr(neu),
+		URL:      SearchURL(title, platform, code),
+		Loose:    p.Loose,
+		CIB:      p.CIB,
+		New:      p.New,
 		Listings: len(matched),
-	}, nil
+	}
+	if title == "" && len(matched) > 0 {
+		out.Name = matched[0].Title
+	}
+	return out, nil
+}
+
+// query is the keyword search, naming the release when the title doesn't.
+func (t target) query(title, platform string) string {
+	parts := []string{title, platform}
+	for e := range t.inferred {
+		parts = append(parts, e)
+	}
+	sort.Strings(parts[2:])
+	switch t.region {
+	case "jp":
+		parts = append(parts, "Japan")
+	case "eu", "au":
+		parts = append(parts, "PAL")
+	}
+	return strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
 }
 
 func SearchURL(title, platform, code string) string {
@@ -115,11 +154,13 @@ func SearchURL(title, platform, code string) string {
 }
 
 type listing struct {
+	ID          string
 	Title       string
 	Cents       int
 	Currency    string
 	Condition   string
 	ConditionID string
+	Variations  bool // one listing for several items, priced from the cheapest
 }
 
 func (c *Client) search(ctx context.Context, q, gtin string) ([]listing, error) {
@@ -129,7 +170,7 @@ func (c *Client) search(ctx context.Context, q, gtin string) ([]listing, error) 
 	}
 	c.throttle()
 	vals := url.Values{}
-	vals.Set("limit", "50")
+	vals.Set("limit", "200")
 	vals.Set("category_ids", videoGames)
 	if gtin != "" {
 		vals.Set("gtin", gtin)
@@ -158,12 +199,14 @@ func (c *Client) search(ctx context.Context, q, gtin string) ([]listing, error) 
 		return nil, err
 	}
 	defer res.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(res.Body, 2<<20))
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 8<<20))
 	if res.StatusCode >= 400 {
 		return nil, fmt.Errorf("ebay browse: HTTP %d %s", res.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var parsed struct {
 		ItemSummaries []struct {
+			ItemID      string `json:"itemId"`
+			GroupType   string `json:"itemGroupType"`
 			Title       string `json:"title"`
 			Condition   string `json:"condition"`
 			ConditionID string `json:"conditionId"`
@@ -183,6 +226,8 @@ func (c *Client) search(ctx context.Context, q, gtin string) ([]listing, error) 
 			continue
 		}
 		out = append(out, listing{
+			ID:          it.ItemID,
+			Variations:  it.GroupType != "",
 			Title:       it.Title,
 			Cents:       cents,
 			Currency:    it.Price.Currency,
@@ -191,99 +236,6 @@ func (c *Client) search(ctx context.Context, q, gtin string) ([]listing, error) 
 		})
 	}
 	return out, nil
-}
-
-func filterListings(in []listing, title, platform string) []listing {
-	var out []listing
-	for _, l := range in {
-		if skipListingTitle(l.Title) {
-			continue
-		}
-		low := strings.ToLower(l.Title)
-		score := barcode.NameScore(l.Title, title, nil, "")
-		if platform != "" && strings.Contains(low, strings.ToLower(platform)) {
-			score += 15
-		}
-		if score < 40 {
-			continue
-		}
-		out = append(out, l)
-	}
-	return out
-}
-
-func skipListingTitle(title string) bool {
-	low := strings.ToLower(title)
-	if strings.Contains(low, "lot of") || strings.Contains(low, "bundle") || strings.Contains(low, "lot:") {
-		return true
-	}
-	return hasSpecialEditionToken(low)
-}
-
-func hasSpecialEditionToken(low string) bool {
-	start := 0
-	for i, r := range low {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
-			continue
-		}
-		if tokenSpecial(low[start:i]) {
-			return true
-		}
-		start = i + 1
-	}
-	return tokenSpecial(low[start:])
-}
-
-func tokenSpecial(w string) bool {
-	switch w {
-	case "signed", "autograph", "autographed", "signature", "numbered", "exclusive":
-		return true
-	default:
-		return false
-	}
-}
-
-func bucketPrices(in []listing) (loose, cib, neu []int) {
-	for _, l := range in {
-		if isNewCondition(l) {
-			neu = append(neu, l.Cents)
-			continue
-		}
-		low := strings.ToLower(l.Title)
-		if looksCIB(low) {
-			cib = append(cib, l.Cents)
-			continue
-		}
-		if looksLoose(low) {
-			loose = append(loose, l.Cents)
-			continue
-		}
-		loose = append(loose, l.Cents)
-	}
-	return loose, cib, neu
-}
-
-func isNewCondition(l listing) bool {
-	id := l.ConditionID
-	return id == "1000" || id == "1500" || strings.EqualFold(l.Condition, "New")
-}
-
-func looksCIB(title string) bool {
-	for _, p := range []string{"cib", "complete in box", "complete-in-box", "box and manual", "case and manual", "with manual", "w/ manual", "w/manual"} {
-		if strings.Contains(title, p) {
-			return true
-		}
-	}
-	return false
-}
-
-func looksLoose(title string) bool {
-	for _, p := range []string{"disc only", "disk only", "cart only", "cartridge only", "game only", "loose"} {
-		if strings.Contains(title, p) {
-			return true
-		}
-	}
-	return false
 }
 
 func parseUSDCents(value, currency string) (int, bool) {

@@ -76,7 +76,7 @@ struct LibraryView: View {
                                 NavigationLink(value: item) {
                                     GameGridCell(
                                         item: item,
-                                        price: store.quotes[item.id]?.cents(for: item.completeness).map(PriceQuote.usd)
+                                        price: item.priceCents(quote: store.quotes[item.id]).map(PriceQuote.usd)
                                     )
                                 }
                                 .buttonStyle(.plain)

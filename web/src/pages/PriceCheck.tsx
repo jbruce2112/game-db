@@ -392,7 +392,7 @@ function PricePanel({
 
 function PriceTiles({ result }: { result: PriceCheckResult }) {
   const v = result.value;
-  if (result.status !== "ok" || !v) {
+  if (result.status === "not_found" || !v) {
     return <p className="mt-4 text-sm text-[#9aa3b2]">No listings found for this title.</p>;
   }
   return (
@@ -426,7 +426,11 @@ function PriceTile({ label, cents }: { label: string; cents: number | null | und
   return (
     <div className="rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-3 text-center">
       <div className="text-xs text-[#9aa3b2]">{label}</div>
-      <div className="mt-1 text-lg font-semibold text-[#e2b14a]">{formatUSD(cents) ?? "—"}</div>
+      {cents == null ? (
+        <div className="mt-2 text-xs text-[#9aa3b2]">Not enough data</div>
+      ) : (
+        <div className="mt-1 text-lg font-semibold text-[#e2b14a]">{formatUSD(cents)}</div>
+      )}
     </div>
   );
 }

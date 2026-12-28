@@ -15,6 +15,8 @@ export type LibraryItem = {
   box_cover_id: string | null;
   box_cover_url: string | null;
   barcode: string | null;
+  /** Entered by hand; replaces the market price. */
+  manual_price_cents: number | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -29,16 +31,17 @@ export type PriceValue = {
   url: string;
   source?: string;
   listings?: number;
-  loose_cents: number | null;
-  cib_cents: number | null;
-  new_cents: number | null;
+  /** Missing when too few listings matched to give a price. */
+  loose_cents?: number | null;
+  cib_cents?: number | null;
+  new_cents?: number | null;
 };
 
 export type PriceCheck = {
   title: string;
   platform: string;
   barcode?: string;
-  status: "ok" | "not_found";
+  status: "ok" | "insufficient" | "not_found";
   value: PriceValue | null;
 };
 

@@ -28,8 +28,10 @@ type writeBody struct {
 	Notes          *string `json:"notes"`
 	IGDBGameID     *int64  `json:"igdb_game_id"`
 	Barcode        *string `json:"barcode"`
-	CreatedAt      *string `json:"created_at"`
-	UpdatedAt      *string `json:"updated_at"`
+	// Absent leaves the price alone; null clears it.
+	ManualPriceCents json.RawMessage `json:"manual_price_cents"`
+	CreatedAt        *string         `json:"created_at"`
+	UpdatedAt        *string         `json:"updated_at"`
 }
 
 func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
@@ -276,6 +278,14 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 		}
 		item.Barcode = code
 	}
+	if body.ManualPriceCents != nil {
+		cents, err := model.ParseManualPrice(body.ManualPriceCents)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		item.ManualPriceCents = cents
+	}
 	if body.Completeness != nil {
 		item.Completeness = model.NormalizeCompleteness(*body.Completeness)
 	}
@@ -417,6 +427,14 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 		} else {
 			item.Region = model.NormalizeRegion(*body.Region)
 		}
+	}
+	if body.ManualPriceCents != nil {
+		cents, err := model.ParseManualPrice(body.ManualPriceCents)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		item.ManualPriceCents = cents
 	}
 	if body.Completeness != nil {
 		item.Completeness = model.NormalizeCompleteness(*body.Completeness)

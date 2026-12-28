@@ -118,6 +118,12 @@ The process still prefers real environment variables over the file. Docker Compo
 | `PRICECHARTING_TOKEN` | optional | | Paid PriceCharting token (used if eBay is unset) |
 | `THEGAMESDB_API_KEY` | for box art | | Free TheGamesDB key for platform box fronts |
 
+### How eBay prices work
+
+Prices are the median of current Buy It Now asking prices, not sold prices, so they tend to run above PriceCharting. A listing counts only when its title matches the game, platform, edition, and region of your copy; lots, reproductions, graded, and broken copies are skipped. Listings that don't state a condition count as loose, and only when fewer than three say so themselves. Outliers are dropped, and a condition with fewer than three remaining listings shows "not enough data".
+
+To price a special edition or budget reprint, put it in the title ("Collector's Edition", "Greatest Hits") or add the barcode. "My price" on a game overrides the market price.
+
 ## Layout
 
 See `plan.md` for the v1 design (sync, auth, data model, backlog).

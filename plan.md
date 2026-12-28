@@ -85,6 +85,7 @@ One row per physical copy. Duplicates allowed (two copies of the same title).
 | `igdb_game_id` | Nullable, for later re-fetch — not unique |
 | `cover_id` | Nullable, file on the server volume |
 | `barcode` | Nullable UPC/EAN on this copy |
+| `manual_price_cents` | Nullable price entered by hand; replaces the market price |
 | `created_at` / `updated_at` | UTC RFC3339 |
 | `deleted_at` | Tombstone; rows are hidden, not hard-deleted |
 | `dirty` | Client-only: needs push |
@@ -180,10 +181,6 @@ Web CRUD uses the resource routes. iOS prefers `/sync` after first load but may 
 - Local SQLite as the working copy at all times
 - Platform sidebar: filter the library by console with per-platform counts
 
-**Next**
-
-- ebay pricing issues
-
 **Explicitly not v1** (backlog)
 - Wishlist, multiple collections, hardware, amiibo
 - Custom fields
@@ -191,7 +188,7 @@ Web CRUD uses the resource routes. iOS prefers `/sync` after first load but may 
 - Bonjour/NAS discovery, push notifications
 - Android, public App Store listing
 
-CSV export/import, barcode scan, bulk add, IGDB cover backfill, the web + iOS platform sidebars, statistics, and eBay asking prices are implemented.
+CSV export/import, barcode scan, bulk add, IGDB cover backfill, the web + iOS platform sidebars, statistics, eBay asking prices (sorted by condition, edition, platform, and region, with outliers removed), and manual prices are implemented.
 
 ## Repo layout (monorepo)
 

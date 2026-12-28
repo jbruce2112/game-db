@@ -11,6 +11,7 @@ struct GameDetailView: View {
     @State private var completeness = "unknown"
     @State private var notes = ""
     @State private var barcode = ""
+    @State private var price = ""
 
     private var item: LibraryItem? {
         store.items.first(where: { $0.id == itemID && ($0.deletedAt ?? "").isEmpty })
@@ -44,6 +45,13 @@ struct GameDetailView: View {
                     }
                     TextField("Barcode", text: $barcode)
                         .keyboardType(.numberPad)
+                    TextField("My price (blank uses market price)", text: $price)
+                        .keyboardType(.decimalPad)
+                    if !priceIsValid {
+                        Text("Enter an amount like 24.99.")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
                     TextField("Notes", text: $notes, axis: .vertical)
                         .lineLimit(3...6)
                     LabeledContent("Added to collection", value: RFC3339.addedLabel(item.createdAt))
@@ -57,15 +65,9 @@ struct GameDetailView: View {
                         if let n = quote.listings, n > 0 {
                             LabeledContent("Listings", value: String(n))
                         }
-                        if let cents = quote.looseCents {
-                            LabeledContent("Loose", value: PriceQuote.usd(cents))
-                        }
-                        if let cents = quote.cibCents {
-                            LabeledContent("CIB", value: PriceQuote.usd(cents))
-                        }
-                        if let cents = quote.newCents {
-                            LabeledContent("New", value: PriceQuote.usd(cents))
-                        }
+                        LabeledContent("Loose", value: marketPrice(quote.looseCents))
+                        LabeledContent("CIB", value: marketPrice(quote.cibCents))
+                        LabeledContent("New", value: marketPrice(quote.newCents))
                         if let url = URL(string: quote.url), !quote.url.isEmpty {
                             Link(quote.source == "ebay" ? "See listings on eBay" : "Open on PriceCharting", destination: url)
                         }
@@ -73,6 +75,7 @@ struct GameDetailView: View {
                 }
                 Section {
                     Button("Save") { save(item) }
+                        .disabled(!priceIsValid)
                     Button("Delete", role: .destructive) {
                         try? store.delete(item)
                         dismiss()
@@ -87,6 +90,14 @@ struct GameDetailView: View {
         .onAppear { load() }
     }
 
+    private var priceIsValid: Bool {
+        price.trimmingCharacters(in: .whitespaces).isEmpty || PriceQuote.parseUSD(price) != nil
+    }
+
+    private func marketPrice(_ cents: Int?) -> String {
+        cents.map(PriceQuote.usd) ?? "Not enough data"
+    }
+
     private func load() {
         guard let item else { return }
         title = item.title
@@ -95,6 +106,7 @@ struct GameDetailView: View {
         completeness = item.completeness
         notes = item.notes
         barcode = item.barcode ?? ""
+        price = item.manualPriceCents.map { String(format: "%d.%02d", $0 / 100, $0 % 100) } ?? ""
     }
 
     private func save(_ item: LibraryItem) {
@@ -106,6 +118,7 @@ struct GameDetailView: View {
         next.notes = notes
         let code = barcode.filter(\.isNumber)
         next.barcode = code.isEmpty ? nil : code
+        next.manualPriceCents = PriceQuote.parseUSD(price)
         try? store.upsert(next)
         dismiss()
     }
