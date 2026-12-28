@@ -24,6 +24,7 @@ import (
 	"game-db/internal/config"
 	"game-db/internal/ebay"
 	"game-db/internal/igdb"
+	"game-db/internal/launchbox"
 	"game-db/internal/pricecharting"
 	"game-db/internal/store"
 	"game-db/internal/tgdb"
@@ -48,6 +49,8 @@ type Handler struct {
 	tgdb              boxArtSource
 	boxBackfillBusy   atomic.Bool
 	boxInflight       sync.Map
+	boxCooldown       cooldown
+	launchbox         regionalArtSource
 }
 
 func New(cfg config.Config, st *store.Store, ig *igdb.Client, log *slog.Logger, frontend fs.FS) *Handler {
@@ -60,6 +63,9 @@ func New(cfg config.Config, st *store.Store, ig *igdb.Client, log *slog.Logger, 
 	}
 	if cfg.TGDBConfigured() {
 		h.tgdb = tgdb.New(cfg.TheGamesDBAPIKey)
+	}
+	if cfg.LaunchBoxEnabled {
+		h.launchbox = launchbox.New(cfg.DataDir)
 	}
 	return h
 }
@@ -88,6 +94,9 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /v1/covers/{id}", h.auth(h.cover))
 	mux.HandleFunc("GET /v1/library/{id}/cover", h.auth(h.libraryCover))
 	mux.HandleFunc("GET /v1/library/{id}/box-cover", h.auth(h.libraryBoxCover))
+	mux.HandleFunc("GET /v1/library/{id}/artwork", h.auth(h.listArtwork))
+	mux.HandleFunc("PUT /v1/library/{id}/artwork", h.auth(h.putArtwork))
+	mux.HandleFunc("DELETE /v1/library/{id}/artwork", h.auth(h.deleteArtwork))
 	mux.HandleFunc("POST /v1/cache/clear", h.auth(h.clearCache))
 
 	mux.HandleFunc("GET /{path...}", h.spa)
@@ -146,6 +155,7 @@ func (h *Handler) me(w http.ResponseWriter, _ *http.Request) {
 		"ebay_configured":          h.cfg.EbayConfigured(),
 		"prices_configured":        h.cfg.PricesConfigured(),
 		"tgdb_configured":          h.cfg.TGDBConfigured(),
+		"box_art_configured":       h.boxArtConfigured(),
 	})
 }
 

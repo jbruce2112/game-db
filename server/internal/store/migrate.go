@@ -63,11 +63,17 @@ func migrate(db *sql.DB) error {
 		return err
 	}
 	if _, err := db.Exec(`
-		CREATE TABLE IF NOT EXISTS box_cover_misses (
+		CREATE TABLE IF NOT EXISTS box_cover_matches (
 			item_id    TEXT PRIMARY KEY NOT NULL,
 			query_key  TEXT NOT NULL,
+			status     TEXT NOT NULL,
+			source     TEXT,
 			fetched_at TEXT NOT NULL
 		)`); err != nil {
+		return err
+	}
+	// Replaced by box_cover_matches.
+	if _, err := db.Exec(`DROP TABLE IF EXISTS box_cover_misses`); err != nil {
 		return err
 	}
 	return nil

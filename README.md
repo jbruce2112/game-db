@@ -2,7 +2,7 @@
 
 Self-hosted catalog for a **physical** video game collection. A Go server is the source of truth and hosts the web UI. The iOS app works fully offline and syncs when the server is reachable.
 
-Game metadata and poster art come from [IGDB](https://www.igdb.com/). Optional platform-specific physical box fronts come from [TheGamesDB](https://thegamesdb.net/).
+Game metadata and poster art come from [IGDB](https://www.igdb.com/). Physical box fronts for each copy's region come from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com/) (no key needed), with [TheGamesDB](https://thegamesdb.net/) as an optional second source.
 
 ## Quick start (Docker)
 
@@ -116,7 +116,8 @@ The process still prefers real environment variables over the file. Docker Compo
 | `EBAY_CLIENT_SECRET` | for values | | eBay Cert ID |
 | `EBAY_MARKETPLACE` | no | `EBAY_US` | eBay marketplace for asking prices |
 | `PRICECHARTING_TOKEN` | optional | | Paid PriceCharting token (used if eBay is unset) |
-| `THEGAMESDB_API_KEY` | for box art | | Free TheGamesDB key for platform box fronts |
+| `LAUNCHBOX_ENABLED` | no | `1` | Box fronts by region. Downloads about 110 MB once a month and keeps a local index; `0` turns it off |
+| `THEGAMESDB_API_KEY` | no | | Free TheGamesDB key, used for US copies that LaunchBox has no front for |
 
 ### How eBay prices work
 
