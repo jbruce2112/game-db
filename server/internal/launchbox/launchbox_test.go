@@ -33,6 +33,10 @@ const metadata = `<?xml version="1.0" standalone="yes"?>
   <GameImage><DatabaseID>8</DatabaseID><FileName>tr.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
   <Game><Name>Control: Ultimate Edition</Name><DatabaseID>9</DatabaseID><Platform>Sony Playstation 5</Platform></Game>
   <GameImage><DatabaseID>9</DatabaseID><FileName>control.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
+  <Game><Name>Twisted Metal</Name><DatabaseID>12</DatabaseID><Platform>Sony Playstation</Platform></Game>
+  <GameImage><DatabaseID>12</DatabaseID><FileName>r2_a.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
+  <GameImage><DatabaseID>12</DatabaseID><FileName>c.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
+  <GameImage><DatabaseID>12</DatabaseID><FileName>b.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
   <Game><Name>Control Resonant</Name><DatabaseID>10</DatabaseID><Platform>Sony Playstation 5</Platform></Game>
   <GameImage><DatabaseID>10</DatabaseID><FileName>resonant.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
   <Game><Name>Silent Hill f</Name><DatabaseID>11</DatabaseID><Platform>Sony Playstation 5</Platform></Game>
@@ -87,6 +91,7 @@ func TestFindMatchesRegion(t *testing.T) {
 		{"Tomb Raider IV-VI Remastered", "PlayStation 5", "us", "tr.jpg"},
 		{"Control", "PlayStation 5", "us", "control.jpg"}, // the only edition, and not Resonant
 		{"Resident Evil 4: 20th Anniversary Edition", "PlayStation 5", "us", "re4.jpg"},
+		{"Twisted Metal", "PlayStation", "us", "b.jpg"}, // whatever order the archive has them in
 		{"Silent Hill f", "PlayStation 5", "us", "shf.jpg"},
 		{"Silent Hill f", "PlayStation 5", "eu", ""},
 		{"Bloodborne", "PlayStation 5", "us", ""},

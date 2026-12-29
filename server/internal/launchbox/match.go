@@ -211,6 +211,11 @@ func (c *Client) Find(ctx context.Context, title, platform, region string) ([]Fr
 	return out, nil
 }
 
+// stableOrder ranks pictures of the same kind. The archive lists them in another
+// order each time it is published. File names that begin with "r2_" are later
+// uploads, which more often show a variant.
+const stableOrder = `substr(f.file, 1, 3) = 'r2_', f.file`
+
 // fronts lists the art of every game with this exact title, games whose main
 // name matches first.
 func (c *Client) fronts(ctx context.Context, title, platform string) ([]Front, error) {
@@ -224,7 +229,7 @@ func (c *Client) fronts(ctx context.Context, title, platform string) ([]Front, e
 		JOIN games g ON g.id = n.game_id
 		JOIN fronts f ON f.game_id = g.id
 		WHERE g.platform = ?
-		ORDER BY f.kind, n.main DESC, g.id, f.rowid`, key, plat)
+		ORDER BY f.kind, n.main DESC, g.id, `+stableOrder, key, plat)
 }
 
 func (c *Client) onlyRelease(ctx context.Context, title, platform string) ([]Front, error) {
@@ -238,7 +243,7 @@ func (c *Client) onlyRelease(ctx context.Context, title, platform string) ([]Fro
 		JOIN games g ON g.id = n.game_id
 		JOIN fronts f ON f.game_id = g.id
 		WHERE g.platform = ?
-		ORDER BY f.kind, g.id, f.rowid`, key, key, plat)
+		ORDER BY f.kind, g.id, `+stableOrder, key, key, plat)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +276,7 @@ func (c *Client) Search(ctx context.Context, title, platform, region string, lim
 			JOIN games g ON g.id = n.game_id
 			JOIN fronts f ON f.game_id = g.id
 			WHERE g.platform = ?
-			ORDER BY length(g.name), g.id, f.kind, f.rowid
+			ORDER BY length(g.name), g.id, f.kind, `+stableOrder+`
 			LIMIT ?`, key, plat, limit)
 		if err != nil {
 			return nil, err

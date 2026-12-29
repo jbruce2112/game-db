@@ -214,7 +214,7 @@ func (s sample) marked(platform string) bool {
 func KnowsReissues(platform string) bool {
 	switch platform {
 	case "sony playstation", "sony playstation 2", "sony psp", "sony playstation 3", "sony playstation 4",
-		"nintendo gamecube", "nintendo wii", "microsoft xbox":
+		"nintendo gamecube", "nintendo wii", "microsoft xbox", "sega genesis":
 		return true
 	}
 	return false
@@ -240,6 +240,12 @@ func (s sample) reissue(platform string) bool {
 	case "nintendo wii":
 		return s.share(.005, .3, .02, .9, red) >= .8 && s.share(.98, .3, .995, .9, red) >= .8 &&
 			s.share(.06, .01, .25, .08, gold) >= .3
+	case "sega genesis":
+		// "SEGA CLASSIC" in white across a black field, with red strips to the left
+		// and below.
+		return s.share(.02, .3, .08, .8, red) >= .7 && s.share(.22, .19, .97, .23, dark) >= .9 &&
+			s.share(.24, .05, .96, .16, light) >= .2 && s.share(.24, .05, .96, .16, dark) >= .3 &&
+			s.share(.23, .92, .45, .96, red) >= .7
 	case "microsoft xbox":
 		return s.share(.35, .02, .6, .07, silver) >= .8 && s.share(.03, .11, .09, .145, silver) >= .8 && s.share(.92, .115, .98, .145, silver) >= .8 &&
 			s.share(.1, .11, .9, .15, silver) >= .5 && s.share(.1, .11, .9, .15, dark) >= .04
