@@ -23,9 +23,8 @@ type CheckResult struct {
 	Reset     time.Time
 }
 
-// Check looks up one code for an unattended pass over many. It leaves out
-// Go-UPC, whose terms don't allow automated tools. An empty title with no error
-// means that no catalog lists the code.
+// Check looks up one code for an unattended pass over many. An empty
+// title with no error means that no catalog lists the code.
 func Check(ctx context.Context, client *http.Client, code string) (CheckResult, error) {
 	p, header, err := fetchUPCitemdb(ctx, client, code)
 	if err != nil {

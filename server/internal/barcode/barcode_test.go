@@ -151,46 +151,6 @@ func TestLookupFallsBack(t *testing.T) {
 	}
 }
 
-func TestLookupFallsBackToGoUPC(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/upc" || strings.HasPrefix(r.URL.Path, "/off/") {
-			w.WriteHeader(404)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(`<html><h1 class="product-name">Super Deluxe Games Tetris Effect: Connected For PlayStation 5</h1></html>`))
-	}))
-	t.Cleanup(srv.Close)
-	old := UPCItemDBURL
-	oldOFF := OpenProductsURL
-	oldGo := GoUPCURL
-	UPCItemDBURL = srv.URL + "/upc"
-	OpenProductsURL = srv.URL + "/off/"
-	GoUPCURL = srv.URL
-	t.Cleanup(func() {
-		UPCItemDBURL = old
-		OpenProductsURL = oldOFF
-		GoUPCURL = oldGo
-	})
-	p, err := Lookup(context.Background(), srv.Client(), []string{"4570101050335"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p.Title != "Super Deluxe Games Tetris Effect: Connected For PlayStation 5" || p.Source != "goupc" {
-		t.Fatalf("%+v", p)
-	}
-}
-
-func TestParseGoUPC(t *testing.T) {
-	html := `<title>Super Deluxe Games Tetris Effect: Connected For PlayStation 5 — EAN 4570101050335 — Go-UPC</title>`
-	if got := parseGoUPC(html); got != "Super Deluxe Games Tetris Effect: Connected For PlayStation 5" {
-		t.Fatalf("%q", got)
-	}
-	if got := parseGoUPC(`<title>Invalid Value — Go-UPC</title>`); got != "" {
-		t.Fatalf("invalid %q", got)
-	}
-}
-
 func TestColoursCoverage(t *testing.T) {
 	if TokenCoverage("Sonic Colours: Ultimate", "Sonic Colors: Ultimate") < 0.8 {
 		t.Fatalf("coverage %v", TokenCoverage("Sonic Colours: Ultimate", "Sonic Colors: Ultimate"))
