@@ -140,6 +140,7 @@ Single-user, few devices, rare concurrent edits → **state-based last-write-win
    - A local row that the server neither lists nor sends as a tombstone is unknown to it (new server, restored backup), so the client uploads it. Only a tombstone deletes a game on another device; CSV import writes tombstones for the games it leaves out.
    - `edition` and `manual_price_cents` missing from a row (not null) mean the app is too old to know them, so the server keeps its own.
    - A row edited while a sync is running keeps the edit and stays `dirty`.
+   - A restore on the server (`gamedb restore`) dates every row that changed since the backup just after the version it replaces, and turns games added since into tombstones, so devices take the restored library instead of undoing it.
 6. Covers are not in the sync payload. The server downloads missing covers from IGDB (`GET /v1/library/{id}/cover` on demand, plus a background backfill). iOS only GETs `/v1/covers/{id}` for its local cache.
 
 **Known v1 limitation:** LWW is **record-level**. Editing notes on the phone and title on the web at the same time keeps one whole row. Fine for one person; field-level merge is a later upgrade.
