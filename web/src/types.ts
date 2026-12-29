@@ -110,6 +110,7 @@ export type BarcodeSearch = {
   platform_hint?: string;
   platform?: string;
   edition?: string;
+  region?: Region;
   lookup_error?: string;
   games: SearchGame[];
   owned: OwnedCopy[];

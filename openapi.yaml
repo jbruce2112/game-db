@@ -421,6 +421,7 @@ paths:
                   source: { type: string }
                   platform_hint: { type: string }
                   edition: { type: string }
+                  region: { type: string, description: "From an owned copy, the listing, or the barcode's number" }
                   lookup_error: { type: string }
                   games:
                     type: array
@@ -527,6 +528,10 @@ paths:
           schema: { type: string }
         - in: query
           name: region
+          schema: { type: string }
+          description: Taken from the barcode when missing
+        - in: query
+          name: edition
           schema: { type: string }
       responses:
         "200":

@@ -217,10 +217,9 @@ func (s *Store) Replace(ctx context.Context, item model.Item) (model.Item, error
 }
 
 // switchedGame reports an edit that moved a copy to another IGDB entry, such as
-// the Collector's Edition of the same game, while keeping the old entry's cover.
+// the Collector's Edition of the same game, so that its cover is out of date.
 func switchedGame(before, after model.Item) bool {
-	return before.IGDBGameID != nil && after.IGDBGameID != nil && *before.IGDBGameID != *after.IGDBGameID &&
-		before.CoverID != nil && after.CoverID != nil && *before.CoverID == *after.CoverID
+	return after.IGDBGameID != nil && (before.IGDBGameID == nil || *before.IGDBGameID != *after.IGDBGameID)
 }
 
 type SyncResult struct {
@@ -269,18 +268,22 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 			}
 			item.CreatedAt = existing.CreatedAt
 			item.SyncSeq = seq
-			if item.CoverID == nil && existing.CoverID != nil {
-				item.CoverID = existing.CoverID
+			// A device that hasn't seen the server's IGDB match yet doesn't mean to
+			// remove it.
+			if item.IGDBGameID == nil {
+				item.IGDBGameID = existing.IGDBGameID
 			}
+			if item.IGDBPlatformID == nil && item.Platform == existing.Platform {
+				item.IGDBPlatformID = existing.IGDBPlatformID
+			}
+			// Art belongs to the server; a device may still hold an older id.
+			item.CoverID, item.BoxCoverID = existing.CoverID, existing.BoxCoverID
 			if switchedGame(existing, item) {
-				item.CoverID = nil
-			}
-			// Box art belongs to the server; a device may still hold an older id.
-			item.BoxCoverID = existing.BoxCoverID
-			if chosen, err := coverChosenTx(ctx, tx, item.ID); err != nil {
-				return SyncResult{}, err
-			} else if chosen {
-				item.CoverID = existing.CoverID
+				if chosen, err := coverChosenTx(ctx, tx, item.ID); err != nil {
+					return SyncResult{}, err
+				} else if !chosen {
+					item.CoverID = nil
+				}
 			}
 			if item.ManualPriceOmitted {
 				item.ManualPriceCents = existing.ManualPriceCents
@@ -368,25 +371,47 @@ func (s *Store) CoverExists(ctx context.Context, id *string) bool {
 	return err == nil && !st.IsDir()
 }
 
-func (s *Store) LinkIGDB(ctx context.Context, itemID string, gameID int64, platformID *int64) error {
-	if itemID == "" || gameID == 0 {
-		return nil
-	}
+// LinkIGDB saves a background match for item. It reports false, changing nothing,
+// when the copy was linked, renamed, or deleted since the search began.
+func (s *Store) LinkIGDB(ctx context.Context, item model.Item, gameID int64) (bool, error) {
+	return s.updateIf(ctx, `
+		UPDATE library_items SET igdb_game_id = ?, igdb_platform_id = COALESCE(?, igdb_platform_id), sync_seq = ?
+		WHERE id = ? AND igdb_game_id IS NULL AND title = ? AND platform = ? AND deleted_at IS NULL`,
+		func(seq int64) []any {
+			return []any{gameID, nullInt(item.IGDBPlatformID), seq, item.ID, item.Title, item.Platform}
+		})
+}
+
+// SetIGDBCover saves the cover of an IGDB entry. It reports false, changing
+// nothing, when the copy is no longer linked to that entry or got a cover by hand.
+func (s *Store) SetIGDBCover(ctx context.Context, itemID string, gameID int64, coverID string) (bool, error) {
+	return s.updateIf(ctx, `
+		UPDATE library_items SET cover_id = ?, sync_seq = ?
+		WHERE id = ? AND igdb_game_id = ? AND deleted_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM box_cover_matches m WHERE m.item_id = library_items.id AND m.status = ?)`,
+		func(seq int64) []any { return []any{coverID, seq, itemID, gameID, BoxChosen} })
+}
+
+// updateIf runs an update with the next sync number and reports whether it
+// changed a row.
+func (s *Store) updateIf(ctx context.Context, q string, args func(seq int64) []any) (bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	seq, err := nextSeq(ctx, tx)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE library_items SET igdb_game_id = ?, igdb_platform_id = COALESCE(?, igdb_platform_id), sync_seq = ?
-		WHERE id = ?`, gameID, nullInt(platformID), seq, itemID); err != nil {
-		return err
+	res, err := tx.ExecContext(ctx, q, args(seq)...)
+	if err != nil {
+		return false, err
 	}
-	return tx.Commit()
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return false, err
+	}
+	return true, tx.Commit()
 }
 
 func (s *Store) SetCoverID(ctx context.Context, itemID, coverID string) error {

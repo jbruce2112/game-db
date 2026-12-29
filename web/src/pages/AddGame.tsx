@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { api } from "../api";
+import { api, hintedPlatform } from "../api";
 import BarcodeScanner, { canScanBarcode } from "../BarcodeScanner";
 import { EditionInput, VersionPicker, addCopy, ownedLabel, regionNames, useVersions } from "../versions";
 import type { Completeness, LibraryItem, Region, SearchGame } from "../types";
@@ -230,12 +230,7 @@ function SearchAdd({ onAdded }: { onAdded: (name: string) => void }) {
 
 function hintPlatformId(game: SearchGame, hint?: string, preferred?: number) {
   if (preferred && game.platforms.some((p) => p.id === preferred)) return preferred;
-  if (hint) {
-    const h = hint.toLowerCase();
-    const match = game.platforms.find((p) => p.name.toLowerCase().includes(h) || h.includes(p.name.toLowerCase()));
-    if (match) return match.id;
-  }
-  return game.platforms[0]?.id ?? 0;
+  return (hintedPlatform(game.platforms, hint) ?? game.platforms[0])?.id ?? 0;
 }
 
 function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) => void }) {
@@ -353,6 +348,7 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
                   preferredPlatformId={hintPlatformId(picked, result.data.platform_hint)}
                   barcode={result.data.barcode}
                   edition={result.data.edition}
+                  region={result.data.region}
                   addLabel="Add"
                   cancelLabel="Cancel"
                   embedded
@@ -392,6 +388,7 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
                 initialPlatform={result.data.platform || ""}
                 initialBarcode={result.data.barcode}
                 initialEdition={result.data.edition}
+                initialRegion={result.data.region}
                 onCancel={cancelReview}
                 onAdded={afterAdded}
               />
@@ -408,6 +405,7 @@ function ConfirmIGDB({
   preferredPlatformId,
   barcode,
   edition: hintedEdition,
+  region: hintedRegion = "us",
   title,
   platform,
   askBarcode = false,
@@ -422,6 +420,7 @@ function ConfirmIGDB({
   barcode?: string;
   /** From the barcode. "" means standard; undefined follows the picked IGDB entry. */
   edition?: string;
+  region?: Region;
   /** Replace IGDB's names, to match the copy already on the shelf. */
   title?: string;
   platform?: string;
@@ -438,7 +437,7 @@ function ConfirmIGDB({
     }
     return game.platforms[0]?.id ?? 0;
   });
-  const [region, setRegion] = useState("us");
+  const [region, setRegion] = useState<string>(hintedRegion);
   const [completeness, setCompleteness] = useState<Completeness | "">("");
   const [code, setCode] = useState(barcode ?? "");
   const qc = useQueryClient();
@@ -572,6 +571,7 @@ function ManualAdd({
   initialPlatform = "",
   initialBarcode = "",
   initialEdition = "",
+  initialRegion = "us",
   onCancel,
   onAdded,
 }: {
@@ -579,12 +579,13 @@ function ManualAdd({
   initialPlatform?: string;
   initialBarcode?: string;
   initialEdition?: string;
+  initialRegion?: Region;
   onCancel?: () => void;
   onAdded: (name: string) => void;
 }) {
   const [title, setTitle] = useState(initialTitle);
   const [platform, setPlatform] = useState(initialPlatform);
-  const [region, setRegion] = useState("us");
+  const [region, setRegion] = useState<string>(initialRegion);
   const [completeness, setCompleteness] = useState<Completeness | "">("");
   const [notes, setNotes] = useState("");
   const [barcode, setBarcode] = useState(initialBarcode);

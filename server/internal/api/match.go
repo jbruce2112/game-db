@@ -34,8 +34,14 @@ func (h *Handler) matchLibraryItem(ctx context.Context, item *model.Item, plats 
 		return false, err
 	}
 	item.IGDBGameID = &hit.ID
-	if err := h.store.LinkIGDB(ctx, item.ID, hit.ID, item.IGDBPlatformID); err != nil {
+	linked, err := h.store.LinkIGDB(ctx, *item, hit.ID)
+	if err != nil {
 		h.log.Warn("igdb match save", "id", item.ID, "err", err)
+		return false, err
+	}
+	if !linked {
+		// Edited during the search. The edit wins, and the next pass looks again.
+		*item, err = h.store.Get(ctx, item.ID)
 		return false, err
 	}
 	if err := h.store.SaveIGDBName(ctx, hit.ID, hit.Name); err != nil {
@@ -44,13 +50,22 @@ func (h *Handler) matchLibraryItem(ctx context.Context, item *model.Item, plats 
 	if hit.CoverImageID != "" {
 		if err := h.cacheCover(ctx, item, hit.CoverImageID); err != nil {
 			h.log.Warn("igdb match cover", "id", item.ID, "err", err)
-		} else if item.CoverID != nil {
-			if err := h.store.SetCoverID(ctx, item.ID, *item.CoverID); err != nil {
-				h.log.Warn("igdb match cover id", "id", item.ID, "err", err)
-			}
+		} else if err := h.saveIGDBCover(ctx, item); err != nil {
+			h.log.Warn("igdb match cover id", "id", item.ID, "err", err)
 		}
 	}
 	return true, nil
+}
+
+// saveIGDBCover saves the cover just downloaded for item, unless item was edited
+// meanwhile. Then item becomes the stored copy.
+func (h *Handler) saveIGDBCover(ctx context.Context, item *model.Item) error {
+	saved, err := h.store.SetIGDBCover(ctx, item.ID, *item.IGDBGameID, *item.CoverID)
+	if err != nil || saved {
+		return err
+	}
+	*item, err = h.store.Get(ctx, item.ID)
+	return err
 }
 
 // searchPick returns an error when nothing matched and a search failed, since a

@@ -82,8 +82,18 @@ func (h *Handler) backfillPrices(ctx context.Context) {
 		if ok && !store.QuoteStale(q, key, now) {
 			continue
 		}
+		// A pass can take hours, so the copy may have changed since.
+		fresh, err := h.store.Get(ctx, items[i].ID)
+		if err != nil || fresh.DeletedAt != nil {
+			continue
+		}
+		if freshKey := store.QuoteKey(fresh); freshKey != key {
+			if q, ok, err := h.store.PriceQuote(ctx, fresh.ID); err == nil && ok && !store.QuoteStale(q, freshKey, now) {
+				continue
+			}
+		}
 		missing++
-		got, err := h.refreshPrice(ctx, items[i])
+		got, err := h.refreshPrice(ctx, fresh)
 		if err != nil {
 			h.log.Warn("price fetch", "id", items[i].ID, "err", err)
 			failed++
@@ -222,10 +232,7 @@ func (p pricedHit) status() string {
 
 // lookupPriceProduct prefers eBay, then PriceCharting when eBay has no price.
 func (h *Handler) lookupPriceProduct(ctx context.Context, item model.Item) (pricedHit, error) {
-	region := ""
-	if item.Region != nil {
-		region = *item.Region
-	}
+	region := copyRegion(item) // the same release that the box art shows
 	edition := ""
 	if item.Edition != nil {
 		edition = *item.Edition
@@ -299,6 +306,7 @@ func (h *Handler) checkPrice(w http.ResponseWriter, r *http.Request) {
 	title := strings.TrimSpace(r.URL.Query().Get("title"))
 	platform := strings.TrimSpace(r.URL.Query().Get("platform"))
 	region := strings.TrimSpace(r.URL.Query().Get("region"))
+	edition := r.URL.Query().Get("edition")
 	rawCode := strings.TrimSpace(r.URL.Query().Get("barcode"))
 
 	var code *string
@@ -315,7 +323,7 @@ func (h *Handler) checkPrice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item := model.Item{Title: title, Platform: platform, Barcode: code}
+	item := model.Item{Title: title, Platform: platform, Barcode: code, Edition: model.NormalizeEdition(edition)}
 	if region != "" {
 		if n := model.NormalizeRegion(region); n != nil {
 			item.Region = n

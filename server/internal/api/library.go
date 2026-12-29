@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -97,7 +98,11 @@ func (h *Handler) serveCoverFile(w http.ResponseWriter, r *http.Request, coverID
 		return
 	}
 	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Cache-Control", "private, max-age=86400")
+	// The address belongs to the copy, whose art can change at any time.
+	w.Header().Set("Cache-Control", "private, no-cache")
+	if st, err := os.Stat(path); err == nil {
+		w.Header().Set("ETag", fmt.Sprintf(`"%s-%d"`, coverID, st.ModTime().UnixNano()))
+	}
 	http.ServeFile(w, r, path)
 }
 
@@ -137,7 +142,7 @@ func (h *Handler) ensureCoverFromIGDB(ctx context.Context, item *model.Item) err
 		return nil
 	}
 	if *item.CoverID != before {
-		if err := h.store.SetCoverID(ctx, item.ID, *item.CoverID); err != nil {
+		if err := h.saveIGDBCover(ctx, item); err != nil {
 			h.log.Warn("cover set id", "id", item.ID, "err", err)
 		}
 	}
@@ -519,6 +524,10 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			item.Platform = namer.name(p)
+			if err := h.movePlatform(r.Context(), before, &item); err != nil {
+				writeErr(w, http.StatusInternalServerError, err.Error())
+				return
+			}
 		}
 	}
 	if body.IGDBPlatformID != nil {
