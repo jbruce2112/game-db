@@ -121,7 +121,7 @@ The web page "Barcode fixes" compares games already in the library with what pro
 - It suggests an edition or region only where that field is blank, and nothing changes until a suggestion is approved. A barcode that seems to belong to another title or console is flagged, never fixed automatically.
 - It also suggests a title where the current one came from a shop's listing (a publisher in front, or the longer form of the IGDB game it was matched to), and one name for a platform that copies spell in different ways.
 - New copies and changed platforms are saved under the library's name for that console, so "PS5" joins "PlayStation 5". Copies already saved keep theirs until approved, but the web sidebar groups names that differ only in capitals, spacing, or punctuation.
-- The lookups for the whole library are off until started on that page. They run at 4 a minute and 80 a day, because UPCitemdb allows 6 and 100 without a key and scanning shares that. Go-UPC isn't used for this, because its terms don't allow automated tools.
+- The lookups for the whole library are off until started on that page. They run at 4 a minute and 80 a day, because UPCitemdb allows 6 and 100 without a key and scanning shares that. Go-UPC isn't used here or for scans, because its terms don't allow automated tools.
 - `barcode_checks` keeps the answers, also when the cache is cleared. Codes no catalog lists are tried again after 90 days. `barcode_dismissals` keeps what was turned down.
 
 ## Sync protocol
