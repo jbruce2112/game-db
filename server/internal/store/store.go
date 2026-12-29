@@ -4,9 +4,12 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -99,14 +102,15 @@ func (s *Store) DeleteToken(ctx context.Context, token string) error {
 }
 
 type ListFilter struct {
+	Kind     string // empty means games
 	Platform string
 	Query    string
 	Sort     string
 }
 
 func (s *Store) List(ctx context.Context, f ListFilter) ([]model.Item, error) {
-	q := `SELECT ` + itemCols + ` FROM library_items WHERE deleted_at IS NULL`
-	args := []any{}
+	q := `SELECT ` + itemCols + ` FROM library_items WHERE deleted_at IS NULL AND kind = ?`
+	args := []any{kindOrGame(f.Kind)}
 	if f.Platform != "" {
 		q += ` AND platform = ?`
 		args = append(args, f.Platform)
@@ -143,7 +147,11 @@ func (s *Store) Get(ctx context.Context, id string) (model.Item, error) {
 	return item, nil
 }
 
-func (s *Store) ReplaceAll(ctx context.Context, items []model.Item) error {
+// ErrOtherLibrary means that an import has the id of an item in another library.
+var ErrOtherLibrary = errors.New("already used by an item in another library")
+
+// ReplaceAll makes items the whole library of one kind. Other kinds stay as they are.
+func (s *Store) ReplaceAll(ctx context.Context, kind string, items []model.Item) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -155,8 +163,7 @@ func (s *Store) ReplaceAll(ctx context.Context, items []model.Item) error {
 	}
 	now := model.TimeUTC(time.Now())
 	for i, item := range items {
-		// The CSV has no artwork, so keep what was picked by hand.
-		if err := keepChosenCoverTx(ctx, tx, &items[i]); err != nil {
+		if err := keepStoredTx(ctx, tx, kind, &items[i]); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM library_items WHERE id = ?`, item.ID); err != nil {
@@ -167,10 +174,11 @@ func (s *Store) ReplaceAll(ctx context.Context, items []model.Item) error {
 	// can tell a deleted game from one this server has never seen.
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE library_items SET deleted_at = ?, updated_at = ?, sync_seq = ?
-		WHERE deleted_at IS NULL`, model.FormatTime(now), model.FormatTime(now), maxSeq+1); err != nil {
+		WHERE deleted_at IS NULL AND kind = ?`, model.FormatTime(now), model.FormatTime(now), maxSeq+1, kind); err != nil {
 		return err
 	}
 	for i, item := range items {
+		item.Kind = kind
 		item.SyncSeq = maxSeq + int64(i) + 2
 		item.UpdatedAt = now
 		item.DeletedAt = nil
@@ -194,6 +202,7 @@ func (s *Store) Insert(ctx context.Context, item model.Item) (model.Item, error)
 	if err != nil {
 		return model.Item{}, err
 	}
+	item.Kind = kindOrGame(item.Kind)
 	item.SyncSeq = seq
 	if err := insertItem(ctx, tx, item); err != nil {
 		return model.Item{}, err
@@ -237,7 +246,13 @@ type SyncResult struct {
 	Changes []model.Item `json:"changes"`
 }
 
-func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, now time.Time) (SyncResult, error) {
+// Sync saves a device's changes and returns what is new since cursor. kinds are
+// the libraries the device knows. An older app names none and gets only games,
+// since it would show anything else as a game.
+func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, now time.Time, kinds ...string) (SyncResult, error) {
+	if len(kinds) == 0 {
+		kinds = []string{model.KindGame}
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return SyncResult{}, err
@@ -276,6 +291,7 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 			if err != nil {
 				return SyncResult{}, err
 			}
+			item.Kind = existing.Kind
 			item.CreatedAt = existing.CreatedAt
 			item.SyncSeq = seq
 			// A device that hasn't seen the server's IGDB match yet doesn't mean to
@@ -301,6 +317,12 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 			if item.EditionOmitted {
 				item.Edition = existing.Edition
 			}
+			if item.CatalogOmitted {
+				item.Catalog, item.CatalogID = existing.Catalog, existing.CatalogID
+			}
+			if item.DetailsOmitted {
+				item.Details = existing.Details
+			}
 			if err := updateItem(ctx, tx, item); err != nil {
 				return SyncResult{}, err
 			}
@@ -322,6 +344,9 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 		return SyncResult{}, err
 	}
 	for _, it := range pulled {
+		if !slices.Contains(kinds, it.Kind) {
+			continue
+		}
 		out = append(out, it)
 		seen[it.ID] = struct{}{}
 	}
@@ -333,7 +358,9 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 		if err != nil {
 			return SyncResult{}, err
 		}
-		out = append(out, it)
+		if slices.Contains(kinds, it.Kind) {
+			out = append(out, it)
+		}
 	}
 
 	var maxSeq int64
@@ -647,7 +674,7 @@ func (s *Store) UpsertTGDBPlatforms(ctx context.Context, platforms []TGDBPlatfor
 	return tx.Commit()
 }
 
-const itemCols = `id, title, platform, igdb_platform_id, region, edition, completeness, notes, igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq`
+const itemCols = `id, title, platform, igdb_platform_id, region, edition, completeness, notes, igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq, kind, catalog, catalog_id, details`
 
 type scanner interface {
 	Scan(dest ...any) error
@@ -657,15 +684,26 @@ func scanItem(row scanner) (model.Item, error) {
 	var (
 		it                                                       model.Item
 		igdbPlat, igdbGame, manualPrice                          sql.NullInt64
+		catalogN, catalogIDN, detailsN                           sql.NullString
 		created, upd                                             string
 		regionN, editionN, coverN, boxCoverN, barcodeN, deletedN sql.NullString
 	)
 	err := row.Scan(
 		&it.ID, &it.Title, &it.Platform, &igdbPlat, &regionN, &editionN, &it.Completeness, &it.Notes,
 		&igdbGame, &coverN, &boxCoverN, &barcodeN, &manualPrice, &created, &upd, &deletedN, &it.SyncSeq,
+		&it.Kind, &catalogN, &catalogIDN, &detailsN,
 	)
 	if err != nil {
 		return model.Item{}, err
+	}
+	if catalogN.Valid {
+		it.Catalog = &catalogN.String
+	}
+	if catalogIDN.Valid {
+		it.CatalogID = &catalogIDN.String
+	}
+	if detailsN.Valid {
+		it.Details = json.RawMessage(detailsN.String)
 	}
 	if manualPrice.Valid {
 		v := int(manualPrice.Int64)
@@ -746,30 +784,42 @@ func insertItem(ctx context.Context, tx *sql.Tx, item model.Item) error {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO library_items (
 			id, title, platform, igdb_platform_id, region, edition, completeness, notes,
-			igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq,
+			kind, catalog, catalog_id, details
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		item.ID, item.Title, item.Platform, nullInt(item.IGDBPlatformID), nullStrPtr(item.Region), nullStrPtr(item.Edition),
 		item.Completeness, item.Notes, nullInt(item.IGDBGameID), nullStrPtr(item.CoverID),
 		nullStrPtr(item.BoxCoverID), nullStrPtr(item.Barcode), nullIntPtr(item.ManualPriceCents),
 		model.FormatTime(item.CreatedAt), model.FormatTime(item.UpdatedAt),
 		nullTime(item.DeletedAt), item.SyncSeq,
+		kindOrGame(item.Kind), nullStrPtr(item.Catalog), nullStrPtr(item.CatalogID), nullStr(string(item.Details)),
 	)
 	return err
 }
 
+// updateItem saves everything but the kind, which never changes.
 func updateItem(ctx context.Context, tx *sql.Tx, item model.Item) error {
 	_, err := tx.ExecContext(ctx, `
 		UPDATE library_items SET
 			title=?, platform=?, igdb_platform_id=?, region=?, edition=?, completeness=?, notes=?,
-			igdb_game_id=?, cover_id=?, box_cover_id=?, barcode=?, manual_price_cents=?, created_at=?, updated_at=?, deleted_at=?, sync_seq=?
+			igdb_game_id=?, cover_id=?, box_cover_id=?, barcode=?, manual_price_cents=?, created_at=?, updated_at=?, deleted_at=?, sync_seq=?,
+			catalog=?, catalog_id=?, details=?
 		WHERE id=?`,
 		item.Title, item.Platform, nullInt(item.IGDBPlatformID), nullStrPtr(item.Region), nullStrPtr(item.Edition),
 		item.Completeness, item.Notes, nullInt(item.IGDBGameID), nullStrPtr(item.CoverID),
 		nullStrPtr(item.BoxCoverID), nullStrPtr(item.Barcode), nullIntPtr(item.ManualPriceCents),
 		model.FormatTime(item.CreatedAt), model.FormatTime(item.UpdatedAt),
-		nullTime(item.DeletedAt), item.SyncSeq, item.ID,
+		nullTime(item.DeletedAt), item.SyncSeq,
+		nullStrPtr(item.Catalog), nullStrPtr(item.CatalogID), nullStr(string(item.Details)), item.ID,
 	)
 	return err
+}
+
+func kindOrGame(kind string) string {
+	if kind == "" {
+		return model.KindGame
+	}
+	return kind
 }
 
 func nullInt(v *int64) any {

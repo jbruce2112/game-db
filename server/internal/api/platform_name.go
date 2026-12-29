@@ -112,7 +112,7 @@ func (h *Handler) namePlatforms(ctx context.Context, items []model.Item) error {
 	}
 	for i := range items {
 		old, err := h.store.Get(ctx, items[i].ID)
-		if err == nil && old.Platform == items[i].Platform {
+		if !items[i].IsGame() || err == nil && (!old.IsGame() || old.Platform == items[i].Platform) {
 			continue
 		}
 		items[i].Platform = namer.name(items[i].Platform)

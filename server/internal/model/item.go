@@ -12,8 +12,22 @@ const CompletenessLoose = "loose"
 const CompletenessCIB = "cib"
 const CompletenessNew = "new"
 
+// Kinds are the libraries an item can belong to.
+const (
+	KindGame  = "game"
+	KindMusic = "music"
+	KindMovie = "movie"
+)
+
+func ValidKind(s string) bool {
+	return s == KindGame || s == KindMusic || s == KindMovie
+}
+
 type Item struct {
-	ID             string  `json:"id"`
+	ID string `json:"id"`
+	// Kind is fixed when the item is added. Empty means a game, as in JSON from a
+	// client too old to know the field.
+	Kind           string  `json:"kind"`
 	Title          string  `json:"title"`
 	Platform       string  `json:"platform"`
 	IGDBPlatformID *int64  `json:"igdb_platform_id"`
@@ -37,12 +51,21 @@ type Item struct {
 	ManualPriceCents *int `json:"manual_price_cents"`
 	// ManualPriceOmitted marks JSON from a client too old to know the field, so
 	// its edits don't erase the price.
-	ManualPriceOmitted bool       `json:"-"`
-	CreatedAt          time.Time  `json:"created_at"`
-	UpdatedAt          time.Time  `json:"updated_at"`
-	DeletedAt          *time.Time `json:"deleted_at"`
-	SyncSeq            int64      `json:"sync_seq"`
-	Value              *Value     `json:"value,omitempty"`
+	ManualPriceOmitted bool `json:"-"`
+	// Catalog and CatalogID say where an item other than a game was looked up.
+	Catalog   *string `json:"catalog"`
+	CatalogID *string `json:"catalog_id"`
+	// CatalogOmitted is ManualPriceOmitted for Catalog and CatalogID.
+	CatalogOmitted bool `json:"-"`
+	// Details is a JSON object of what only this kind has, such as tracks.
+	Details json.RawMessage `json:"details"`
+	// DetailsOmitted is ManualPriceOmitted for Details.
+	DetailsOmitted bool       `json:"-"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	DeletedAt      *time.Time `json:"deleted_at"`
+	SyncSeq        int64      `json:"sync_seq"`
+	Value          *Value     `json:"value,omitempty"`
 }
 
 func (it *Item) UnmarshalJSON(data []byte) error {
@@ -51,9 +74,29 @@ func (it *Item) UnmarshalJSON(data []byte) error {
 		*plain
 		ManualPriceCents json.RawMessage `json:"manual_price_cents"`
 		Edition          json.RawMessage `json:"edition"`
+		Catalog          json.RawMessage `json:"catalog"`
+		Details          json.RawMessage `json:"details"`
 	}{plain: (*plain)(it)}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
+	}
+	if it.Kind != "" && !ValidKind(it.Kind) {
+		return fmt.Errorf("unknown kind %q", it.Kind)
+	}
+	it.CatalogOmitted = aux.Catalog == nil
+	it.Catalog = nil
+	if !it.CatalogOmitted {
+		if err := json.Unmarshal(aux.Catalog, &it.Catalog); err != nil {
+			return fmt.Errorf("catalog must be text")
+		}
+	}
+	it.DetailsOmitted = aux.Details == nil
+	it.Details = nil
+	if !it.DetailsOmitted && string(aux.Details) != "null" {
+		if aux.Details[0] != '{' {
+			return fmt.Errorf("details must be an object")
+		}
+		it.Details = aux.Details
 	}
 	it.EditionOmitted = aux.Edition == nil
 	it.Edition = nil
@@ -75,6 +118,8 @@ func (it *Item) UnmarshalJSON(data []byte) error {
 	it.ManualPriceCents, err = ParseManualPrice(aux.ManualPriceCents)
 	return err
 }
+
+func (it Item) IsGame() bool { return it.Kind == "" || it.Kind == KindGame }
 
 const maxManualPriceCents = 100_000_000
 

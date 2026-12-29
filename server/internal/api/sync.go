@@ -14,6 +14,8 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Cursor  int64        `json:"cursor"`
 		Changes []model.Item `json:"changes"`
+		// Kinds are the libraries the app knows; absent from older apps.
+		Kinds []string `json:"kinds"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid json")
@@ -26,7 +28,7 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	res, err := h.store.Sync(r.Context(), body.Cursor, body.Changes, time.Now())
+	res, err := h.store.Sync(r.Context(), body.Cursor, body.Changes, time.Now(), body.Kinds...)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -143,7 +145,7 @@ func (h *Handler) pendingCovers(ctx context.Context, items []model.Item) int {
 	}
 	n := 0
 	for _, it := range items {
-		if it.CoverURL == nil && it.IGDBGameID == nil && !misses.Has(it) {
+		if it.IsGame() && it.CoverURL == nil && it.IGDBGameID == nil && !misses.Has(it) {
 			n++
 		}
 	}

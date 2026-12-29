@@ -100,7 +100,7 @@ func TestLoginAndCRUD(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&item); err != nil {
 		t.Fatal(err)
 	}
-	if item["title"] != "Ocarina of Time" {
+	if item["title"] != "Ocarina of Time" || item["kind"] != "game" {
 		t.Fatalf("%v", item)
 	}
 }

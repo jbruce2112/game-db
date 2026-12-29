@@ -187,7 +187,7 @@ func TestIGDBMissesAreRemembered(t *testing.T) {
 	})
 	ctx := context.Background()
 	pending := func() int {
-		items, err := h.store.List(ctx, struct{ Platform, Query, Sort string }{})
+		items, err := h.store.List(ctx, store.ListFilter{})
 		if err != nil {
 			t.Fatal(err)
 		}

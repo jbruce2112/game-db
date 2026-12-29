@@ -17,6 +17,7 @@ type OwnedCopy struct {
 	Edition  string `json:"edition,omitempty"`
 }
 
+// ListByBarcodes finds the games with any of the given barcodes.
 func (s *Store) ListByBarcodes(ctx context.Context, codes []string) ([]OwnedCopy, error) {
 	if len(codes) == 0 {
 		return []OwnedCopy{}, nil
@@ -28,7 +29,7 @@ func (s *Store) ListByBarcodes(ctx context.Context, codes []string) ([]OwnedCopy
 		args[i] = c
 	}
 	q := `SELECT id, title, platform, COALESCE(region, ''), COALESCE(edition, '') FROM library_items
-		WHERE deleted_at IS NULL AND barcode IN (` + strings.Join(placeholders, ",") + `)
+		WHERE kind = 'game' AND deleted_at IS NULL AND barcode IN (` + strings.Join(placeholders, ",") + `)
 		ORDER BY created_at`
 	return s.ownedCopies(ctx, q, args...)
 }
@@ -43,7 +44,7 @@ func (s *Store) ListByIGDBGames(ctx context.Context, ids []int64) ([]OwnedCopy, 
 		args[i] = id
 	}
 	return s.ownedCopies(ctx, `SELECT id, title, platform, COALESCE(region, ''), COALESCE(edition, '') FROM library_items
-		WHERE deleted_at IS NULL AND igdb_game_id IN (?`+strings.Repeat(",?", len(ids)-1)+`)
+		WHERE kind = 'game' AND deleted_at IS NULL AND igdb_game_id IN (?`+strings.Repeat(",?", len(ids)-1)+`)
 		ORDER BY platform, created_at`, args...)
 }
 
