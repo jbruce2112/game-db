@@ -84,8 +84,15 @@ func (h *Handler) backfillMissingCovers(ctx context.Context) {
 		if h.store.CoverExists(ctx, items[i].CoverID) || misses.Has(items[i]) {
 			continue
 		}
+		// A pass can take many minutes, so the copy may have changed since.
+		fresh, err := h.store.Get(ctx, items[i].ID)
+		if err != nil || fresh.DeletedAt != nil || h.store.CoverExists(ctx, fresh.CoverID) || misses.Has(fresh) {
+			continue
+		}
+		items[i] = fresh
 		missing++
 		if items[i].IGDBGameID == nil {
+			searched := items[i]
 			ok, err := h.matchLibraryItem(ctx, &items[i], igdbPlats)
 			if err != nil {
 				if fail() {
@@ -95,6 +102,8 @@ func (h *Handler) backfillMissingCovers(ctx context.Context) {
 			}
 			if ok {
 				matched++
+			} else if items[i].Title != searched.Title || items[i].Platform != searched.Platform || items[i].DeletedAt != nil {
+				continue // edited during the search
 			}
 		}
 		if items[i].IGDBGameID == nil {

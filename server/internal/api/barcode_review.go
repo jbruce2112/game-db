@@ -242,6 +242,7 @@ func (rv reviewer) suggest(it model.Item) []barcodeSuggestion {
 	}
 	code := itemBarcode(it)
 	product := rv.checks[code].ProductTitle
+	title := it.Title
 	if code != "" {
 		if why := barcode.Mismatch(it.Title, it.Platform, product); why != "" {
 			if add(barcodeSuggestion{Kind: reviewMismatch, Value: product, Reason: why}) {
@@ -253,7 +254,10 @@ func (rv reviewer) suggest(it model.Item) []barcodeSuggestion {
 			if it.IGDBGameID != nil {
 				matched = rv.names[*it.IGDBGameID]
 			}
-			add(barcodeSuggestion{Kind: reviewTitle, Value: barcode.BetterTitle(it.Title, product, matched)})
+			better := barcode.BetterTitle(it.Title, product, matched)
+			if add(barcodeSuggestion{Kind: reviewTitle, Value: better}) {
+				title = better
+			}
 		}
 	}
 	add(barcodeSuggestion{Kind: reviewPlatform, Value: rv.platforms.respelling(it.Platform)})
@@ -261,7 +265,7 @@ func (rv reviewer) suggest(it model.Item) []barcodeSuggestion {
 		return out
 	}
 	// An edition in the title already says which release this is.
-	if it.Edition == nil && barcode.EditionName(it.Title) == "" {
+	if it.Edition == nil && barcode.EditionName(title) == "" {
 		add(barcodeSuggestion{Kind: reviewEdition, Value: barcode.EditionName(product)})
 	}
 	if it.Region == nil {

@@ -8,6 +8,7 @@ import (
 
 	"game-db/internal/barcode"
 	"game-db/internal/igdb"
+	"game-db/internal/model"
 	"game-db/internal/store"
 )
 
@@ -19,6 +20,7 @@ type barcodeSearchResponse struct {
 	Platform     string            `json:"platform,omitempty"`
 	PlatformHint string            `json:"platform_hint,omitempty"`
 	Edition      string            `json:"edition,omitempty"`
+	Region       string            `json:"region,omitempty"`
 	LookupError  string            `json:"lookup_error,omitempty"`
 	Games        []igdb.Game       `json:"games"`
 	Owned        []store.OwnedCopy `json:"owned"`
@@ -80,6 +82,13 @@ func (h *Handler) searchBarcode(w http.ResponseWriter, r *http.Request) {
 	out.PlatformHint = barcode.PlatformHint(out.ProductTitle)
 	out.Platform = barcode.PlatformDisplay(out.ProductTitle)
 	out.Edition = barcode.EditionName(out.ProductTitle)
+	out.Region = barcode.RegionNamed(out.ProductTitle)
+	if out.Region == "" {
+		out.Region = copyRegion(model.Item{Barcode: &code})
+	}
+	if len(owned) > 0 && owned[0].Region != "" {
+		out.Region = owned[0].Region
+	}
 	if len(owned) > 0 && owned[0].Edition != "" {
 		out.Edition = owned[0].Edition
 	}
