@@ -60,6 +60,9 @@ func (h *Handler) boxQueryKey(item model.Item) string {
 	if wantsReissue(item) {
 		line = "reissue"
 	}
+	if launchbox.PlatformKey(item.Platform) == "sega genesis" {
+		line += "+classic" // searched again since Sega Classic boxes are recognized
+	}
 	return strings.Join([]string{
 		sources,
 		strings.ToLower(boxTitle(item)),
@@ -97,7 +100,8 @@ func wantsReissue(item model.Item) bool {
 		return false
 	}
 	switch barcode.FoldName(*item.Edition) {
-	case "greatest hits", "platinum hits", "playstation hits", "player s choice", "players choice", "nintendo selects":
+	case "greatest hits", "platinum hits", "playstation hits", "player s choice", "players choice", "nintendo selects",
+		"sega classic", "sega classics":
 		return true
 	}
 	return false
