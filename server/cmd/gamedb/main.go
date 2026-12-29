@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"game-db/internal/api"
+	"game-db/internal/backup"
 	"game-db/internal/config"
 	"game-db/internal/igdb"
 	"game-db/internal/store"
@@ -32,6 +34,9 @@ func main() {
 	if err != nil {
 		log.Error("config", "err", err)
 		os.Exit(1)
+	}
+	if len(os.Args) > 1 {
+		os.Exit(runCommand(cfg.DataDir, os.Args[1:]))
 	}
 	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
 		log.Error("data dir", "err", err)
@@ -54,6 +59,9 @@ func main() {
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
 	h.KickBarcodeChecks()
+	daily := backup.NewDaily(cfg.DataDir, log)
+	h.BackupStatus = daily.Status
+	go daily.Run(context.Background())
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           h.Router(),

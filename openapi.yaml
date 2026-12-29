@@ -206,6 +206,19 @@ paths:
                   covers: { type: integer }
                   barcodes: { type: integer }
                   games: { type: integer }
+  /v1/backups:
+    get:
+      summary: State of the daily backups
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  last_at: { type: string, format: date-time, nullable: true, description: When the newest backup was made }
+                  error: { type: string, description: Why the latest try failed; empty when it worked }
   /v1/library/{id}/cover:
     get:
       summary: Serve a cached cover, or download it from IGDB if missing

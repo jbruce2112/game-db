@@ -123,6 +123,7 @@ export const api = {
     if (params.edition) qs.set("edition", params.edition);
     return req<PriceCheck>(`/v1/prices/check?${qs}`);
   },
+  backups: () => req<{ last_at: string | null; error: string }>("/v1/backups"),
   clearCache: () =>
     req<{ prices: number; covers: number; barcodes: number; games: number }>("/v1/cache/clear", {
       method: "POST",

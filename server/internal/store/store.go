@@ -19,6 +19,9 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
+// DBName is the library database's file name inside the data directory.
+const DBName = "game-db.sqlite"
+
 type Store struct {
 	DB      *sql.DB
 	DataDir string
@@ -34,9 +37,16 @@ func Open(dataDir string) (*Store, error) {
 	}
 	_ = os.Remove(probe)
 
-	dbPath := filepath.Join(dataDir, "game-db.sqlite")
-	dsn := sqliteDSN(dbPath)
-	db, err := sql.Open("sqlite", dsn)
+	db, err := OpenFile(filepath.Join(dataDir, DBName))
+	if err != nil {
+		return nil, err
+	}
+	return &Store{DB: db, DataDir: dataDir}, nil
+}
+
+// OpenFile opens a library database and brings its tables up to date.
+func OpenFile(dbPath string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", sqliteDSN(dbPath))
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %s: %w", dbPath, err)
 	}
@@ -53,7 +63,7 @@ func Open(dataDir string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
-	return &Store{DB: db, DataDir: dataDir}, nil
+	return db, nil
 }
 
 func sqliteDSN(dbPath string) string {

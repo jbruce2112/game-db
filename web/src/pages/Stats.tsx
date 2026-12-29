@@ -133,6 +133,7 @@ export default function Stats() {
         </div>
       )}
 
+      <Backups />
       <CacheClear
         clearing={clearing}
         error={clearError}
@@ -140,6 +141,29 @@ export default function Stats() {
         onClear={clearCache}
       />
     </div>
+  );
+}
+
+function Backups() {
+  const { data, isError } = useQuery({ queryKey: ["backups"], queryFn: api.backups });
+  if (!data && !isError) return null;
+  const last = data?.last_at
+    ? new Date(data.last_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+    : null;
+  return (
+    <section className="mt-16 border-t border-[#2a2e38] pt-8">
+      <h2 className="text-sm font-medium text-[#9aa3b2]">Backups</h2>
+      <p className="mt-2 text-sm text-[#9aa3b2]">
+        The server backs up the library and its covers every day.{" "}
+        {data && (last ? `Last backup: ${last}.` : "No backup yet.")}
+      </p>
+      {data?.error && (
+        <p className="mt-3 text-sm text-red-400">
+          The latest backup failed: {data.error}. The server tries again every hour.
+        </p>
+      )}
+      {isError && <p className="mt-3 text-sm text-red-400">Could not check the backups.</p>}
+    </section>
   );
 }
 
