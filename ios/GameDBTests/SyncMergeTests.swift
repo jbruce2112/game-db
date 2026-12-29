@@ -109,6 +109,45 @@ final class SyncMergeTests: XCTestCase {
         XCTAssertEqual(v.igdbId(for: "Gold foil case"), 7334)
     }
 
+    func testUpgradeKeepsGamesAndTheSyncPosition() throws {
+        let old = try DatabaseQueue()
+        try AppDatabase.migrator.migrate(old, upTo: "v7-edition")
+        try old.write { db in
+            try db.execute(sql: """
+                INSERT INTO library_items (id, title, platform, completeness, notes, created_at, updated_at, sync_seq, dirty)
+                VALUES ('a', 'Okami', 'PlayStation 2', 'cib', 'mine', '2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z', 4, 1);
+                INSERT INTO meta (key, value) VALUES ('sync_cursor', '7');
+                """)
+        }
+        try AppDatabase.migrator.migrate(old)
+        try old.read { db in
+            let item = try XCTUnwrap(LibraryItem.fetchOne(db, key: "a"))
+            XCTAssertEqual(item.kind, "game")
+            XCTAssertEqual(item.notes, "mine")
+            XCTAssertTrue(item.dirty)
+            XCTAssertEqual(try SyncService.cursor(db), 7)
+        }
+    }
+
+    func testKnowingMoreLibrariesStartsSyncOver() throws {
+        _ = try merge(local: [], snapshot: [])
+        try db.read { db in
+            XCTAssertEqual(try SyncService.cursor(db), 9)
+            XCTAssertEqual(try SyncService.cursor(db, kinds: ["game", "music"]), 0)
+        }
+    }
+
+    func testImportingGamesLeavesOtherLibraries() throws {
+        var album = game("album")
+        album.kind = "music"
+        try db.write { db in
+            try game("a").save(db)
+            try album.save(db)
+            try LibraryItem.deleteGames(db)
+            XCTAssertEqual(try LibraryItem.fetchAll(db).map(\.id), ["album"])
+        }
+    }
+
     func testTouchingAlwaysMovesForward() {
         let first = game("a").touching()
         XCTAssertGreaterThan(first.touching().updatedAt, first.updatedAt)

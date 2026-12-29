@@ -87,9 +87,9 @@ func (s *Store) IGDBNames(ctx context.Context) (map[int64]string, error) {
 	return out, rows.Err()
 }
 
-// PlatformSpellings counts the copies under each platform name in use.
+// PlatformSpellings counts the games under each platform name in use.
 func (s *Store) PlatformSpellings(ctx context.Context) (map[string]int, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT platform, COUNT(*) FROM library_items WHERE deleted_at IS NULL GROUP BY platform`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT platform, COUNT(*) FROM library_items WHERE kind = 'game' AND deleted_at IS NULL GROUP BY platform`)
 	if err != nil {
 		return nil, err
 	}

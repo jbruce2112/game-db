@@ -137,7 +137,7 @@ func (h *Handler) attachValues(ctx context.Context, items []model.Item) int {
 	for i := range items {
 		if q, ok := quotes[items[i].ID]; ok && q.QueryKey == store.QuoteKey(items[i]) {
 			items[i].Value = q.ToValue()
-		} else {
+		} else if items[i].IsGame() {
 			pending++
 		}
 	}
@@ -160,7 +160,7 @@ func (h *Handler) fetchPriceSoon(item model.Item) {
 }
 
 func (h *Handler) ensurePrice(ctx context.Context, item *model.Item) {
-	if item == nil || !h.cfg.PricesConfigured() {
+	if item == nil || !item.IsGame() || !h.cfg.PricesConfigured() {
 		return
 	}
 	key := store.QuoteKey(*item)

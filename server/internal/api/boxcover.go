@@ -109,7 +109,7 @@ func wantsReissue(item model.Item) bool {
 
 // needsBoxCover reports whether to search for item's box art.
 func (h *Handler) needsBoxCover(ctx context.Context, item model.Item, match store.BoxMatch, checks map[string]store.BarcodeCheck) bool {
-	if !h.boxArtReady() {
+	if !item.IsGame() || !h.boxArtReady() {
 		return false
 	}
 	have := h.store.CoverExists(ctx, item.BoxCoverID)
@@ -383,10 +383,14 @@ func (h *Handler) attachBoxCoverOnDemand(ctx context.Context, items []model.Item
 		return 0
 	}
 	if h.launchbox != nil && h.launchbox.Building() {
+		waiting := 0
 		for i := range items {
-			items[i].BoxArtWaiting = true
+			if items[i].IsGame() {
+				items[i].BoxArtWaiting = true
+				waiting++
+			}
 		}
-		return len(items)
+		return waiting
 	}
 	pending := 0
 	for i := range items {

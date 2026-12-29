@@ -54,7 +54,7 @@ func (h *Handler) listArtwork(w http.ResponseWriter, r *http.Request) {
 			PreviewURL: link,
 		})
 	}
-	if h.launchbox != nil {
+	if h.launchbox != nil && item.IsGame() {
 		fronts, err := h.launchbox.Search(ctx, title, item.Platform, copyRegion(item), maxArtworkOptions)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, err.Error())
@@ -67,7 +67,7 @@ func (h *Handler) listArtwork(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
-	if h.igdb != nil && h.cfg.IGDBConfigured() && item.IGDBGameID != nil {
+	if h.igdb != nil && item.IsGame() && h.cfg.IGDBConfigured() && item.IGDBGameID != nil {
 		game, err := h.igdb.Game(ctx, *item.IGDBGameID)
 		if err != nil {
 			h.log.Warn("artwork igdb game", "id", item.ID, "err", err)

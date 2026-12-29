@@ -334,7 +334,7 @@ func TestChosenArtworkStays(t *testing.T) {
 	check("cache clear")
 	bare, _ := f.h.store.Get(ctx, f.item.ID)
 	bare.CoverID, bare.BoxCoverID = nil, nil
-	if err := f.h.store.ReplaceAll(ctx, []model.Item{bare}); err != nil {
+	if err := f.h.store.ReplaceAll(ctx, model.KindGame, []model.Item{bare}); err != nil {
 		t.Fatal(err)
 	}
 	check("CSV import")

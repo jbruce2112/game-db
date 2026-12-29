@@ -63,6 +63,7 @@ paths:
                   box_art_configured: { type: boolean }
   /v1/library:
     get:
+      summary: List the games
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]
       parameters:
         - in: query
@@ -117,7 +118,7 @@ paths:
                     items: { $ref: "#/components/schemas/OwnedCopy" }
   /v1/library/import:
     post:
-      summary: Replace the entire library with a CSV (same columns as export)
+      summary: Replace all games with a CSV (same columns as export). Other libraries stay as they are
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]
       requestBody:
         required: true
@@ -136,7 +137,7 @@ paths:
           $ref: "#/components/responses/Error"
   /v1/library.csv:
     get:
-      summary: Download the library as CSV (same filters as GET /v1/library)
+      summary: Download the games as CSV (same filters as GET /v1/library)
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]
       parameters:
         - in: query
@@ -325,6 +326,10 @@ paths:
                 changes:
                   type: array
                   items: { $ref: "#/components/schemas/LibraryItem" }
+                kinds:
+                  type: array
+                  description: Libraries the app can show. Only these are sent back; games when missing
+                  items: { type: string, enum: [game, music, movie] }
       responses:
         "200":
           content:
@@ -631,6 +636,10 @@ components:
         box_art_waiting: { type: boolean, description: Box art may still turn up without doing anything }
         barcode: { type: string, nullable: true }
         manual_price_cents: { type: integer, nullable: true, minimum: 0, description: Entered by hand; replaces the market price }
+        kind: { type: string, enum: [game, music, movie], description: Which library the item is in. Fixed when it is added; game when missing }
+        catalog: { type: string, nullable: true, description: Where an item other than a game was looked up }
+        catalog_id: { type: string, nullable: true, description: The item's id in catalog }
+        details: { type: object, nullable: true, description: What only this kind of item has, such as tracks }
         value:
           $ref: "#/components/schemas/PriceValue"
         created_at: { type: string, format: date-time }
