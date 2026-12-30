@@ -31,3 +31,61 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: shots, path: shots, retention-days: 1 }
+  sync:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v7
+        with: { go-version: "1.24", cache-dependency-path: server/go.sum }
+      - run: |
+          set -eux
+          (cd server && go build -o /tmp/new ./cmd/gamedb)
+          git worktree add /tmp/old origin/main; (cd /tmp/old/server && go build -o /tmp/oldsrv ./cmd/gamedb)
+          APP_PASSWORD=x DATA_DIR=/tmp/d1 HTTP_ADDR=127.0.0.1:8091 LAUNCHBOX_ENABLED=0 nohup /tmp/new >/tmp/l1 2>&1 &
+          APP_PASSWORD=x DATA_DIR=/tmp/d2 HTTP_ADDR=127.0.0.1:8092 LAUNCHBOX_ENABLED=0 nohup /tmp/oldsrv >/tmp/l2 2>&1 &
+          cat > ios/GameDBTests/ShelfStatsTests.swift <<'S'
+          import GRDB
+          import XCTest
+          @testable import GameDB
+          private typealias LibraryItem = GameDB.LibraryItem
+          final class LiveTests: XCTestCase {
+              func phone() throws -> DatabaseQueue { let d = try DatabaseQueue(); try AppDatabase.migrator.migrate(d); return d }
+              func client(_ port: Int) async throws -> APIClient {
+                  let a = APIClient(); let u = URL(string: "http://127.0.0.1:\(port)")!
+                  let t = try await a.login(baseURL: u, password: "x"); a.configure(baseURL: u, token: t); return a
+              }
+              func items(_ d: DatabaseQueue) async throws -> [String] {
+                  try await d.read { db in try LibraryItem.fetchAll(db).filter { ($0.deletedAt ?? "").isEmpty }.map { "\($0.kind):\($0.title):\($0.dirty)" }.sorted() }
+              }
+              func testLive() async throws {
+                  let d = try phone(), s = SyncService()
+                  let game = LibraryItem.newLocal(title: "Okami", platform: "PlayStation 2", region: "us", completeness: "cib", notes: "")
+                  let album = LibraryItem.newLocal(title: "Discovery", platform: "CD", region: "us", completeness: "unknown", notes: "", library: .music)
+                  try await d.write { db in try game.save(db); try album.save(db) }
+                  // Older server: the album stays on the phone.
+                  let old = try await client(8092)
+                  let r1 = try await s.sync(db: d, api: old)
+                  XCTAssertEqual(r1.kinds, ["game"]); XCTAssertEqual(r1.library.map(\.title), ["Okami"])
+                  var now = try await items(d); XCTAssertEqual(now, ["game:Okami:false", "music:Discovery:true"])
+                  // Updated server: everything is uploaded.
+                  let new = try await client(8091)
+                  let r2 = try await s.sync(db: d, api: new)
+                  XCTAssertEqual(r2.kinds, ["game", "music", "movie"])
+                  now = try await items(d); XCTAssertEqual(now, ["game:Okami:false", "music:Discovery:false"])
+                  XCTAssertEqual(Set(r2.library.map(\.title)), ["Okami", "Discovery"])
+                  // Another phone gets both, and replacing the movies leaves them.
+                  let d2 = try phone(); _ = try await s.sync(db: d2, api: new)
+                  now = try await items(d2); XCTAssertEqual(now, ["game:Okami:false", "music:Discovery:false"])
+                  let n = try await new.importCSV(Data("title,format\nHeat,DVD\n".utf8), library: .movie); XCTAssertEqual(n, 1)
+                  var gone = album.touching(); gone.deletedAt = gone.updatedAt
+                  let deleted = gone
+                  try await d2.write { db in try deleted.save(db) }
+                  _ = try await s.sync(db: d2, api: new); _ = try await s.sync(db: d, api: new)
+                  now = try await items(d); XCTAssertEqual(now, ["game:Okami:false", "movie:Heat:false"])
+              }
+          }
+          S
+          xcodebuild test -project ios/GameDB.xcodeproj -scheme GameDB -destination 'platform=iOS Simulator,name=iPhone 17' -onlyUsePackageVersionsFromResolvedFile -parallel-testing-enabled NO -only-testing:GameDBTests/LiveTests 2>&1 | tail -60 | tee out.txt
+          grep -q "TEST SUCCEEDED" out.txt
