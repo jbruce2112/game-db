@@ -49,10 +49,17 @@ struct RootView: View {
 
     private var stats: some View {
         StatsView { platform in
-            store.platformFilter = platform
-            libraryPath = []
-            section = .library
+            showLibrary(platform: platform)
+        } openRegion: { region in
+            showLibrary(region: region)
         }
+    }
+
+    private func showLibrary(platform: String = "", region: String? = nil) {
+        store.platformFilter = platform
+        store.regionFilter = region
+        libraryPath = []
+        section = .library
     }
 }
 

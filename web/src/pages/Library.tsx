@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import { CoverImage } from "../CoverImage";
 import { api, formatAdded, formatUSD, valueCents } from "../api";
 import { useCoverArt } from "../coverArt";
 import { type LibraryInfo, libraryList, pagePath } from "../libraries";
-import { gameKey, unifyPlatforms, versionLabel } from "../versions";
-import type { Kind, LibraryItem } from "../types";
+import { gameKey, regionNames, unifyPlatforms, versionLabel } from "../versions";
+import type { Kind, LibraryItem, Region } from "../types";
 
 export default function Library({
   lib: info,
@@ -20,6 +20,9 @@ export default function Library({
   const isGames = info.kind === "game";
   const [q, setQ] = useState("");
   const [platform, setPlatform] = useState("");
+  // In the address, so that Statistics can link to a region.
+  const [params, setParams] = useSearchParams();
+  const region = params.get("region") ?? "";
   const [sort, setSort] = useState(() => loadSort(info.kind));
   const [view, setView] = useState<"grid" | "list">("grid");
   const [coverArt, setCoverArt] = useCoverArt();
@@ -48,6 +51,13 @@ export default function Library({
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [allItems]);
 
+  const regionCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of allItems) map.set(regionOf(item), (map.get(regionOf(item)) ?? 0) + 1);
+    return map;
+  }, [allItems]);
+  const unset = regionCounts.get("unset") ?? 0;
+
   // Games on the shelf in more than one version, whose cards also show the region.
   const multiple = useMemo(() => {
     const seen = new Set<string>();
@@ -64,10 +74,11 @@ export default function Library({
     const query = q.trim().toLowerCase();
     return allItems.filter((item) => {
       if (platform && item.platform !== platform) return false;
+      if (region && regionOf(item) !== region) return false;
       if (query && !searchText(item).includes(query)) return false;
       return true;
     });
-  }, [allItems, platform, q]);
+  }, [allItems, platform, region, q]);
 
   const shelfValue = useMemo(() => {
     let sum = 0;
@@ -123,10 +134,18 @@ export default function Library({
               >
                 Barcode fixes
               </Link>
+              {unset > 0 && (
+                <Link
+                  to="/missing-regions"
+                  className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
+                >
+                  Missing regions ({unset})
+                </Link>
+              )}
             </>
           )}
           <button
-            onClick={() => api.exportCSV({ kind: info.kind, q, platform, sort })}
+            onClick={() => api.exportCSV({ kind: info.kind, q, platform, region, sort })}
             disabled={items.length === 0}
             className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2] disabled:opacity-40"
           >
@@ -210,6 +229,23 @@ export default function Library({
               <option value="title">Title</option>
               <option value="added">Date added</option>
             </select>
+            {(regionCounts.size > 1 || region) && (
+              <select
+                aria-label="Region"
+                value={region}
+                onChange={(e) => setParams(e.target.value ? { region: e.target.value } : {}, { replace: true })}
+                className="rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+              >
+                <option value="">All regions</option>
+                {[...Object.keys(regionNames), "unset"]
+                  .filter((r) => regionCounts.has(r) || r === region)
+                  .map((r) => (
+                    <option key={r} value={r}>
+                      {r === "unset" ? "No region" : regionNames[r as Region]} ({regionCounts.get(r) ?? 0})
+                    </option>
+                  ))}
+              </select>
+            )}
             <div className="flex overflow-hidden rounded-lg border border-[#2a2e38] text-sm">
               <button
                 type="button"
@@ -396,6 +432,11 @@ function PlatformRow({
       <span className={`tabular-nums ${active ? "text-[#e2b14a]" : "text-[#9aa3b2]"}`}>{count}</span>
     </button>
   );
+}
+
+/** "unset" for items without a region. */
+function regionOf(item: LibraryItem): string {
+  return item.region && item.region in regionNames ? item.region : "unset";
 }
 
 /** What a search looks through: for albums also the artist, songs, label, and catalog number. */

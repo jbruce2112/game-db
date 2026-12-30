@@ -6,6 +6,7 @@ import Library from "./pages/Library";
 import GameDetail from "./pages/GameDetail";
 import AddGame from "./pages/AddGame";
 import BarcodeReview from "./pages/BarcodeReview";
+import MissingRegions from "./pages/MissingRegions";
 import PriceCheck from "./pages/PriceCheck";
 import Stats from "./pages/Stats";
 import AddAlbum from "./pages/AddAlbum";
@@ -60,6 +61,7 @@ export default function App() {
         {/* Where items were before there were other libraries. */}
         <Route path="/game/:id" element={<GameDetail />} />
         <Route path="/barcode-review" element={<BarcodeReview />} />
+        <Route path="/missing-regions" element={<MissingRegions />} />
         {libraryList.map((lib) => (
           <Route key={lib.kind} path={pagePath(lib, "stats")} element={<Stats key={lib.kind} lib={lib} />} />
         ))}

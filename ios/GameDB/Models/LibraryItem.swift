@@ -94,6 +94,21 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
         }
     }
 
+    /// Where the barcode's number says the copy was probably sold. Matches
+    /// `barcode.Region` on the server.
+    var barcodeRegion: String? {
+        let code = Self.barcodeKey(barcode ?? "")
+        guard code.allSatisfy(\.isNumber) else { return nil }
+        if code.count == 12 { return "us" }
+        guard code.count == 13, let prefix = Int(code.prefix(2)) else { return nil }
+        switch prefix {
+        case 45, 49: return "jp"
+        case 93: return "au"
+        case 30...44, 50, 54, 57, 64, 73, 80...84, 87: return "eu"
+        default: return nil
+        }
+    }
+
     /// The same for copies that differ only by version.
     var gameKey: String { "\(title.lowercased())|\(platform.lowercased())" }
 

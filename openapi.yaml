@@ -79,6 +79,9 @@ paths:
           name: platform
           schema: { type: string }
         - in: query
+          name: region
+          schema: { type: string, enum: [us, eu, jp, au, other, unset] }
+        - in: query
           name: q
           schema: { type: string }
         - in: query
@@ -162,6 +165,9 @@ paths:
           name: platform
           schema: { type: string }
         - in: query
+          name: region
+          schema: { type: string, enum: [us, eu, jp, au, other, unset] }
+        - in: query
           name: q
           schema: { type: string }
         - in: query
@@ -173,6 +179,50 @@ paths:
           content:
             text/csv:
               schema: { type: string, format: binary }
+  /v1/library/missing-regions:
+    get:
+      summary: Games without a region, with the one their barcode points to
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  games:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        game: { $ref: "#/components/schemas/ReviewGame" }
+                        suggestion: { type: string, enum: [us, eu, jp, au, ""], description: Empty when nothing points to a region }
+                        reason: { type: string, enum: [listing, barcode] }
+    post:
+      summary: Set the region of many games at once. Games that have one, or were deleted, are skipped
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                regions:
+                  type: object
+                  description: Regions by item id
+                  additionalProperties: { type: string, enum: [us, eu, jp, au, other] }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: { type: integer }
+                  skipped: { type: integer }
+        "400":
+          $ref: "#/components/responses/Error"
   /v1/library/{id}:
     get:
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]

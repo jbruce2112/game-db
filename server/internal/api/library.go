@@ -68,6 +68,7 @@ func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
 	items, err := h.store.List(r.Context(), store.ListFilter{
 		Kind:     kind,
 		Platform: r.URL.Query().Get("platform"),
+		Region:   r.URL.Query().Get("region"),
 		Query:    r.URL.Query().Get("q"),
 		Sort:     r.URL.Query().Get("sort"),
 	})
@@ -280,6 +281,7 @@ func (h *Handler) exportLibraryCSV(w http.ResponseWriter, r *http.Request) {
 	items, err := h.store.List(r.Context(), store.ListFilter{
 		Kind:     kind,
 		Platform: r.URL.Query().Get("platform"),
+		Region:   r.URL.Query().Get("region"),
 		Query:    r.URL.Query().Get("q"),
 		Sort:     r.URL.Query().Get("sort"),
 	})

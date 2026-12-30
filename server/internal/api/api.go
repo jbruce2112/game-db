@@ -94,6 +94,8 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /v1/library.csv", h.auth(h.exportLibraryCSV))
 	mux.HandleFunc("POST /v1/library/import", h.auth(h.importLibraryCSV))
 	mux.HandleFunc("POST /v1/library", h.auth(h.createLibrary))
+	mux.HandleFunc("GET /v1/library/missing-regions", h.auth(h.missingRegions))
+	mux.HandleFunc("POST /v1/library/missing-regions", h.auth(h.fillRegions))
 	mux.HandleFunc("GET /v1/library/{id}", h.auth(h.getLibrary))
 	mux.HandleFunc("PATCH /v1/library/{id}", h.auth(h.patchLibrary))
 	mux.HandleFunc("DELETE /v1/library/{id}", h.auth(h.deleteLibrary))

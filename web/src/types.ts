@@ -181,6 +181,13 @@ export type BarcodeSuggestion = {
 
 export type ReviewGame = Pick<LibraryItem, "id" | "title" | "platform" | "region" | "edition" | "barcode" | "cover_url">;
 
+export type MissingRegion = {
+  game: ReviewGame;
+  /** Empty when nothing points to a region. */
+  suggestion: Region | "";
+  reason?: "listing" | "barcode";
+};
+
 export type BarcodeReview = {
   progress: {
     enabled: boolean;
