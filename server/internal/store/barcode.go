@@ -15,6 +15,9 @@ type OwnedCopy struct {
 	Platform string `json:"platform"`
 	Region   string `json:"region,omitempty"`
 	Edition  string `json:"edition,omitempty"`
+	// Artist and CatalogID are for albums.
+	Artist    string `json:"artist,omitempty"`
+	CatalogID string `json:"catalog_id,omitempty"`
 }
 
 // ListByBarcodes finds the games with any of the given barcodes.

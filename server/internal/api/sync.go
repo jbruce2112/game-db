@@ -38,6 +38,7 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
+	h.KickAlbumFill()
 	writeJSON(w, http.StatusOK, res)
 }
 

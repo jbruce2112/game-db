@@ -1,0 +1,243 @@
+{
+ "country": "US",
+ "status": "Official",
+ "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+ "artist-credit": [
+  {
+   "name": "Fleetwood Mac",
+   "joinphrase": "",
+   "artist": {
+    "country": "GB",
+    "sort-name": "Fleetwood Mac",
+    "type": "Group",
+    "id": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a",
+    "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+    "disambiguation": "",
+    "name": "Fleetwood Mac"
+   }
+  }
+ ],
+ "disambiguation": "",
+ "text-representation": {
+  "language": "eng",
+  "script": "Latn"
+ },
+ "media": [
+  {
+   "format": "12\" Vinyl",
+   "track-offset": 0,
+   "format-id": "3e9080b0-5e6c-34ab-bd15-f526b6306a64",
+   "tracks": [
+    {
+     "id": "278a81e7-05f3-49f9-a120-c03d11435b9e",
+     "position": 1,
+     "title": "Second Hand News",
+     "length": 163000,
+     "recording": {
+      "title": "Second Hand News",
+      "id": "7ce24139-0f51-4da6-af6b-3c8b7b8b5f82",
+      "video": false,
+      "first-release-date": "1977-02-04",
+      "artist-credit": [
+       {
+        "name": "Fleetwood Mac",
+        "joinphrase": "",
+        "artist": {
+         "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+         "disambiguation": "",
+         "name": "Fleetwood Mac",
+         "country": "GB",
+         "sort-name": "Fleetwood Mac",
+         "type": "Group",
+         "id": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a"
+        }
+       }
+      ],
+      "disambiguation": "original stereo mix; no “yeah” loop at the end",
+      "length": 163000
+     },
+     "artist-credit": [
+      {
+       "artist": {
+        "id": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a",
+        "type": "Group",
+        "sort-name": "Fleetwood Mac",
+        "country": "GB",
+        "name": "Fleetwood Mac",
+        "disambiguation": "",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"
+       },
+       "joinphrase": "",
+       "name": "Fleetwood Mac"
+      }
+     ],
+     "number": "ONE 1"
+    },
+    {
+     "title": "Dreams",
+     "id": "7702bae2-c60b-4511-a1a6-318654fc9246",
+     "position": 2,
+     "number": "ONE 2",
+     "artist-credit": [
+      {
+       "name": "Fleetwood Mac",
+       "joinphrase": "",
+       "artist": {
+        "id": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a",
+        "type": "Group",
+        "sort-name": "Fleetwood Mac",
+        "country": "GB",
+        "name": "Fleetwood Mac",
+        "disambiguation": "",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"
+       }
+      }
+     ],
+     "recording": {
+      "video": false,
+      "first-release-date": "1977-02-04",
+      "id": "248cc9d1-97ea-493e-84d4-4c5ec718683b",
+      "title": "Dreams",
+      "disambiguation": "",
+      "length": 257000,
+      "artist-credit": [
+       {
+        "joinphrase": "",
+        "artist": {
+         "id": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a",
+         "type": "Group",
+         "sort-name": "Fleetwood Mac",
+         "country": "GB",
+         "name": "Fleetwood Mac",
+         "disambiguation": "",
+         "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"
+        },
+        "name": "Fleetwood Mac"
+       }
+      ]
+     },
+     "length": 254000
+    },
+    {
+     "number": "ONE 3",
+     "artist-credit": [
+      {
+       "name": "Fleetwood Mac",
+       "joinphrase": "",
+       "artist": {
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "disambiguation": "",
+        "name": "Fleetwood Mac",
+        "country": "GB",
+        "sort-name": "Fleetwood Mac",
+        "type": "Group",
+        "id": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a"
+       }
+      }
+     ],
+     "recording": {
+      "title": "Never Going Back Again",
+      "id": "d91d6ea4-a1a6-4945-b372-6b4fae18f6b6",
+      "video": false,
+      "first-release-date": "1977-02-04",
+      "artist-credit": [
+       {
+        "joinphrase": "",
+        "artist": {
+         "id": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a",
+         "type": "Group",
+         "sort-name": "Fleetwood Mac",
+         "country": "GB",
+         "name": "Fleetwood Mac",
+         "disambiguation": "",
+         "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"
+        },
+        "name": "Fleetwood Mac"
+       }
+      ],
+      "length": 122000,
+      "disambiguation": "edit"
+     },
+     "length": 122000,
+     "title": "Never Going Back Again",
+     "position": 3,
+     "id": "4481cfd0-8465-4924-8f30-db5ccd9aeac0"
+    }
+   ],
+   "title": "",
+   "track-count": 11,
+   "id": "fe3802b2-5b68-3d10-adcb-ab9eb647dc67",
+   "position": 1
+  }
+ ],
+ "label-info": [
+  {
+   "catalog-number": "BSK 3010",
+   "label": {
+    "type": "Imprint",
+    "id": "c595c289-47ce-4fba-b999-b87503e8cb71",
+    "label-code": 392,
+    "sort-name": "Warner Bros. Records",
+    "name": "Warner Bros. Records",
+    "type-id": "b6285b2a-3514-3d43-80df-fcf528824ded",
+    "disambiguation": "1958–2019; “WB” logo, with or without “records” beneath or on banner across"
+   }
+  }
+ ],
+ "quality": "normal",
+ "id": "081ea37e-db59-4332-8cd2-ad020cb93af6",
+ "release-group": {
+  "primary-type": "Album",
+  "id": "416bb5e5-c7d1-3977-8fd7-7c9daf6c2be6",
+  "title": "Rumours",
+  "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+  "first-release-date": "1977-02-04",
+  "secondary-type-ids": [],
+  "artist-credit": [
+   {
+    "name": "Fleetwood Mac",
+    "joinphrase": "",
+    "artist": {
+     "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+     "disambiguation": "",
+     "name": "Fleetwood Mac",
+     "country": "GB",
+     "sort-name": "Fleetwood Mac",
+     "type": "Group",
+     "id": "bd13909f-1c29-4c27-a874-d4aaf27c5b1a"
+    }
+   }
+  ],
+  "secondary-types": [],
+  "disambiguation": ""
+ },
+ "asin": null,
+ "date": "1977-02-04",
+ "packaging": "Cardboard/Paper Sleeve",
+ "title": "Rumours",
+ "cover-art-archive": {
+  "artwork": true,
+  "count": 9,
+  "back": true,
+  "darkened": false,
+  "front": true
+ },
+ "barcode": "",
+ "release-events": [
+  {
+   "date": "1977-02-04",
+   "area": {
+    "id": "489ce91b-6658-3307-9877-795b68554c98",
+    "type": null,
+    "iso-3166-1-codes": [
+     "US"
+    ],
+    "sort-name": "United States",
+    "name": "United States",
+    "disambiguation": "",
+    "type-id": null
+   }
+  }
+ ],
+ "packaging-id": "f7101ce3-0384-39ce-9fde-fbbd0044d35f"
+}

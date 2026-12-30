@@ -116,12 +116,23 @@ func (s *Store) List(ctx context.Context, f ListFilter) ([]model.Item, error) {
 		args = append(args, f.Platform)
 	}
 	if f.Query != "" {
-		q += ` AND lower(title || ' ' || COALESCE(edition, '')) LIKE ?`
-		args = append(args, "%"+strings.ToLower(f.Query)+"%")
+		like := "%" + strings.ToLower(f.Query) + "%"
+		// Songs, artists, labels and catalog numbers find their album too.
+		q += ` AND (lower(title || ' ' || COALESCE(edition, '')) LIKE ? OR EXISTS (
+			SELECT 1 FROM json_tree(library_items.details) d
+			WHERE d.key IN ('artist', 'title', 'label', 'catalog_number') AND lower(d.atom) LIKE ?))`
+		args = append(args, like, like)
 	}
-	if f.Sort == "added" {
+	switch f.Sort {
+	case "added":
 		q += ` ORDER BY created_at DESC, title COLLATE NOCASE, edition COLLATE NOCASE`
-	} else {
+	case "artist":
+		// An artist's albums in the order they came out, those without an artist last.
+		q += ` ORDER BY COALESCE(details ->> '$.artist_sort', details ->> '$.artist') IS NULL,
+			COALESCE(details ->> '$.artist_sort', details ->> '$.artist') COLLATE NOCASE,
+			COALESCE(details ->> '$.first_released', details ->> '$.released', '9999'),
+			title COLLATE NOCASE, platform, edition COLLATE NOCASE`
+	default:
 		q += ` ORDER BY title COLLATE NOCASE, platform, edition COLLATE NOCASE, region`
 	}
 	rows, err := s.DB.QueryContext(ctx, q, args...)
@@ -322,6 +333,9 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 			}
 			if item.DetailsOmitted {
 				item.Details = existing.Details
+			} else if sameText(item.CatalogID, existing.CatalogID) {
+				// The device may have been edited before it got the tracks.
+				item.Details = keepDiscs(item.Details, existing.Details)
 			}
 			if err := updateItem(ctx, tx, item); err != nil {
 				return SyncResult{}, err

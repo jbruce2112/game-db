@@ -29,7 +29,9 @@ func testHandler(t *testing.T) *Handler {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	cfg := config.Config{AppPassword: "secret"}
-	return New(cfg, st, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+	h := New(cfg, st, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+	h.albums = nil // never the real catalog
+	return h
 }
 
 func testServer(t *testing.T) http.Handler {

@@ -27,6 +27,7 @@ import (
 	"game-db/internal/igdb"
 	"game-db/internal/launchbox"
 	"game-db/internal/model"
+	"game-db/internal/musicbrainz"
 	"game-db/internal/pricecharting"
 	"game-db/internal/store"
 	"game-db/internal/tgdb"
@@ -58,10 +59,14 @@ type Handler struct {
 	launchbox         regionalArtSource
 	barcodeChecks     barcodeChecker
 	pictures          *http.Client // for product pictures
+	albums            albumSource
+	albumFillBusy     atomic.Bool
+	albumFillWanted   atomic.Bool
+	albumCooldown     cooldown
 }
 
 func New(cfg config.Config, st *store.Store, ig *igdb.Client, log *slog.Logger, frontend fs.FS) *Handler {
-	h := &Handler{cfg: cfg, store: st, igdb: ig, log: log, frontend: frontend, pictures: publicHTTPClient()}
+	h := &Handler{cfg: cfg, store: st, igdb: ig, log: log, frontend: frontend, pictures: publicHTTPClient(), albums: musicbrainz.New(cfg.MusicBrainzContact)}
 	if cfg.PriceChartingConfigured() {
 		h.pc = pricecharting.New(cfg.PriceChartingToken)
 	}
@@ -96,6 +101,7 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("POST /v1/sync", h.auth(h.sync))
 	mux.HandleFunc("GET /v1/platforms", h.auth(h.platforms))
 	mux.HandleFunc("GET /v1/search/games", h.auth(h.searchGames))
+	mux.HandleFunc("GET /v1/search/albums", h.auth(h.searchAlbums))
 	mux.HandleFunc("GET /v1/games/{id}/versions", h.auth(h.gameVersions))
 	mux.HandleFunc("GET /v1/search/barcode", h.auth(h.searchBarcode))
 	mux.HandleFunc("GET /v1/barcode-review", h.auth(h.barcodeReview))
@@ -172,6 +178,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) me(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"kinds":                    model.Kinds,
+		"album_search":             true,
 		"igdb_configured":          h.cfg.IGDBConfigured(),
 		"pricecharting_configured": h.cfg.PriceChartingConfigured(),
 		"ebay_configured":          h.cfg.EbayConfigured(),

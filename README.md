@@ -132,6 +132,8 @@ Scan a box UPC/EAN to add a game.
 
 The server looks the code up in a product catalog (upcitemdb, then Open Products Facts), caches the result, then searches IGDB with a cleaned title. These catalogs often miss Japanese and other Asian releases, so add those by title. The barcode is stored on the copy and included in CSV export/import. There is no official IGDB barcode field, so a miss still lets you add the title by hand with the code attached.
 
+**Albums** are looked up in [MusicBrainz](https://musicbrainz.org/), with covers from the [Cover Art Archive](https://coverartarchive.org/); neither needs a key. Under Music, choose Add album and scan or type the barcode, or search by catalog number or by artist and album. Pick your pressing from the list to add it, and the field is ready for the next one. The track list and cover arrive a few seconds later. MusicBrainz asks for a contact address with each lookup, which you can set as `MUSICBRAINZ_CONTACT` in `.env`.
+
 **Barcode fixes** on the web library page does this for games you already have. Press Start and the server looks up about 80 barcodes a day (the free catalog's limit, with some left for scanning), then suggests editions and regions for you to approve and flags barcodes that seem to belong to another game. It also suggests a better title for games saved under a shop's name for them, and one spelling for platforms that are spelled two ways. Nothing changes until you approve it.
 
 ## Games, music and movies

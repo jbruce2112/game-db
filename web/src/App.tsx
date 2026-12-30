@@ -8,6 +8,7 @@ import AddGame from "./pages/AddGame";
 import BarcodeReview from "./pages/BarcodeReview";
 import PriceCheck from "./pages/PriceCheck";
 import Stats from "./pages/Stats";
+import AddAlbum from "./pages/AddAlbum";
 import AddItem from "./pages/AddItem";
 import { libraries, libraryList, pagePath } from "./libraries";
 
@@ -53,9 +54,8 @@ export default function App() {
         ))}
         <Route path="/add" element={<AddGame igdb={!!me.data?.igdb_configured} />} />
         <Route path="/price-check" element={<PriceCheck igdb={!!me.data?.igdb_configured} prices={!!me.data?.prices_configured} />} />
-        {[libraries.music, libraries.movie].map((lib) => (
-          <Route key={lib.kind} path={pagePath(lib, "add")} element={<AddItem key={lib.kind} lib={lib} />} />
-        ))}
+        <Route path={pagePath(libraries.music, "add")} element={<AddAlbum />} />
+        <Route path={pagePath(libraries.movie, "add")} element={<AddItem lib={libraries.movie} />} />
         <Route path="/item/:id" element={<GameDetail />} />
         {/* Where items were before there were other libraries. */}
         <Route path="/game/:id" element={<GameDetail />} />

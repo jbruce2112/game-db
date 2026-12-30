@@ -34,6 +34,9 @@ func (s *Store) ClearDerivedCache(ctx context.Context) (CacheClearResult, error)
 	if _, err = s.DB.ExecContext(ctx, `DELETE FROM igdb_misses`); err != nil {
 		return out, err
 	}
+	if _, err = s.DB.ExecContext(ctx, `DELETE FROM catalog_lookups`); err != nil {
+		return out, err
+	}
 	keep, err := s.chosenCoverFiles(ctx)
 	if err != nil {
 		return out, err

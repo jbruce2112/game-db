@@ -23,7 +23,7 @@ func TestLibraryCSVEscapesQuotesAndCommas(t *testing.T) {
 		CreatedAt:    time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
 		UpdatedAt:    time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC),
 	}}
-	raw, err := LibraryCSV(items)
+	raw, err := LibraryCSV("game", items)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,7 @@ import { api, formatAdded, formatUSD, valueCents } from "../api";
 import { useCoverArt } from "../coverArt";
 import { type LibraryInfo, libraryList, pagePath } from "../libraries";
 import { gameKey, unifyPlatforms, versionLabel } from "../versions";
-import type { LibraryItem } from "../types";
+import type { Kind, LibraryItem } from "../types";
 
 export default function Library({
   lib: info,
@@ -20,7 +20,7 @@ export default function Library({
   const isGames = info.kind === "game";
   const [q, setQ] = useState("");
   const [platform, setPlatform] = useState("");
-  const [sort, setSort] = useState(loadSort);
+  const [sort, setSort] = useState(() => loadSort(info.kind));
   const [view, setView] = useState<"grid" | "list">("grid");
   const [coverArt, setCoverArt] = useCoverArt();
   const [importing, setImporting] = useState(false);
@@ -64,7 +64,7 @@ export default function Library({
     const query = q.trim().toLowerCase();
     return allItems.filter((item) => {
       if (platform && item.platform !== platform) return false;
-      if (query && !`${item.title} ${item.edition ?? ""}`.toLowerCase().includes(query)) return false;
+      if (query && !searchText(item).includes(query)) return false;
       return true;
     });
   }, [allItems, platform, q]);
@@ -192,7 +192,7 @@ export default function Library({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-3">
             <input
-              placeholder="Search titles"
+              placeholder={info.kind === "music" ? "Search albums, artists and songs" : "Search titles"}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="min-w-48 flex-1 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
@@ -202,10 +202,11 @@ export default function Library({
               onChange={(e) => {
                 const next = e.target.value;
                 setSort(next);
-                saveSort(next);
+                saveSort(info.kind, next);
               }}
               className="rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
             >
+              {info.kind === "music" && <option value="artist">Artist</option>}
               <option value="title">Title</option>
               <option value="added">Date added</option>
             </select>
@@ -285,6 +286,7 @@ export default function Library({
                     <div className="min-w-0">
                       <div className="truncate font-medium">{item.title}</div>
                       <div className="text-sm text-[#9aa3b2]">
+                        {item.details?.artist ? `${item.details.artist} · ` : ""}
                         {item.platform}
                         {versionLabel(item) ? ` · ${versionLabel(item)}` : ""}
                         {isGames && ` · ${item.completeness}`}
@@ -304,6 +306,11 @@ export default function Library({
         <p className="mt-12 text-center text-xs text-[#9aa3b2]">
           Game data from IGDB.com. Box fronts from the LaunchBox Games Database and TheGamesDB.
           Asking prices from eBay when configured.
+        </p>
+      )}
+      {info.kind === "music" && (
+        <p className="mt-12 text-center text-xs text-[#9aa3b2]">
+          Album data from MusicBrainz. Covers from the Cover Art Archive.
         </p>
       )}
     </div>
@@ -391,21 +398,29 @@ function PlatformRow({
   );
 }
 
-const SORT_KEY = "librarySort";
+/** What a search looks through: for albums also the artist, songs, label, and catalog number. */
+function searchText({ title, edition, details: d }: LibraryItem): string {
+  const songs = d?.discs?.flatMap((disc) => disc.tracks.flatMap((t) => [t.title, t.artist])) ?? [];
+  return [title, edition, d?.artist, d?.label, d?.catalog_number, ...songs].filter(Boolean).join("\n").toLowerCase();
+}
 
-function loadSort(): string {
+/** Albums are sorted by artist until another order is picked, so they have a setting of their own. */
+const sortKey = (kind: Kind) => (kind === "music" ? "librarySort.music" : "librarySort");
+
+function loadSort(kind: Kind): string {
+  const orders = kind === "music" ? ["artist", "title", "added"] : ["title", "added"];
   try {
-    const v = localStorage.getItem(SORT_KEY);
-    if (v === "added" || v === "title") return v;
+    const v = localStorage.getItem(sortKey(kind));
+    if (v && orders.includes(v)) return v;
   } catch {
     /* ignore */
   }
-  return "title";
+  return orders[0];
 }
 
-function saveSort(sort: string) {
+function saveSort(kind: Kind, sort: string) {
   try {
-    localStorage.setItem(SORT_KEY, sort);
+    localStorage.setItem(sortKey(kind), sort);
   } catch {
     /* ignore */
   }
@@ -418,6 +433,7 @@ function CoverCard({ item, version }: { item: LibraryItem; version: string }) {
       <div className="mt-2 truncate text-sm font-medium group-hover:text-[#e2b14a]">
         {item.title}
       </div>
+      {item.details?.artist && <div className="truncate text-xs text-[#e8eaef]">{item.details.artist}</div>}
       {version && (
         <div className="truncate text-xs text-[#e8eaef]" title={version}>
           {version}

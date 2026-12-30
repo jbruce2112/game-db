@@ -53,7 +53,7 @@ export const libraries: Record<Kind, LibraryInfo> = {
     formats: "Formats",
     formatSuggestions: ["CD", "Vinyl", "Cassette"],
     editions: ["Deluxe Edition", "Remastered", "Limited Edition", "Anniversary Edition", "Colored vinyl"],
-    emptyHint: "Add an album by typing in its details.",
+    emptyHint: "Scan the barcode of a CD or record, or search for it.",
   },
   movie: {
     kind: "movie",

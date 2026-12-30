@@ -19,6 +19,7 @@ type Config struct {
 	EbayMarketplace    string
 	TheGamesDBAPIKey   string
 	LaunchBoxEnabled   bool
+	MusicBrainzContact string
 }
 
 func FromEnv() (Config, error) {
@@ -35,6 +36,7 @@ func FromEnv() (Config, error) {
 		EbayMarketplace:    getenv("EBAY_MARKETPLACE", "EBAY_US"),
 		TheGamesDBAPIKey:   strings.TrimSpace(os.Getenv("THEGAMESDB_API_KEY")),
 		LaunchBoxEnabled:   truthy(getenv("LAUNCHBOX_ENABLED", "1")),
+		MusicBrainzContact: strings.TrimSpace(os.Getenv("MUSICBRAINZ_CONTACT")),
 	}
 	if strings.TrimSpace(cfg.AppPassword) == "" {
 		return Config{}, fmt.Errorf("APP_PASSWORD is required")
