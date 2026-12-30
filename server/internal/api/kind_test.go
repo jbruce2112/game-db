@@ -1,0 +1,132 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"game-db/internal/barcode"
+	"game-db/internal/store"
+)
+
+// An album must never reach a game catalog, a game price search, or the list
+// that older apps show, even when it is opened, edited, or synced.
+func TestAlbumsStayOutOfGameFeatures(t *testing.T) {
+	f := newArtworkFixture(t)
+	ctx := context.Background()
+	var outside atomic.Int64
+	count := func(r *http.Request) (int, string) {
+		if strings.Contains(r.URL.Path, "token") {
+			return 200, `{"access_token":"t","expires_in":3600}`
+		}
+		if !strings.Contains(r.URL.Path, "/platform") { // the list of consoles
+			outside.Add(1)
+		}
+		return 200, `[]`
+	}
+	useIGDB(f.h, count)
+	useEbay(f.h, count)
+	f.h.barcodeChecks.pace = time.Millisecond
+	f.h.barcodeChecks.look = func(context.Context, string) (barcode.CheckResult, error) {
+		outside.Add(1)
+		return barcode.CheckResult{Remaining: -1}, nil
+	}
+	if err := f.h.store.SetSetting(ctx, barcodeChecksSetting, "on"); err != nil {
+		t.Fatal(err)
+	}
+	// Leave only the album, so that every lookup is one too many.
+	if _, err := f.h.store.DB.Exec(`DELETE FROM library_items`); err != nil {
+		t.Fatal(err)
+	}
+
+	const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	// "Genesis" is spelled the library's way for games, but is left as typed here.
+	album := `{"id":"` + id + `","kind":"music","title":"Discovery","platform":"genesis","completeness":"unknown","notes":"",
+		"barcode":"724384960650","igdb_game_id":7,"catalog":"musicbrainz","catalog_id":"b1","details":{"artist":"Daft Punk"},
+		"created_at":"2026-12-29T12:00:00Z","updated_at":"2026-12-29T12:00:00Z"}`
+	call := func(method, path, body string, want int) []byte {
+		t.Helper()
+		code, b := f.call(method, path, "application/json", []byte(body))
+		if code != want {
+			t.Fatalf("%s %s: %d %s", method, path, code, b)
+		}
+		return b
+	}
+	changes := func(b []byte) []map[string]any {
+		t.Helper()
+		var out struct{ Changes []map[string]any }
+		if err := json.Unmarshal(b, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Changes
+	}
+	got := changes(call("POST", "/v1/sync", `{"cursor":0,"changes":[`+album+`],"kinds":["game","music"]}`, 200))
+	if len(got) != 1 || got[0]["kind"] != "music" || got[0]["platform"] != "genesis" || got[0]["box_art_waiting"] != nil || got[0]["box_cover_url"] != nil {
+		t.Fatalf("%v", got)
+	}
+	if got := changes(call("POST", "/v1/sync", `{"cursor":0,"changes":[]}`, 200)); len(got) != 0 {
+		t.Fatalf("an older app got %v", got)
+	}
+	call("POST", "/v1/sync", `{"cursor":0,"changes":[{"id":"`+id+`","kind":"book"}]}`, 400)
+
+	var list struct {
+		Items         []any
+		CoversPending int `json:"covers_pending"`
+		BoxesPending  int `json:"boxes_pending"`
+		PricesPending int `json:"prices_pending"`
+	}
+	if err := json.Unmarshal(call("GET", "/v1/library", "", 200), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Items)+list.CoversPending+list.BoxesPending+list.PricesPending != 0 {
+		t.Fatalf("%+v", list)
+	}
+	if csv := string(call("GET", "/v1/library.csv", "", 200)); strings.Contains(csv, "Discovery") {
+		t.Fatalf("%s", csv)
+	}
+	review := string(call("GET", "/v1/barcode-review", "", 200))
+	if strings.Contains(review, "Discovery") || strings.Contains(review, "724384960650") {
+		t.Fatalf("%s", review)
+	}
+
+	path := "/v1/library/" + id
+	call("GET", path, "", 200)
+	call("GET", path+"/cover", "", 404)
+	call("GET", path+"/box-cover", "", 404)
+	if b := string(call("GET", path+"/artwork", "", 200)); strings.Contains(b, "launchbox") {
+		t.Fatalf("%s", b)
+	}
+	var edited map[string]any
+	if err := json.Unmarshal(call("PATCH", path, `{"platform":"mega drive","title":"Homework"}`, 200), &edited); err != nil {
+		t.Fatal(err)
+	}
+	if edited["platform"] != "mega drive" || edited["kind"] != "music" || edited["catalog_id"] != "b1" {
+		t.Fatalf("%v", edited)
+	}
+
+	f.h.backfillMissingCovers(ctx)
+	f.h.backfillMissingBoxCovers(ctx)
+	f.h.backfillPrices(ctx)
+	f.h.runBarcodeChecks(ctx)
+	if n := outside.Load(); n != 0 || f.src.downloads != 0 {
+		t.Errorf("%d lookups and %d downloads for an album", n, f.src.downloads)
+	}
+
+	// A CSV of games leaves the album, and can't take over its id.
+	if code, b := f.call("POST", "/v1/library/import", "text/csv", []byte("id,title,platform\n"+id+",Okami,PlayStation 2\n")); code != 400 || !strings.Contains(string(b), "another library") {
+		t.Fatalf("%d %s", code, b)
+	}
+	if code, b := f.call("POST", "/v1/library/import", "text/csv", []byte("title,platform\nOkami,PlayStation 2\n")); code != 200 {
+		t.Fatalf("%d %s", code, b)
+	}
+	if it, err := f.h.store.Get(ctx, id); err != nil || it.DeletedAt != nil || it.Kind != "music" {
+		t.Fatalf("%+v %v", it, err)
+	}
+	if games, _ := f.h.store.List(ctx, store.ListFilter{}); len(games) != 1 || games[0].Title != "Okami" {
+		t.Fatalf("%+v", games)
+	}
+}

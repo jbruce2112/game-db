@@ -18,6 +18,16 @@ func migrate(db *sql.DB) error {
 	if err := addColumnIfMissing(db, "library_items", "edition", "TEXT"); err != nil {
 		return err
 	}
+	// The default makes every existing row a game, and keeps an older server working
+	// if someone goes back to one.
+	if err := addColumnIfMissing(db, "library_items", "kind", "TEXT NOT NULL DEFAULT 'game'"); err != nil {
+		return err
+	}
+	for _, column := range []string{"catalog", "catalog_id", "details"} {
+		if err := addColumnIfMissing(db, "library_items", column, "TEXT"); err != nil {
+			return err
+		}
+	}
 	if _, err := db.Exec(`
 		CREATE TABLE IF NOT EXISTS barcode_cache (
 			barcode        TEXT PRIMARY KEY NOT NULL,

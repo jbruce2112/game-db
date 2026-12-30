@@ -87,6 +87,9 @@ One row per physical copy. Duplicates allowed (two copies of the same title). A 
 | `cover_id` | Nullable, file on the server volume |
 | `barcode` | Nullable UPC/EAN on this copy |
 | `manual_price_cents` | Nullable price entered by hand; replaces the market price |
+| `kind` | Which library the item is in: `game` / `music` / `movie`. Fixed when the item is added. Only games can be added in the apps so far |
+| `catalog` / `catalog_id` | Where an item other than a game was looked up, and its id there. Games use the `igdb_*` columns |
+| `details` | JSON object of what only one kind has, such as tracks. Not on the iPhone yet, like `catalog` |
 | `created_at` / `updated_at` | UTC RFC3339 |
 | `deleted_at` | Tombstone; rows are hidden, not hard-deleted |
 | `dirty` | Client-only: needs push |
@@ -107,7 +110,9 @@ IGDB has one poster per game, so it can't show which release a copy is. Box fron
 - The copy's region decides which front is used; without one, its barcode does. Fronts from another region are never used.
 - The search order is: a LaunchBox scan, the shop pictures UPCitemdb lists for the barcode, LaunchBox's other pictures (mostly from shops, few of them checked), then TheGamesDB for US copies with exactly the same title (optional key), and then the IGDB poster.
 - Every picture is checked before use (`artwork.CheckFront`): white margins are cut off, the shape has to fit the platform's boxes, and PS4, PS5, Switch, Switch 2 and Xbox One pictures need the platform's logo strip. That turns away posters, whole wraparound covers, and most photos taken at an angle.
+- In box view the web app labels a poster that stands in for missing box art, and says whether the server is still looking (`box_art_waiting`).
 - Copies without a good scan get their barcode looked up in the background, at the pace described under "Barcode fixes" and whether or not that page's lookups are on. `barcode_checks.images` keeps the picture links.
+- Among several scans of one region, regular boxes come before budget ones and older uploads before newer ones. The archive's own order changes with every release, so it means nothing.
 - `box_cover_matches` records how each copy got its art. Changing the title, edition, platform, region, or barcode searches again. Copies with no art are retried after 30 days.
 - Art picked or uploaded by hand, on the web or iPhone, is stored as both `cover_id` and `box_cover_id`. Searches, sync, CSV import, and clearing the cache leave it alone.
 - New art always gets a new cover id, because devices cache covers by id.
@@ -119,7 +124,7 @@ The web page "Barcode fixes" compares games already in the library with what pro
 - It suggests an edition or region only where that field is blank, and nothing changes until a suggestion is approved. A barcode that seems to belong to another title or console is flagged, never fixed automatically.
 - It also suggests a title where the current one came from a shop's listing (a publisher in front, or the longer form of the IGDB game it was matched to), and one name for a platform that copies spell in different ways.
 - New copies and changed platforms are saved under the library's name for that console, so "PS5" joins "PlayStation 5". Copies already saved keep theirs until approved, but the web sidebar groups names that differ only in capitals, spacing, or punctuation.
-- The lookups for the whole library are off until started on that page. They run at 4 a minute and 80 a day, because UPCitemdb allows 6 and 100 without a key and scanning shares that. Go-UPC isn't used for this, because its terms don't allow automated tools.
+- The lookups for the whole library are off until started on that page. They run at 4 a minute and 80 a day, because UPCitemdb allows 6 and 100 without a key and scanning shares that. Go-UPC isn't used here or for scans, because its terms don't allow automated tools.
 - `barcode_checks` keeps the answers, also when the cache is cleared. Codes no catalog lists are tried again after 90 days. `barcode_dismissals` keeps what was turned down.
 
 ## Sync protocol
@@ -130,14 +135,17 @@ Single-user, few devices, rare concurrent edits → **state-based last-write-win
 2. Deletes are tombstones (`deleted_at` set, `updated_at` bumped).
 3. Clients keep a `cursor` (server monotonic `sync_seq`, integer).
 4. `POST /v1/sync`:
-   - Body: `{ cursor, changes: [LibraryItem...] }` — local dirty rows (including tombstones).
+   - Body: `{ cursor, changes: [LibraryItem...], kinds: ["game"] }` — local dirty rows (including tombstones), and the libraries the app can show.
+   - The server sends back only those kinds. Without `kinds` it sends games, because an older app would show an album as a game.
+   - An app that learns a new kind starts over from cursor 0, since earlier replies left those items out.
    - Server applies each change: insert if unknown; if known, **LWW on `updated_at`** (tie-break: larger UUID wins).
    - Server assigns/increments `sync_seq` on every accepted write.
    - Response: `{ cursor, changes: [...] }` — all rows with `sync_seq >` the request cursor, minus the ones the client just sent if unchanged.
 5. Client upserts the returned rows, clears `dirty` on acknowledged ids, stores the new cursor.
-   - A local row that the server neither lists nor sends as a tombstone is unknown to it (new server, restored backup), so the client uploads it. Only a tombstone deletes a game on another device; CSV import writes tombstones for the games it leaves out.
-   - `edition` and `manual_price_cents` missing from a row (not null) mean the app is too old to know them, so the server keeps its own.
+   - A local row that the server neither lists nor sends as a tombstone is unknown to it (new server, restored backup), so the client uploads it. Only a tombstone deletes a game on another device; CSV import writes tombstones for the games it leaves out, and never touches the other kinds.
+   - `edition`, `manual_price_cents`, `catalog` and `details` missing from a row (not null) mean the app is too old to know them, so the server keeps its own.
    - A row edited while a sync is running keeps the edit and stays `dirty`.
+   - A restore on the server (`gamedb restore`) dates every row that changed since the backup just after the version it replaces, and turns games added since into tombstones, so devices take the restored library instead of undoing it.
 6. Covers are not in the sync payload. The server downloads missing covers from IGDB (`GET /v1/library/{id}/cover` on demand, plus a background backfill). iOS only GETs `/v1/covers/{id}` for its local cache.
 
 **Known v1 limitation:** LWW is **record-level**. Editing notes on the phone and title on the web at the same time keeps one whole row. Fine for one person; field-level merge is a later upgrade.

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"game-db/internal/barcode"
+	"game-db/internal/igdb"
 	"game-db/internal/model"
 )
 
@@ -110,14 +111,34 @@ func (h *Handler) namePlatforms(ctx context.Context, items []model.Item) error {
 		return err
 	}
 	for i := range items {
-		name := namer.name(items[i].Platform)
-		if name == items[i].Platform {
+		old, err := h.store.Get(ctx, items[i].ID)
+		if !items[i].IsGame() || err == nil && (!old.IsGame() || old.Platform == items[i].Platform) {
 			continue
 		}
-		if old, err := h.store.Get(ctx, items[i].ID); err == nil && old.Platform == items[i].Platform {
-			continue
+		items[i].Platform = namer.name(items[i].Platform)
+		if err != nil {
+			continue // a new copy
 		}
-		items[i].Platform = name
+		if err := h.movePlatform(ctx, old, &items[i]); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// movePlatform gives an edited copy the IGDB id of its new console, unless the
+// edit brought one or only changed the spelling.
+func (h *Handler) movePlatform(ctx context.Context, before model.Item, item *model.Item) error {
+	if barcode.ConsoleKey(before.Platform) == barcode.ConsoleKey(item.Platform) {
+		return nil
+	}
+	if before.IGDBPlatformID == nil || item.IGDBPlatformID == nil || *before.IGDBPlatformID != *item.IGDBPlatformID {
+		return nil
+	}
+	plats, err := h.store.ListPlatforms(ctx)
+	if err != nil {
+		return err
+	}
+	item.IGDBPlatformID = igdb.MatchPlatformID(item.Platform, toIGDBPlatforms(plats))
 	return nil
 }

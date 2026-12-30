@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, formatUSD } from "../api";
+import { api, formatUSD, hintedPlatform } from "../api";
 import BarcodeScanner, { canScanBarcode } from "../BarcodeScanner";
 import type { PriceCheck as PriceCheckResult, SearchGame } from "../types";
 
@@ -339,7 +339,7 @@ function BarcodeCheck({ enabled }: { enabled: boolean }) {
         </label>
       )}
       <PricePanel
-        lookup={priceLookup}
+        lookup={priceLookup && { ...priceLookup, edition: result.data?.edition }}
         coverUrl={picked?.cover_url}
         enabled={enabled}
       />
@@ -352,17 +352,18 @@ function PricePanel({
   coverUrl,
   enabled,
 }: {
-  lookup: { title: string; platform?: string; barcode?: string } | null;
+  lookup: { title: string; platform?: string; barcode?: string; edition?: string } | null;
   coverUrl?: string | null;
   enabled: boolean;
 }) {
   const quote = useQuery({
-    queryKey: ["price-check", lookup?.title, lookup?.platform, lookup?.barcode],
+    queryKey: ["price-check", lookup?.title, lookup?.platform, lookup?.barcode, lookup?.edition],
     queryFn: () =>
       api.checkPrice({
         title: lookup!.title || undefined,
         platform: lookup!.platform || undefined,
         barcode: lookup!.barcode || undefined,
+        edition: lookup!.edition || undefined,
       }),
     enabled: enabled && !!lookup && !!(lookup.title || lookup.barcode),
   });
@@ -375,7 +376,9 @@ function PricePanel({
         <CoverThumb url={coverUrl} large />
         <div className="min-w-0">
           <div className="font-medium">{lookup.title || "Unknown title"}</div>
-          {lookup.platform && <div className="text-sm text-[#9aa3b2]">{lookup.platform}</div>}
+          {(lookup.platform || lookup.edition) && (
+            <div className="text-sm text-[#9aa3b2]">{[lookup.platform, lookup.edition].filter(Boolean).join(" · ")}</div>
+          )}
           {lookup.barcode && <div className="text-xs text-[#9aa3b2]">{lookup.barcode}</div>}
         </div>
       </div>
@@ -450,12 +453,5 @@ function preferredPlatform(game: SearchGame, preferred?: number) {
 }
 
 function preferredPlatformName(game: SearchGame, hint?: string) {
-  if (hint) {
-    const h = hint.toLowerCase();
-    const match = game.platforms.find(
-      (p) => p.name.toLowerCase().includes(h) || h.includes(p.name.toLowerCase()),
-    );
-    if (match) return match.name;
-  }
-  return game.platforms[0]?.name ?? "";
+  return (hintedPlatform(game.platforms, hint) ?? game.platforms[0])?.name ?? "";
 }

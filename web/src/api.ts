@@ -115,18 +115,35 @@ export const api = {
     req<void>("/v1/barcode-review", { method: "PUT", body: JSON.stringify({ enabled }) }),
   decideBarcode: (id: string, body: { accept?: BarcodeSuggestion[]; dismiss?: BarcodeSuggestion[] }) =>
     req<void>(`/v1/barcode-review/${id}`, { method: "POST", body: JSON.stringify(body) }),
-  checkPrice: (params: { title?: string; platform?: string; barcode?: string }) => {
+  checkPrice: (params: { title?: string; platform?: string; barcode?: string; edition?: string }) => {
     const qs = new URLSearchParams();
     if (params.title) qs.set("title", params.title);
     if (params.platform) qs.set("platform", params.platform);
     if (params.barcode) qs.set("barcode", params.barcode);
+    if (params.edition) qs.set("edition", params.edition);
     return req<PriceCheck>(`/v1/prices/check?${qs}`);
   },
+  backups: () => req<{ last_at: string | null; error: string }>("/v1/backups"),
   clearCache: () =>
     req<{ prices: number; covers: number; barcodes: number; games: number }>("/v1/cache/clear", {
       method: "POST",
     }),
 };
+
+/**
+ * The platform of a game that a barcode's listing names. "nintendo switch 2" has to
+ * pick Nintendo Switch 2 over Nintendo Switch, so the closest name wins.
+ */
+export function hintedPlatform(platforms: Platform[], hint?: string): Platform | undefined {
+  const h = hint?.toLowerCase();
+  if (!h) return undefined;
+  const name = (p: Platform) => p.name.toLowerCase();
+  return (
+    platforms.find((p) => name(p) === h) ??
+    platforms.find((p) => name(p).includes(h)) ??
+    platforms.filter((p) => h.includes(name(p))).sort((a, b) => b.name.length - a.name.length)[0]
+  );
+}
 
 export type CoverArt = "poster" | "box";
 

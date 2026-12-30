@@ -241,7 +241,7 @@ func TestReplaceAllResurrectsDeletedForStaleCursor(t *testing.T) {
 	cursor := caught.Cursor
 
 	// CSV was exported before the delete, so B comes back with its old timestamp.
-	if err := s.ReplaceAll(ctx, []model.Item{a, b}); err != nil {
+	if err := s.ReplaceAll(ctx, model.KindGame, []model.Item{a, b}); err != nil {
 		t.Fatal(err)
 	}
 	list, err = s.List(ctx, ListFilter{})
@@ -387,7 +387,7 @@ func TestReplaceAllLeavesTombstonesForMissingItems(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.ReplaceAll(ctx, []model.Item{item(keep, "kept", now)}); err != nil {
+	if err := s.ReplaceAll(ctx, model.KindGame, []model.Item{item(keep, "kept", now)}); err != nil {
 		t.Fatal(err)
 	}
 	// A phone that had synced both, and still thinks the second one exists.

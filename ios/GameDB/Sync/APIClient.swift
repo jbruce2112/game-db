@@ -78,7 +78,7 @@ final class APIClient {
     }
 
     func sync(cursor: Int64, changes: [LibraryItem]) async throws -> SyncResponse {
-        struct Body: Codable { var cursor: Int64; var changes: [LibraryItem] }
+        struct Body: Codable { var cursor: Int64; var changes: [LibraryItem]; var kinds = LibraryItem.kinds }
         var req = try request(path: "/v1/sync", method: "POST")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONEncoder().encode(Body(cursor: cursor, changes: changes))

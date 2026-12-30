@@ -2,7 +2,12 @@ import Foundation
 import GRDB
 
 struct LibraryItem: Identifiable, Equatable, Hashable {
+    /// The libraries this version of the app can show. The server sends only these.
+    static let kinds = ["game"]
+
     var id: String
+    /// Which library the item is in; fixed when it is added.
+    var kind: String = "game"
     var title: String
     var platform: String
     var igdbPlatformId: Int64?
@@ -116,7 +121,7 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
 
 extension LibraryItem: Codable {
     enum CodingKeys: String, CodingKey {
-        case id, title, platform, region, edition, completeness, notes
+        case id, kind, title, platform, region, edition, completeness, notes
         case igdbPlatformId = "igdb_platform_id"
         case igdbGameId = "igdb_game_id"
         case coverId = "cover_id"
@@ -133,6 +138,7 @@ extension LibraryItem: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "game"
         title = try c.decode(String.self, forKey: .title)
         platform = try c.decode(String.self, forKey: .platform)
         igdbPlatformId = try c.decodeIfPresent(Int64.self, forKey: .igdbPlatformId)
@@ -164,6 +170,7 @@ extension LibraryItem: Codable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id)
+        try c.encode(kind, forKey: .kind)
         try c.encode(title, forKey: .title)
         try c.encode(platform, forKey: .platform)
         try c.encodeIfPresent(igdbPlatformId, forKey: .igdbPlatformId)
@@ -199,8 +206,14 @@ extension LibraryItem: Codable {
 extension LibraryItem: FetchableRecord, PersistableRecord {
     static let databaseTableName = "library_items"
 
+    /// Makes room for a CSV of games. Other libraries aren't in it, so they stay.
+    static func deleteGames(_ db: Database) throws {
+        try db.execute(sql: "DELETE FROM library_items WHERE kind = 'game'")
+    }
+
     init(row: Row) {
         id = row["id"]
+        kind = row["kind"]
         title = row["title"]
         platform = row["platform"]
         igdbPlatformId = row["igdb_platform_id"]
@@ -224,6 +237,7 @@ extension LibraryItem: FetchableRecord, PersistableRecord {
 
     func encode(to container: inout PersistenceContainer) {
         container["id"] = id
+        container["kind"] = kind
         container["title"] = title
         container["platform"] = platform
         container["igdb_platform_id"] = igdbPlatformId

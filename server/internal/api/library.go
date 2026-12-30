@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -97,7 +98,11 @@ func (h *Handler) serveCoverFile(w http.ResponseWriter, r *http.Request, coverID
 		return
 	}
 	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Cache-Control", "private, max-age=86400")
+	// The address belongs to the copy, whose art can change at any time.
+	w.Header().Set("Cache-Control", "private, no-cache")
+	if st, err := os.Stat(path); err == nil {
+		w.Header().Set("ETag", fmt.Sprintf(`"%s-%d"`, coverID, st.ModTime().UnixNano()))
+	}
 	http.ServeFile(w, r, path)
 }
 
@@ -105,7 +110,7 @@ func (h *Handler) ensureCoverFromIGDB(ctx context.Context, item *model.Item) err
 	if item == nil || h.store.CoverExists(ctx, item.CoverID) {
 		return nil
 	}
-	if h.igdb == nil || !h.cfg.IGDBConfigured() || item.IGDBGameID == nil {
+	if h.igdb == nil || !h.cfg.IGDBConfigured() || !item.IsGame() || item.IGDBGameID == nil {
 		return nil
 	}
 	chI, loaded := h.coverInflight.LoadOrStore(item.ID, make(chan struct{}))
@@ -137,7 +142,7 @@ func (h *Handler) ensureCoverFromIGDB(ctx context.Context, item *model.Item) err
 		return nil
 	}
 	if *item.CoverID != before {
-		if err := h.store.SetCoverID(ctx, item.ID, *item.CoverID); err != nil {
+		if err := h.saveIGDBCover(ctx, item); err != nil {
 			h.log.Warn("cover set id", "id", item.ID, "err", err)
 		}
 	}
@@ -171,7 +176,10 @@ func (h *Handler) importLibraryCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.assignImportPlatforms(r.Context(), items)
-	if err := h.store.ReplaceAll(r.Context(), items); err != nil {
+	if err := h.store.ReplaceAll(r.Context(), model.KindGame, items); errors.Is(err, store.ErrOtherLibrary) {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	} else if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -512,13 +520,19 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 		item.Title = strings.TrimSpace(*body.Title)
 	}
 	if body.Platform != nil {
-		if p := strings.TrimSpace(*body.Platform); p != item.Platform {
+		if p := strings.TrimSpace(*body.Platform); !item.IsGame() {
+			item.Platform = p
+		} else if p != item.Platform {
 			namer, err := h.platformNamer(r.Context())
 			if err != nil {
 				writeErr(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 			item.Platform = namer.name(p)
+			if err := h.movePlatform(r.Context(), before, &item); err != nil {
+				writeErr(w, http.StatusInternalServerError, err.Error())
+				return
+			}
 		}
 	}
 	if body.IGDBPlatformID != nil {
@@ -583,6 +597,9 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 // dropStaleArt clears the automatic art that an edit made out of date, so that
 // the backfills fetch it again. Art picked by hand stays.
 func (h *Handler) dropStaleArt(ctx context.Context, before model.Item, item *model.Item) error {
+	if !item.IsGame() {
+		return nil // the automatic art is all from game catalogs
+	}
 	newGame := item.IGDBGameID != nil && (before.IGDBGameID == nil || *before.IGDBGameID != *item.IGDBGameID)
 	newBox := h.boxQueryKey(before) != h.boxQueryKey(*item)
 	if !newGame && !newBox {

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 
 	"game-db/internal/model"
@@ -167,16 +168,22 @@ func coverChosenTx(ctx context.Context, tx *sql.Tx, itemID string) (bool, error)
 	return n > 0, err
 }
 
-func keepChosenCoverTx(ctx context.Context, tx *sql.Tx, item *model.Item) error {
-	chosen, err := coverChosenTx(ctx, tx, item.ID)
-	if err != nil || !chosen {
-		return err
-	}
+// keepStoredTx fills an imported item with what a CSV has no columns for: art
+// picked by hand, and catalog details.
+func keepStoredTx(ctx context.Context, tx *sql.Tx, kind string, item *model.Item) error {
 	existing, err := getItemTx(ctx, tx, item.ID)
 	if err == sql.ErrNoRows {
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	if existing.Kind != kind {
+		return fmt.Errorf("%q has the id %s, which is %w", item.Title, item.ID, ErrOtherLibrary)
+	}
+	item.Catalog, item.CatalogID, item.Details = existing.Catalog, existing.CatalogID, existing.Details
+	chosen, err := coverChosenTx(ctx, tx, item.ID)
+	if err != nil || !chosen {
 		return err
 	}
 	item.CoverID, item.BoxCoverID = existing.CoverID, existing.BoxCoverID

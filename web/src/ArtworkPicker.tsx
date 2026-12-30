@@ -28,6 +28,7 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
           cover_url: saved.cover_url,
           box_cover_id: saved.box_cover_id,
           box_cover_url: saved.box_cover_url,
+          box_art_waiting: saved.box_art_waiting,
         },
       );
       void qc.invalidateQueries({ queryKey: ["library"] });

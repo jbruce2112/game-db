@@ -46,11 +46,13 @@ func TestCheckFront(t *testing.T) {
 		wantWidth, wantHeight int
 	}{
 		{"box", ps4, picture(t, 400, 500, patch{0, 0, 400, 500, mud}, patch{0, 0, 400, 50, sky}), true, true, false, false, 400, 500},
+		{"red art under the strip", ps4, picture(t, 400, 500, patch{0, 0, 400, 500, hits}, patch{0, 0, 400, 55, sky}), true, true, false, false, 400, 500},
 		{"poster", ps4, picture(t, 300, 400, patch{0, 0, 300, 400, mud}), false, false, false, false, 300, 400},
 		{"whole cover", ps4, picture(t, 800, 480, patch{0, 0, 800, 480, mud}, patch{0, 0, 800, 48, sky}), false, true, false, false, 800, 480},
 		{"white margins", ps4, picture(t, 700, 700, patch{0, 0, 700, 700, paper}, patch{150, 100, 550, 600, mud}, patch{150, 100, 550, 150, sky}), true, true, false, false, 400, 500},
 		{"white strip in white margins", ps5, picture(t, 700, 700, patch{0, 0, 700, 700, paper}, patch{150, 155, 550, 600, mud}, patch{170, 115, 210, 140, ink}), true, true, false, false, 400, 500},
 		{"budget line", ps2, picture(t, 350, 500, patch{0, 0, 350, 500, ink}, patch{0, 0, 350, 45, hits}), true, true, true, false, 350, 500},
+		{"Sega Classic", "sega genesis", picture(t, 700, 1000, patch{0, 0, 700, 1000, ink}, patch{0, 0, 130, 1000, hits}, patch{0, 910, 700, 1000, hits}, patch{200, 60, 640, 100, paper}), true, true, true, false, 560, 800},
 		{"standard", ps2, picture(t, 350, 500, patch{0, 0, 350, 500, mud}, patch{0, 0, 350, 45, ink}), true, true, false, false, 350, 500},
 		{"unknown platform", "", picture(t, 300, 400, patch{0, 0, 300, 400, mud}), true, true, false, false, 300, 400},
 		{"angled", ps4, picture(t, 400, 500, patch{0, 0, 400, 500, paper}, patch{0, 0, 400, 440, mud}, patch{100, 440, 300, 500, mud}), true, false, false, true, 400, 500},

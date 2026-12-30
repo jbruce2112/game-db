@@ -18,7 +18,11 @@ CREATE TABLE IF NOT EXISTS library_items (
     created_at       TEXT NOT NULL,
     updated_at       TEXT NOT NULL,
     deleted_at       TEXT,
-    sync_seq         INTEGER NOT NULL DEFAULT 0
+    sync_seq         INTEGER NOT NULL DEFAULT 0,
+    kind             TEXT NOT NULL DEFAULT 'game', -- which library: game, music, or movie
+    catalog          TEXT, -- where the item was looked up, except for games, which use igdb_*
+    catalog_id       TEXT,
+    details          TEXT -- JSON object of what only this kind has
 );
 
 CREATE INDEX IF NOT EXISTS idx_library_items_sync_seq ON library_items (sync_seq);

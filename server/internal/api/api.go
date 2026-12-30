@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"game-db/internal/backup"
 	"game-db/internal/barcode"
 	"game-db/internal/config"
 	"game-db/internal/ebay"
@@ -33,6 +34,9 @@ import (
 const cookieName = "game_db_session"
 
 type Handler struct {
+	// BackupStatus reports on the daily backups; nil when they aren't running.
+	BackupStatus func() backup.Status
+
 	cfg               config.Config
 	store             *store.Store
 	igdb              *igdb.Client
@@ -105,6 +109,8 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("DELETE /v1/library/{id}/artwork", h.auth(h.deleteArtwork))
 	mux.HandleFunc("POST /v1/cache/clear", h.auth(h.clearCache))
 
+	mux.HandleFunc("GET /v1/backups", h.auth(h.backups))
+
 	mux.HandleFunc("GET /{path...}", h.spa)
 
 	return withJSONLogs(h.log, mux)
@@ -112,6 +118,14 @@ func (h *Handler) Router() http.Handler {
 
 func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (h *Handler) backups(w http.ResponseWriter, _ *http.Request) {
+	if h.BackupStatus == nil {
+		writeErr(w, http.StatusNotFound, "backups are not running")
+		return
+	}
+	writeJSON(w, http.StatusOK, h.BackupStatus())
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -288,8 +302,23 @@ func (h *Handler) requireIGDB(w http.ResponseWriter) bool {
 
 func saveCoverFile(dir, id string, data []byte) (string, error) {
 	name := id + ".img"
-	path := filepath.Join(dir, "covers", name)
-	return name, os.WriteFile(path, data, 0o644)
+	// A backup may be reading the old picture, so swap the new one in whole.
+	f, err := os.CreateTemp(filepath.Join(dir, "covers"), "tmp-*")
+	if err != nil {
+		return name, err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(f.Name(), 0o644)
+	}
+	if err != nil {
+		return name, err
+	}
+	return name, os.Rename(f.Name(), filepath.Join(dir, "covers", name))
 }
 
 func intQuery(r *http.Request, name string) int64 {

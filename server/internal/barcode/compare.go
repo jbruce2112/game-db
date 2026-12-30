@@ -8,7 +8,7 @@ import (
 
 // consolePhrases maps folded names of a console to one key.
 var consolePhrases = map[string]string{
-	"nintendo switch 2": "switch2", "switch 2": "switch2",
+	"nintendo switch 2": "switch2", "switch 2": "switch2", "nintendo switch2": "switch2", "switch2": "switch2", "nsw2": "switch2",
 	"nintendo switch": "switch", "switch": "switch",
 	"nintendo 64": "n64", "n64": "n64",
 	"nintendo gamecube": "gamecube", "gamecube": "gamecube", "game cube": "gamecube",

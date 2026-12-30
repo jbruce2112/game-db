@@ -16,6 +16,8 @@ export type LibraryItem = {
   cover_url: string | null;
   box_cover_id: string | null;
   box_cover_url: string | null;
+  /** The server is still looking for box art. */
+  box_art_waiting?: boolean;
   barcode: string | null;
   /** Entered by hand; replaces the market price. */
   manual_price_cents: number | null;
@@ -108,6 +110,7 @@ export type BarcodeSearch = {
   platform_hint?: string;
   platform?: string;
   edition?: string;
+  region?: Region;
   lookup_error?: string;
   games: SearchGame[];
   owned: OwnedCopy[];

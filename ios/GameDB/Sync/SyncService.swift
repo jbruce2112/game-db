@@ -26,8 +26,7 @@ final class SyncService {
 
     private func syncOnce(db: DatabaseQueue, api: APIClient) async throws -> (library: [LibraryItem], needsPush: Bool) {
         let (cursor, outgoing) = try await db.read { db in
-            let raw = try String.fetchOne(db, sql: "SELECT value FROM meta WHERE key = 'sync_cursor'")
-            return (raw.flatMap(Int64.init) ?? 0, try LibraryItem.filter(sql: "dirty = 1").fetchAll(db))
+            (try Self.cursor(db), try LibraryItem.filter(sql: "dirty = 1").fetchAll(db))
         }
         var response = try await api.sync(cursor: cursor, changes: outgoing)
         if response.cursor < cursor {
@@ -40,6 +39,17 @@ final class SyncService {
             try Self.apply(applied, snapshot: snapshot, sent: outgoing, to: db)
         }
         return (snapshot ?? [], needsPush)
+    }
+
+    /// Where the last sync ended. It starts over once the app knows more libraries,
+    /// because the server left their items out of earlier replies.
+    static func cursor(_ db: Database, kinds: [String] = LibraryItem.kinds) throws -> Int64 {
+        func meta(_ key: String) throws -> String? {
+            try String.fetchOne(db, sql: "SELECT value FROM meta WHERE key = ?", arguments: [key])
+        }
+        // Versions of the app from before this was saved knew only games.
+        guard try meta("sync_kinds") ?? "game" == kinds.joined(separator: ",") else { return 0 }
+        return try meta("sync_cursor").flatMap(Int64.init) ?? 0
     }
 
     /// Merges a server reply into the local library. Returns true when the
@@ -89,10 +99,12 @@ final class SyncService {
             }
         }
 
-        try db.execute(
-            sql: "INSERT INTO meta(key, value) VALUES('sync_cursor', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            arguments: [String(response.cursor)]
-        )
+        for (key, value) in [("sync_cursor", String(response.cursor)), ("sync_kinds", LibraryItem.kinds.joined(separator: ","))] {
+            try db.execute(
+                sql: "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                arguments: [key, value]
+            )
+        }
         return needsPush
     }
 }

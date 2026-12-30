@@ -151,46 +151,6 @@ func TestLookupFallsBack(t *testing.T) {
 	}
 }
 
-func TestLookupFallsBackToGoUPC(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/upc" || strings.HasPrefix(r.URL.Path, "/off/") {
-			w.WriteHeader(404)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(`<html><h1 class="product-name">Super Deluxe Games Tetris Effect: Connected For PlayStation 5</h1></html>`))
-	}))
-	t.Cleanup(srv.Close)
-	old := UPCItemDBURL
-	oldOFF := OpenProductsURL
-	oldGo := GoUPCURL
-	UPCItemDBURL = srv.URL + "/upc"
-	OpenProductsURL = srv.URL + "/off/"
-	GoUPCURL = srv.URL
-	t.Cleanup(func() {
-		UPCItemDBURL = old
-		OpenProductsURL = oldOFF
-		GoUPCURL = oldGo
-	})
-	p, err := Lookup(context.Background(), srv.Client(), []string{"4570101050335"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p.Title != "Super Deluxe Games Tetris Effect: Connected For PlayStation 5" || p.Source != "goupc" {
-		t.Fatalf("%+v", p)
-	}
-}
-
-func TestParseGoUPC(t *testing.T) {
-	html := `<title>Super Deluxe Games Tetris Effect: Connected For PlayStation 5 — EAN 4570101050335 — Go-UPC</title>`
-	if got := parseGoUPC(html); got != "Super Deluxe Games Tetris Effect: Connected For PlayStation 5" {
-		t.Fatalf("%q", got)
-	}
-	if got := parseGoUPC(`<title>Invalid Value — Go-UPC</title>`); got != "" {
-		t.Fatalf("invalid %q", got)
-	}
-}
-
 func TestColoursCoverage(t *testing.T) {
 	if TokenCoverage("Sonic Colours: Ultimate", "Sonic Colors: Ultimate") < 0.8 {
 		t.Fatalf("coverage %v", TokenCoverage("Sonic Colours: Ultimate", "Sonic Colors: Ultimate"))
@@ -298,5 +258,28 @@ func TestBetterTitle(t *testing.T) {
 		if got := BetterTitle(c.title, c.product, c.matched); got != c.want {
 			t.Errorf("%+v: got %q", c, got)
 		}
+	}
+}
+
+func TestConsoleSpellingsInShopTitles(t *testing.T) {
+	const zelda = "The Legend of Zelda: Ocarina of Time"
+	for _, product := range []string{
+		"The Legend of Zelda: Ocarina of Time - Nintendo Switch 2",
+		"The Legend of Zelda™: Ocarina of Time - Nintendo Switch™ 2",
+		"The Legend of Zelda&trade;: Ocarina of Time &#8211; Nintendo Switch&trade; 2",
+		"Nintendo™ The Legend of Zelda: Ocarina of Time - Nintendo Switch 2", // 045496906788
+		"Nintendo? The Legend of Zelda: Ocarina of Time - Nintendo Switch 2",
+		"The Legend of Zelda: Ocarina of Time Nintendo Switch2",
+		"The Legend of Zelda: Ocarina of Time (NSW2)",
+	} {
+		if got := SearchQuery(product); got != zelda {
+			t.Errorf("query for %q = %q", product, got)
+		}
+		if got := PlatformHint(product); got != "nintendo switch 2" {
+			t.Errorf("hint for %q = %q", product, got)
+		}
+	}
+	if got := PlatformHint("Mario Kart 8 Deluxe - Nintendo Switch™"); got != "nintendo switch" {
+		t.Errorf("Switch hint = %q", got)
 	}
 }

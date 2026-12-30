@@ -71,6 +71,34 @@ mkdir -p data/covers
 
 SQLite error 14 (`unable to open database file: out of memory`) almost always means the process cannot write that folder (permissions), not RAM. The Compose image writes as root so a normal `./data` bind mount works.
 
+## Backups
+
+The server backs up the library, its settings, and the covers in use once a day, into `./data/backups`. There is nothing to set up. The Statistics page shows when the last backup was made, or why it failed.
+
+It keeps the newest backup from each of the last 7 days and 4 weeks that have one. A cover that doesn't change is stored once for all of them, so the folder takes about as much room as the covers plus a small file per backup. A backup is skipped if it would leave less than 512 MB free. The LaunchBox index isn't backed up, because the server downloads it again.
+
+**These backups are on the same disk as the library.** To survive a lost disk, copy the folder to another machine now and then, for example from a nightly cron job there:
+
+```bash
+rsync -a --delete user@server:/path/to/game-db/data/backups/ ~/game-db-backups/
+```
+
+### Restoring one
+
+Run these in the folder with `docker-compose.yml`. Backup names are dates and times in UTC.
+
+```bash
+docker compose run --rm app backups                     # list them
+docker compose stop
+docker compose run --rm app restore 2026-12-29-040512   # a name from the list
+docker compose up -d
+```
+
+- The current library is saved first, as `before-restore-…`. Restore that name to undo. The last 3 of these are kept.
+- The library goes back to that day on the server and, at its next sync, on the phone. Games added since then are removed, but edits the phone hasn't synced yet are kept.
+- If the database is missing or damaged, the backup is put in its place and a damaged file is set aside. The phone then uploads the games it has that the backup doesn't.
+- On a new machine, copy the backups into `./data/backups` and run the same commands. Then sign in again on each device, because sign-ins aren't kept in backups.
+
 ## Local development
 
 You need Go 1.23+ and Node 20+.
@@ -102,7 +130,7 @@ Scan a box UPC/EAN to add a game.
 - **iOS:** camera button on the library, or Add → Scan. The Simulator has no camera; type the digits.
 - **Web:** Add game → Barcode. Camera works in Chromium-based browsers that support `BarcodeDetector`; otherwise type the code.
 
-The server looks the code up in a product catalog (upcitemdb, then Open Products Facts, then Go-UPC), caches the result, then searches IGDB with a cleaned title. Grocery catalogs often miss Japanese JAN / Asian SKUs; Go-UPC is the fallback for those. The barcode is stored on the copy and included in CSV export/import. There is no official IGDB barcode field, so a miss still lets you add the title by hand with the code attached.
+The server looks the code up in a product catalog (upcitemdb, then Open Products Facts), caches the result, then searches IGDB with a cleaned title. These catalogs often miss Japanese and other Asian releases, so add those by title. The barcode is stored on the copy and included in CSV export/import. There is no official IGDB barcode field, so a miss still lets you add the title by hand with the code attached.
 
 **Barcode fixes** on the web library page does this for games you already have. Press Start and the server looks up about 80 barcodes a day (the free catalog's limit, with some left for scanning), then suggests editions and regions for you to approve and flags barcodes that seem to belong to another game. It also suggests a better title for games saved under a shop's name for them, and one spelling for platforms that are spelled two ways. Nothing changes until you approve it.
 

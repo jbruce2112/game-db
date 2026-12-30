@@ -4,9 +4,12 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +21,9 @@ import (
 
 //go:embed schema.sql
 var schemaSQL string
+
+// DBName is the library database's file name inside the data directory.
+const DBName = "game-db.sqlite"
 
 type Store struct {
 	DB      *sql.DB
@@ -34,9 +40,16 @@ func Open(dataDir string) (*Store, error) {
 	}
 	_ = os.Remove(probe)
 
-	dbPath := filepath.Join(dataDir, "game-db.sqlite")
-	dsn := sqliteDSN(dbPath)
-	db, err := sql.Open("sqlite", dsn)
+	db, err := OpenFile(filepath.Join(dataDir, DBName))
+	if err != nil {
+		return nil, err
+	}
+	return &Store{DB: db, DataDir: dataDir}, nil
+}
+
+// OpenFile opens a library database and brings its tables up to date.
+func OpenFile(dbPath string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", sqliteDSN(dbPath))
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %s: %w", dbPath, err)
 	}
@@ -53,7 +66,7 @@ func Open(dataDir string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
-	return &Store{DB: db, DataDir: dataDir}, nil
+	return db, nil
 }
 
 func sqliteDSN(dbPath string) string {
@@ -89,14 +102,15 @@ func (s *Store) DeleteToken(ctx context.Context, token string) error {
 }
 
 type ListFilter struct {
+	Kind     string // empty means games
 	Platform string
 	Query    string
 	Sort     string
 }
 
 func (s *Store) List(ctx context.Context, f ListFilter) ([]model.Item, error) {
-	q := `SELECT ` + itemCols + ` FROM library_items WHERE deleted_at IS NULL`
-	args := []any{}
+	q := `SELECT ` + itemCols + ` FROM library_items WHERE deleted_at IS NULL AND kind = ?`
+	args := []any{kindOrGame(f.Kind)}
 	if f.Platform != "" {
 		q += ` AND platform = ?`
 		args = append(args, f.Platform)
@@ -133,7 +147,11 @@ func (s *Store) Get(ctx context.Context, id string) (model.Item, error) {
 	return item, nil
 }
 
-func (s *Store) ReplaceAll(ctx context.Context, items []model.Item) error {
+// ErrOtherLibrary means that an import has the id of an item in another library.
+var ErrOtherLibrary = errors.New("already used by an item in another library")
+
+// ReplaceAll makes items the whole library of one kind. Other kinds stay as they are.
+func (s *Store) ReplaceAll(ctx context.Context, kind string, items []model.Item) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -145,8 +163,7 @@ func (s *Store) ReplaceAll(ctx context.Context, items []model.Item) error {
 	}
 	now := model.TimeUTC(time.Now())
 	for i, item := range items {
-		// The CSV has no artwork, so keep what was picked by hand.
-		if err := keepChosenCoverTx(ctx, tx, &items[i]); err != nil {
+		if err := keepStoredTx(ctx, tx, kind, &items[i]); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM library_items WHERE id = ?`, item.ID); err != nil {
@@ -157,10 +174,11 @@ func (s *Store) ReplaceAll(ctx context.Context, items []model.Item) error {
 	// can tell a deleted game from one this server has never seen.
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE library_items SET deleted_at = ?, updated_at = ?, sync_seq = ?
-		WHERE deleted_at IS NULL`, model.FormatTime(now), model.FormatTime(now), maxSeq+1); err != nil {
+		WHERE deleted_at IS NULL AND kind = ?`, model.FormatTime(now), model.FormatTime(now), maxSeq+1, kind); err != nil {
 		return err
 	}
 	for i, item := range items {
+		item.Kind = kind
 		item.SyncSeq = maxSeq + int64(i) + 2
 		item.UpdatedAt = now
 		item.DeletedAt = nil
@@ -184,6 +202,7 @@ func (s *Store) Insert(ctx context.Context, item model.Item) (model.Item, error)
 	if err != nil {
 		return model.Item{}, err
 	}
+	item.Kind = kindOrGame(item.Kind)
 	item.SyncSeq = seq
 	if err := insertItem(ctx, tx, item); err != nil {
 		return model.Item{}, err
@@ -217,10 +236,9 @@ func (s *Store) Replace(ctx context.Context, item model.Item) (model.Item, error
 }
 
 // switchedGame reports an edit that moved a copy to another IGDB entry, such as
-// the Collector's Edition of the same game, while keeping the old entry's cover.
+// the Collector's Edition of the same game, so that its cover is out of date.
 func switchedGame(before, after model.Item) bool {
-	return before.IGDBGameID != nil && after.IGDBGameID != nil && *before.IGDBGameID != *after.IGDBGameID &&
-		before.CoverID != nil && after.CoverID != nil && *before.CoverID == *after.CoverID
+	return after.IGDBGameID != nil && (before.IGDBGameID == nil || *before.IGDBGameID != *after.IGDBGameID)
 }
 
 type SyncResult struct {
@@ -228,7 +246,13 @@ type SyncResult struct {
 	Changes []model.Item `json:"changes"`
 }
 
-func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, now time.Time) (SyncResult, error) {
+// Sync saves a device's changes and returns what is new since cursor. kinds are
+// the libraries the device knows. An older app names none and gets only games,
+// since it would show anything else as a game.
+func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, now time.Time, kinds ...string) (SyncResult, error) {
+	if len(kinds) == 0 {
+		kinds = []string{model.KindGame}
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return SyncResult{}, err
@@ -267,26 +291,37 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 			if err != nil {
 				return SyncResult{}, err
 			}
+			item.Kind = existing.Kind
 			item.CreatedAt = existing.CreatedAt
 			item.SyncSeq = seq
-			if item.CoverID == nil && existing.CoverID != nil {
-				item.CoverID = existing.CoverID
+			// A device that hasn't seen the server's IGDB match yet doesn't mean to
+			// remove it.
+			if item.IGDBGameID == nil {
+				item.IGDBGameID = existing.IGDBGameID
 			}
+			if item.IGDBPlatformID == nil && item.Platform == existing.Platform {
+				item.IGDBPlatformID = existing.IGDBPlatformID
+			}
+			// Art belongs to the server; a device may still hold an older id.
+			item.CoverID, item.BoxCoverID = existing.CoverID, existing.BoxCoverID
 			if switchedGame(existing, item) {
-				item.CoverID = nil
-			}
-			// Box art belongs to the server; a device may still hold an older id.
-			item.BoxCoverID = existing.BoxCoverID
-			if chosen, err := coverChosenTx(ctx, tx, item.ID); err != nil {
-				return SyncResult{}, err
-			} else if chosen {
-				item.CoverID = existing.CoverID
+				if chosen, err := coverChosenTx(ctx, tx, item.ID); err != nil {
+					return SyncResult{}, err
+				} else if !chosen {
+					item.CoverID = nil
+				}
 			}
 			if item.ManualPriceOmitted {
 				item.ManualPriceCents = existing.ManualPriceCents
 			}
 			if item.EditionOmitted {
 				item.Edition = existing.Edition
+			}
+			if item.CatalogOmitted {
+				item.Catalog, item.CatalogID = existing.Catalog, existing.CatalogID
+			}
+			if item.DetailsOmitted {
+				item.Details = existing.Details
 			}
 			if err := updateItem(ctx, tx, item); err != nil {
 				return SyncResult{}, err
@@ -309,6 +344,9 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 		return SyncResult{}, err
 	}
 	for _, it := range pulled {
+		if !slices.Contains(kinds, it.Kind) {
+			continue
+		}
 		out = append(out, it)
 		seen[it.ID] = struct{}{}
 	}
@@ -320,7 +358,9 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 		if err != nil {
 			return SyncResult{}, err
 		}
-		out = append(out, it)
+		if slices.Contains(kinds, it.Kind) {
+			out = append(out, it)
+		}
 	}
 
 	var maxSeq int64
@@ -368,25 +408,47 @@ func (s *Store) CoverExists(ctx context.Context, id *string) bool {
 	return err == nil && !st.IsDir()
 }
 
-func (s *Store) LinkIGDB(ctx context.Context, itemID string, gameID int64, platformID *int64) error {
-	if itemID == "" || gameID == 0 {
-		return nil
-	}
+// LinkIGDB saves a background match for item. It reports false, changing nothing,
+// when the copy was linked, renamed, or deleted since the search began.
+func (s *Store) LinkIGDB(ctx context.Context, item model.Item, gameID int64) (bool, error) {
+	return s.updateIf(ctx, `
+		UPDATE library_items SET igdb_game_id = ?, igdb_platform_id = COALESCE(?, igdb_platform_id), sync_seq = ?
+		WHERE id = ? AND igdb_game_id IS NULL AND title = ? AND platform = ? AND deleted_at IS NULL`,
+		func(seq int64) []any {
+			return []any{gameID, nullInt(item.IGDBPlatformID), seq, item.ID, item.Title, item.Platform}
+		})
+}
+
+// SetIGDBCover saves the cover of an IGDB entry. It reports false, changing
+// nothing, when the copy is no longer linked to that entry or got a cover by hand.
+func (s *Store) SetIGDBCover(ctx context.Context, itemID string, gameID int64, coverID string) (bool, error) {
+	return s.updateIf(ctx, `
+		UPDATE library_items SET cover_id = ?, sync_seq = ?
+		WHERE id = ? AND igdb_game_id = ? AND deleted_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM box_cover_matches m WHERE m.item_id = library_items.id AND m.status = ?)`,
+		func(seq int64) []any { return []any{coverID, seq, itemID, gameID, BoxChosen} })
+}
+
+// updateIf runs an update with the next sync number and reports whether it
+// changed a row.
+func (s *Store) updateIf(ctx context.Context, q string, args func(seq int64) []any) (bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	seq, err := nextSeq(ctx, tx)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE library_items SET igdb_game_id = ?, igdb_platform_id = COALESCE(?, igdb_platform_id), sync_seq = ?
-		WHERE id = ?`, gameID, nullInt(platformID), seq, itemID); err != nil {
-		return err
+	res, err := tx.ExecContext(ctx, q, args(seq)...)
+	if err != nil {
+		return false, err
 	}
-	return tx.Commit()
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return false, err
+	}
+	return true, tx.Commit()
 }
 
 func (s *Store) SetCoverID(ctx context.Context, itemID, coverID string) error {
@@ -612,7 +674,7 @@ func (s *Store) UpsertTGDBPlatforms(ctx context.Context, platforms []TGDBPlatfor
 	return tx.Commit()
 }
 
-const itemCols = `id, title, platform, igdb_platform_id, region, edition, completeness, notes, igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq`
+const itemCols = `id, title, platform, igdb_platform_id, region, edition, completeness, notes, igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq, kind, catalog, catalog_id, details`
 
 type scanner interface {
 	Scan(dest ...any) error
@@ -622,15 +684,26 @@ func scanItem(row scanner) (model.Item, error) {
 	var (
 		it                                                       model.Item
 		igdbPlat, igdbGame, manualPrice                          sql.NullInt64
+		catalogN, catalogIDN, detailsN                           sql.NullString
 		created, upd                                             string
 		regionN, editionN, coverN, boxCoverN, barcodeN, deletedN sql.NullString
 	)
 	err := row.Scan(
 		&it.ID, &it.Title, &it.Platform, &igdbPlat, &regionN, &editionN, &it.Completeness, &it.Notes,
 		&igdbGame, &coverN, &boxCoverN, &barcodeN, &manualPrice, &created, &upd, &deletedN, &it.SyncSeq,
+		&it.Kind, &catalogN, &catalogIDN, &detailsN,
 	)
 	if err != nil {
 		return model.Item{}, err
+	}
+	if catalogN.Valid {
+		it.Catalog = &catalogN.String
+	}
+	if catalogIDN.Valid {
+		it.CatalogID = &catalogIDN.String
+	}
+	if detailsN.Valid {
+		it.Details = json.RawMessage(detailsN.String)
 	}
 	if manualPrice.Valid {
 		v := int(manualPrice.Int64)
@@ -711,30 +784,42 @@ func insertItem(ctx context.Context, tx *sql.Tx, item model.Item) error {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO library_items (
 			id, title, platform, igdb_platform_id, region, edition, completeness, notes,
-			igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			igdb_game_id, cover_id, box_cover_id, barcode, manual_price_cents, created_at, updated_at, deleted_at, sync_seq,
+			kind, catalog, catalog_id, details
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		item.ID, item.Title, item.Platform, nullInt(item.IGDBPlatformID), nullStrPtr(item.Region), nullStrPtr(item.Edition),
 		item.Completeness, item.Notes, nullInt(item.IGDBGameID), nullStrPtr(item.CoverID),
 		nullStrPtr(item.BoxCoverID), nullStrPtr(item.Barcode), nullIntPtr(item.ManualPriceCents),
 		model.FormatTime(item.CreatedAt), model.FormatTime(item.UpdatedAt),
 		nullTime(item.DeletedAt), item.SyncSeq,
+		kindOrGame(item.Kind), nullStrPtr(item.Catalog), nullStrPtr(item.CatalogID), nullStr(string(item.Details)),
 	)
 	return err
 }
 
+// updateItem saves everything but the kind, which never changes.
 func updateItem(ctx context.Context, tx *sql.Tx, item model.Item) error {
 	_, err := tx.ExecContext(ctx, `
 		UPDATE library_items SET
 			title=?, platform=?, igdb_platform_id=?, region=?, edition=?, completeness=?, notes=?,
-			igdb_game_id=?, cover_id=?, box_cover_id=?, barcode=?, manual_price_cents=?, created_at=?, updated_at=?, deleted_at=?, sync_seq=?
+			igdb_game_id=?, cover_id=?, box_cover_id=?, barcode=?, manual_price_cents=?, created_at=?, updated_at=?, deleted_at=?, sync_seq=?,
+			catalog=?, catalog_id=?, details=?
 		WHERE id=?`,
 		item.Title, item.Platform, nullInt(item.IGDBPlatformID), nullStrPtr(item.Region), nullStrPtr(item.Edition),
 		item.Completeness, item.Notes, nullInt(item.IGDBGameID), nullStrPtr(item.CoverID),
 		nullStrPtr(item.BoxCoverID), nullStrPtr(item.Barcode), nullIntPtr(item.ManualPriceCents),
 		model.FormatTime(item.CreatedAt), model.FormatTime(item.UpdatedAt),
-		nullTime(item.DeletedAt), item.SyncSeq, item.ID,
+		nullTime(item.DeletedAt), item.SyncSeq,
+		nullStrPtr(item.Catalog), nullStrPtr(item.CatalogID), nullStr(string(item.Details)), item.ID,
 	)
 	return err
+}
+
+func kindOrGame(kind string) string {
+	if kind == "" {
+		return model.KindGame
+	}
+	return kind
 }
 
 func nullInt(v *int64) any {

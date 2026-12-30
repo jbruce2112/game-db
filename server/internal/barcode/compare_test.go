@@ -52,7 +52,7 @@ func TestRegionNamed(t *testing.T) {
 	}
 }
 
-func TestCheckReadsQuotaAndSkipsGoUPC(t *testing.T) {
+func TestCheckReadsQuota(t *testing.T) {
 	status, body := 200, `{"items":[{"title":"Haze - PlayStation 3"}]}`
 	reset := "1798500000"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -62,16 +62,14 @@ func TestCheckReadsQuotaAndSkipsGoUPC(t *testing.T) {
 			w.Header().Set("X-RateLimit-Reset", reset)
 			w.WriteHeader(status)
 			_, _ = w.Write([]byte(body))
-		case "/goupc":
-			t.Error("Go-UPC must not be asked by the background pass")
 		default:
 			w.WriteHeader(404)
 		}
 	}))
 	defer srv.Close()
-	a, b, c := UPCItemDBURL, OpenProductsURL, GoUPCURL
-	defer func() { UPCItemDBURL, OpenProductsURL, GoUPCURL = a, b, c }()
-	UPCItemDBURL, OpenProductsURL, GoUPCURL = srv.URL+"/upc", srv.URL+"/opf", srv.URL+"/goupc"
+	a, b := UPCItemDBURL, OpenProductsURL
+	defer func() { UPCItemDBURL, OpenProductsURL = a, b }()
+	UPCItemDBURL, OpenProductsURL = srv.URL+"/upc", srv.URL+"/opf"
 
 	got, err := Check(context.Background(), srv.Client(), "008888343851")
 	if err != nil || got.Product.Title != "Haze - PlayStation 3" || got.Remaining != 12 || !got.Reset.Equal(time.Unix(1798500000, 0)) {

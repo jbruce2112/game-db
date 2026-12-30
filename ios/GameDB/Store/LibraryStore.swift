@@ -149,7 +149,7 @@ final class LibraryStore {
             if isPaired {
                 _ = try await api.importCSV(data)
                 try await db.write { db in
-                    try db.execute(sql: "DELETE FROM library_items")
+                    try LibraryItem.deleteGames(db)
                     try db.execute(sql: "DELETE FROM meta")
                 }
                 coverCache.removeAll()
@@ -161,7 +161,7 @@ final class LibraryStore {
                 }
                 let parsed = try LibraryCSV.parse(text)
                 try await db.write { db in
-                    try db.execute(sql: "DELETE FROM library_items")
+                    try LibraryItem.deleteGames(db)
                     try db.execute(sql: "DELETE FROM meta")
                     for item in parsed {
                         try item.insert(db)

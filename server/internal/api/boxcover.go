@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -51,13 +52,16 @@ func (h *Handler) boxArtReady() bool {
 // boxQueryKey identifies a search for box art. A result found under another key
 // is out of date.
 func (h *Handler) boxQueryKey(item model.Item) string {
-	sources := "tgdb-2"
+	sources := "tgdb-3"
 	if h.launchbox != nil && h.launchbox.Ready() {
-		sources = "regional-2"
+		sources = "regional-3"
 	}
 	line := ""
 	if wantsReissue(item) {
 		line = "reissue"
+	}
+	if launchbox.PlatformKey(item.Platform) == "sega genesis" {
+		line += "+classic" // searched again since Sega Classic boxes are recognized
 	}
 	return strings.Join([]string{
 		sources,
@@ -96,7 +100,8 @@ func wantsReissue(item model.Item) bool {
 		return false
 	}
 	switch barcode.FoldName(*item.Edition) {
-	case "greatest hits", "platinum hits", "playstation hits", "player s choice", "players choice", "nintendo selects":
+	case "greatest hits", "platinum hits", "playstation hits", "player s choice", "players choice", "nintendo selects",
+		"sega classic", "sega classics":
 		return true
 	}
 	return false
@@ -104,7 +109,7 @@ func wantsReissue(item model.Item) bool {
 
 // needsBoxCover reports whether to search for item's box art.
 func (h *Handler) needsBoxCover(ctx context.Context, item model.Item, match store.BoxMatch, checks map[string]store.BarcodeCheck) bool {
-	if !h.boxArtReady() {
+	if !item.IsGame() || !h.boxArtReady() {
 		return false
 	}
 	have := h.store.CoverExists(ctx, item.BoxCoverID)
@@ -302,8 +307,10 @@ func (h *Handler) ensureBoxCover(ctx context.Context, item *model.Item) error {
 		h.log.Warn("box cover search", "id", item.ID, "title", item.Title, "err", err)
 		return err
 	}
-	coverID := ""
-	if art.source != "" {
+	coverID, reused := "", false
+	if art.source != "" && h.sameArtwork(item.BoxCoverID, art.data) {
+		coverID, reused = *item.BoxCoverID, true
+	} else if art.source != "" {
 		if coverID, err = h.saveArtwork(ctx, art.source, art.data); err != nil {
 			return err
 		}
@@ -313,13 +320,23 @@ func (h *Handler) ensureBoxCover(ctx context.Context, item *model.Item) error {
 	}
 	if saved, err := h.store.SaveBoxMatch(ctx, item.ID, key, art.source, coverID); err != nil {
 		return err
-	} else if !saved && coverID != "" {
+	} else if !saved && coverID != "" && !reused {
 		h.dropArtwork(coverID)
 	}
 	if fresh, err := h.store.Get(ctx, item.ID); err == nil {
 		*item = fresh
 	}
 	return nil
+}
+
+// sameArtwork reports whether data is what the cover already shows, so that
+// searching again doesn't make every device download it again.
+func (h *Handler) sameArtwork(coverID *string, data []byte) bool {
+	if coverID == nil {
+		return false
+	}
+	have, err := os.ReadFile(filepath.Join(h.store.DataDir, "covers", *coverID+".img"))
+	return err == nil && bytes.Equal(have, data)
 }
 
 // saveArtwork stores a normalized picture under a new id. Devices keep covers by
@@ -347,11 +364,12 @@ func (h *Handler) decorateBoxCover(ctx context.Context, item *model.Item) {
 	}
 	list := []model.Item{*item}
 	h.attachBoxCoverOnDemand(ctx, list)
-	item.BoxCoverURL = list[0].BoxCoverURL
+	item.BoxCoverURL, item.BoxArtWaiting = list[0].BoxCoverURL, list[0].BoxArtWaiting
 }
 
 // attachBoxCoverOnDemand gives items whose art isn't here yet a URL that fetches
-// it. It returns how many copies still wait for a search.
+// it, and marks those that still wait for a search or for their barcode's pictures.
+// It returns how many wait for a search.
 func (h *Handler) attachBoxCoverOnDemand(ctx context.Context, items []model.Item) int {
 	if !h.boxArtConfigured() || h.boxCooldown.active() {
 		return 0
@@ -365,14 +383,24 @@ func (h *Handler) attachBoxCoverOnDemand(ctx context.Context, items []model.Item
 		return 0
 	}
 	if h.launchbox != nil && h.launchbox.Building() {
-		return len(items)
+		waiting := 0
+		for i := range items {
+			if items[i].IsGame() {
+				items[i].BoxArtWaiting = true
+				waiting++
+			}
+		}
+		return waiting
 	}
 	pending := 0
 	for i := range items {
-		if !h.needsBoxCover(ctx, items[i], matches[items[i].ID], checks) {
+		match, code := matches[items[i].ID], itemBarcode(items[i])
+		if !h.needsBoxCover(ctx, items[i], match, checks) {
+			items[i].BoxArtWaiting = code != "" && awaitsBarcode(match) && !checks[code].ImagesKnown
 			continue
 		}
 		pending++
+		items[i].BoxArtWaiting = true
 		if items[i].BoxCoverURL == nil {
 			u := "/v1/library/" + items[i].ID + "/box-cover"
 			items[i].BoxCoverURL = &u
