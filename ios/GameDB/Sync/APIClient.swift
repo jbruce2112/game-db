@@ -107,13 +107,27 @@ final class APIClient {
 
     /// Pressings by barcode, catalog number, or artist and album.
     func searchAlbums(_ text: String, format: String) async throws -> AlbumSearch {
-        var comps = URLComponents(url: try url("/v1/search/albums"), resolvingAgainstBaseURL: false)!
-        comps.queryItems = [URLQueryItem(name: "q", value: text), URLQueryItem(name: "format", value: format)]
+        try await albums("/v1/search/albums", ["q": text, "format": format])
+    }
+
+    /// The pressings of an album that `suggestAlbums` gave.
+    func albumPressings(_ albumId: String, format: String) async throws -> AlbumSearch {
+        try await albums("/v1/search/albums", ["album": albumId, "format": format])
+    }
+
+    /// Albums whose title or artist is being typed.
+    func suggestAlbums(_ text: String) async throws -> [SuggestedAlbum] {
+        try await albums("/v1/suggest/albums", ["q": text], as: AlbumSuggestions.self).albums
+    }
+
+    private func albums<T: Decodable>(_ path: String, _ query: [String: String], as type: T.Type = T.self) async throws -> T {
+        var comps = URLComponents(url: try url(path), resolvingAgainstBaseURL: false)!
+        comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
         let (data, resp) = try await session.data(for: try request(url: comps.url!, method: "GET"))
         try throwIfNeeded(resp, data: data)
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return try decoder.decode(AlbumSearch.self, from: data)
+        return try decoder.decode(T.self, from: data)
     }
 
     func versions(gameId: Int64, platformId: Int64?) async throws -> GameVersions {
@@ -261,6 +275,7 @@ struct MeResponse: Decodable {
     var pricechartingConfigured: Bool
     var boxArtConfigured: Bool
     var albumSearch: Bool
+    var albumSuggestions: Bool
     /// The libraries both this app and the server know. Older servers list none
     /// and would save an album as a game.
     var kinds: [String]
@@ -272,6 +287,7 @@ struct MeResponse: Decodable {
         case tgdbConfigured = "tgdb_configured"
         case boxArtConfigured = "box_art_configured"
         case albumSearch = "album_search"
+        case albumSuggestions = "album_suggestions"
         case kinds
     }
 
@@ -286,6 +302,7 @@ struct MeResponse: Decodable {
         let tgdb = try c.decodeIfPresent(Bool.self, forKey: .tgdbConfigured) ?? false
         boxArtConfigured = try c.decodeIfPresent(Bool.self, forKey: .boxArtConfigured) ?? tgdb
         albumSearch = try c.decodeIfPresent(Bool.self, forKey: .albumSearch) ?? false
+        albumSuggestions = try c.decodeIfPresent(Bool.self, forKey: .albumSuggestions) ?? false
         let known = try c.decodeIfPresent([String].self, forKey: .kinds) ?? []
         kinds = MediaLibrary.allCases.filter { $0 == .game || known.contains($0.rawValue) }.map(\.rawValue)
     }

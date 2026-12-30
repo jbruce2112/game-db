@@ -2,7 +2,8 @@ import { type FormEvent, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import type { LibraryInfo } from "../libraries";
-import type { LibraryItem, Region } from "../types";
+import AlbumSuggestions from "../AlbumSuggestions";
+import type { LibraryItem, Region, SuggestedAlbum } from "../types";
 import { EditionInput, addCopy, regionNames } from "../versions";
 
 /** Adds a movie by hand. */
@@ -42,24 +43,29 @@ export function AddedNote({ added, hint }: { added: LibraryItem[]; hint: string 
 /** Everything about an album or movie, typed in by hand. */
 export function ItemForm({
   lib,
-  initialBarcode = "",
+  initial,
+  onPickAlbum,
   onAdded,
 }: {
   lib: LibraryInfo;
-  initialBarcode?: string;
+  initial?: { title?: string; artist?: string; format?: string; barcode?: string };
+  /** Offers albums while the title is typed. Gets what is in the barcode field too. */
+  onPickAlbum?: (album: SuggestedAlbum, barcode: string) => void;
   onAdded: (item: LibraryItem) => void;
 }) {
   const isMusic = lib.kind === "music";
-  const [artist, setArtist] = useState("");
+  const [artist, setArtist] = useState(initial?.artist ?? "");
   const [released, setReleased] = useState("");
   const [label, setLabel] = useState("");
   const [catalogNumber, setCatalogNumber] = useState("");
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initial?.title ?? "");
   // Format and region stay for the next one, since shelves are usually added in order.
-  const [format, setFormat] = useState("");
+  const [format, setFormat] = useState(initial?.format ?? "");
   const [region, setRegion] = useState("us");
   const [edition, setEdition] = useState("");
-  const [barcode, setBarcode] = useState(initialBarcode);
+  const [barcode, setBarcode] = useState(initial?.barcode ?? "");
+  // Text that came filled in was already looked up.
+  const [typed, setTyped] = useState<"" | "title" | "artist">("");
   const [notes, setNotes] = useState("");
   const formatList = useId();
   const qc = useQueryClient();
@@ -83,6 +89,7 @@ export function ItemForm({
       setLabel("");
       setCatalogNumber("");
       setTitle("");
+      setTyped("");
       setEdition("");
       setBarcode("");
       setNotes("");
@@ -99,13 +106,20 @@ export function ItemForm({
     <form onSubmit={onSubmit} className="mt-6 space-y-3">
       <label className={labelCls}>
         Title
-        <input required value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
+        <input required value={title} onChange={(e) => (setTitle(e.target.value), setTyped("title"))} className={inputCls} />
       </label>
       {isMusic && (
         <label className={labelCls}>
           Artist
-          <input value={artist} onChange={(e) => setArtist(e.target.value)} className={inputCls} />
+          <input value={artist} onChange={(e) => (setArtist(e.target.value), setTyped("artist"))} className={inputCls} />
         </label>
+      )}
+      {onPickAlbum && typed && (
+        // The last word may be unfinished, so the field being typed in goes last.
+        <AlbumSuggestions
+          text={typed === "artist" ? `${title} ${artist}` : `${artist} ${title}`}
+          onPick={(album) => onPickAlbum(album, barcode)}
+        />
       )}
       <label className={labelCls}>
         {lib.format}

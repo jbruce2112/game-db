@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Adds albums one after another: scan or search, then tap the pressing. The
-/// server gets its tracks and cover afterwards.
+/// Adds albums one after another: scan, search or tap a suggestion, then tap the
+/// pressing. The server gets its tracks and cover afterwards.
 struct AddAlbumView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -22,6 +22,17 @@ struct AddAlbumView: View {
     @State private var ownedCopies: [LibraryItem] = []
     @State private var askingAboutOwned = false
     @State private var lookup: Task<Void, Never>?
+    /// What the shown pressings belong to, when a suggestion was tapped.
+    @State private var album: SuggestedAlbum?
+    /// The text that was last looked up. It gets no suggestions until it changes.
+    @State private var lookedUp = ""
+    @State private var narrow = ""
+    /// Scanned or typed, but not in MusicBrainz. The album picked by name gets it.
+    @State private var spareBarcode = ""
+    /// Tapped in the form for entering by hand, which has to close first.
+    @State private var tappedInForm: SuggestedAlbum?
+    /// More pressings than this get a field to narrow them down.
+    private let manyPressings = 6
 
     var body: some View {
         NavigationStack {
@@ -38,9 +49,12 @@ struct AddAlbumView: View {
                     }
                 }
                 searchSection
+                if store.albumSuggestions, !searching, text != lookedUp {
+                    AlbumSuggestionSection(text: text) { show($0) }
+                }
                 resultSection
                 Section {
-                    Button("Enter by hand") { enteringByHand = true }
+                    Button(found?.releases.isEmpty == false ? "Mine isn't listed: enter by hand" : "Enter by hand") { enteringByHand = true }
                 }
             }
             .navigationTitle("Add album")
@@ -52,8 +66,17 @@ struct AddAlbumView: View {
             .ownedAlert(ownedCopies, isPresented: $askingAboutOwned) {
                 if let picked { save(picked) }
             }
-            .sheet(isPresented: $enteringByHand) {
-                AddItemView(library: .music, barcode: found?.barcode ?? "")
+            .sheet(isPresented: $enteringByHand, onDismiss: {
+                guard let tapped = tappedInForm else { return }
+                tappedInForm = nil
+                show(tapped)
+            }) {
+                AddItemView(
+                    library: .music, title: album?.title ?? "", artist: album?.artist ?? "", format: format,
+                    barcode: spareBarcode.isEmpty ? found?.barcode ?? "" : spareBarcode,
+                    onPickAlbum: store.albumSuggestions ? tapInForm : nil,
+                    onAdded: clear
+                )
             }
             .sheet(isPresented: $showScanner) { scanner }
             .onDisappear { lookup?.cancel() }
@@ -80,7 +103,19 @@ struct AddAlbumView: View {
             .pickerStyle(.segmented)
             .onChange(of: format) {
                 // A barcode already says which format it is.
-                if let found, found.barcode.isEmpty { search() }
+                guard let found, found.barcode.isEmpty else { return }
+                if let album { show(album) } else { search() }
+            }
+            if !spareBarcode.isEmpty {
+                HStack {
+                    Text("Barcode \(spareBarcode) will be saved with the album you pick.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Leave out") { spareBarcode = "" }
+                        .font(.caption)
+                        .buttonStyle(.borderless)
+                }
             }
         }
     }
@@ -99,19 +134,28 @@ struct AddAlbumView: View {
         } else if let message {
             Section {
                 Text(message).foregroundStyle(.red)
-                Button("Try again") { search() }
+                Button("Try again") {
+                    if let album { show(album) } else { search() }
+                }
             }
         } else if let found {
             if found.releases.isEmpty {
                 Section {
-                    Text(found.barcode.isEmpty
-                        ? "Nothing found. Try fewer words, or enter it by hand."
-                        : "MusicBrainz doesn't have this barcode. Try the artist and album, or enter it by hand to keep the barcode.")
+                    Text(nothingFound(found))
                         .foregroundStyle(.secondary)
                 }
             } else {
                 Section(found.releases.count == 1 ? "Tap it to add it" : "\(found.releases.count) pressings. Tap yours to add it") {
-                    ForEach(found.releases) { release in
+                    if found.releases.count > manyPressings {
+                        TextField("Catalog number, year, country, or label", text: $narrow)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    let shown = found.releases.filter { $0.matches(narrow) }
+                    if shown.isEmpty {
+                        Text("No pressing matches that.").foregroundStyle(.secondary)
+                    }
+                    ForEach(shown) { release in
                         Button { pick(release) } label: { ReleaseRow(release: release, owned: owns(release)) }
                             .buttonStyle(.plain)
                     }
@@ -146,18 +190,58 @@ struct AddAlbumView: View {
         store.items.contains { $0.catalogId == release.id && ($0.deletedAt ?? "").isEmpty }
     }
 
+    /// Makes room for the next album.
+    private func clear() {
+        text = ""
+        lookedUp = ""
+        found = nil
+        album = nil
+        spareBarcode = ""
+    }
+
+    private func tapInForm(_ suggested: SuggestedAlbum, barcode: String) {
+        spareBarcode = barcode
+        tappedInForm = suggested
+    }
+
+    private func nothingFound(_ found: AlbumSearch) -> String {
+        if !found.barcode.isEmpty {
+            return "MusicBrainz doesn't have this barcode. Try the artist and album, or enter it by hand. The barcode is kept."
+        }
+        if let album, !format.isEmpty {
+            return "MusicBrainz lists no \(format) pressing of \(album.title). Try any format, or enter it by hand."
+        }
+        return "Nothing found. Try fewer words, or enter it by hand."
+    }
+
     private func search() {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
+        album = nil
+        run { try await store.api.searchAlbums(words, format: format) }
+    }
+
+    /// Lists the pressings of a suggested album.
+    private func show(_ suggested: SuggestedAlbum) {
+        album = suggested
+        run { try await store.api.albumPressings(suggested.id, format: format) }
+    }
+
+    private func run(_ request: @escaping () async throws -> AlbumSearch) {
         lookup?.cancel()
+        lookedUp = text
         found = nil
         message = nil
+        narrow = ""
         searching = true
         lookup = Task {
             do {
-                let answer = try await store.api.searchAlbums(words, format: format)
+                let answer = try await request()
                 if Task.isCancelled { return }
                 found = answer
+                if !answer.barcode.isEmpty {
+                    spareBarcode = answer.releases.isEmpty ? answer.barcode : ""
+                }
             } catch {
                 if Task.isCancelled { return }
                 message = error.localizedDescription
@@ -167,7 +251,8 @@ struct AddAlbumView: View {
     }
 
     private func pick(_ release: AlbumRelease) {
-        let item = release.item(scanned: found?.barcode ?? "", fallbackFormat: format)
+        let scanned = [found?.barcode ?? "", spareBarcode].first { !$0.isEmpty } ?? ""
+        let item = release.item(scanned: scanned, fallbackFormat: format)
         ownedCopies = store.items.filter { ($0.deletedAt ?? "").isEmpty && item.isSameCopy(as: $0) }
         if ownedCopies.isEmpty {
             save(item)
@@ -187,13 +272,89 @@ struct AddAlbumView: View {
         store.syncAfterLookup()
         addedCount += 1
         lastAdded = [item.title, AlbumDetails(json: item.details).artist].compactMap { $0 }.joined(separator: " · ")
-        text = ""
-        found = nil
+        clear()
         picked = nil
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         if keepScanning, BarcodeScannerView.isAvailable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { showScanner = true }
         }
+    }
+}
+
+/// Albums that match what is being typed.
+struct AlbumSuggestionSection: View {
+    @Environment(LibraryStore.self) private var store
+    var text: String
+    var onPick: (SuggestedAlbum) -> Void
+
+    @State private var albums: [SuggestedAlbum] = []
+    @State private var status = "Looking for albums…"
+    /// What `albums` are for.
+    @State private var loaded = ""
+
+    private var typed: String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+
+    var body: some View {
+        if SuggestedAlbum.canSuggest(typed) {
+            Section {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .task(id: typed) { await load() }
+                ForEach(albums) { album in
+                    Button { onPick(album) } label: { row(album) }
+                        .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func load() async {
+        let words = typed
+        // Typed back to what is shown, or scrolled out of sight and back.
+        if words == loaded { return showCount() }
+        status = "Looking for albums…"
+        // MusicBrainz takes a request a second, so it is asked once typing pauses.
+        // It is often busy for a moment.
+        for attempt in 1...3 {
+            do {
+                try await Task.sleep(for: .milliseconds(attempt == 1 ? 450 : 1500))
+                let found = try await store.api.suggestAlbums(words)
+                if Task.isCancelled { return }
+                albums = found
+                loaded = words
+                return showCount()
+            } catch {
+                if Task.isCancelled { return }
+            }
+        }
+        albums = []
+        loaded = ""
+        status = "No suggestions right now. MusicBrainz may be busy."
+    }
+
+    private func showCount() {
+        status = albums.isEmpty ? "No albums match so far" : "Tap an album to see its pressings"
+    }
+
+    private func row(_ album: SuggestedAlbum) -> some View {
+        HStack(spacing: 12) {
+            AsyncImage(url: URL(string: album.coverUrl)) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    Color(white: 0.12)
+                }
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(album.title).font(.subheadline.weight(.semibold))
+                Text(album.summary).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
     }
 }
 

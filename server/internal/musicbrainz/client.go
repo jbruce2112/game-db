@@ -45,8 +45,9 @@ type Client struct {
 	Pace      time.Duration
 	userAgent string
 
-	mu   sync.Mutex
-	next time.Time
+	mu        sync.Mutex
+	next      time.Time
+	suggested map[string]suggestion
 }
 
 // New makes a client. contact is a web or mail address for MusicBrainz to reach
@@ -83,12 +84,25 @@ func (c *Client) Search(ctx context.Context, text, format string) ([]Release, er
 	if len(words) == 0 {
 		return []Release{}, nil
 	}
-	q := "(catno:" + quoted(text) + " OR (" + strings.Join(words, " AND ") + "))"
+	return c.search(ctx, "(catno:"+quoted(text)+" OR ("+strings.Join(words, " AND ")+"))"+inFormat(format))
+}
+
+// Pressings finds the pressings of an album that Suggest gave, by its id there.
+func (c *Client) Pressings(ctx context.Context, albumID, format string) ([]Release, error) {
+	if !ValidID(albumID) {
+		return []Release{}, nil
+	}
+	out, err := c.search(ctx, "rgid:"+albumID+inFormat(format))
+	sortPressings(out)
+	return out, err
+}
+
+func inFormat(format string) string {
 	switch f := strings.ToLower(format); f {
 	case "cd", "vinyl", "cassette":
-		q += " AND format:*" + f + "*"
+		return " AND format:*" + f + "*"
 	}
-	return c.search(ctx, q)
+	return ""
 }
 
 func quoted(s string) string {
@@ -123,7 +137,7 @@ func (c *Client) Release(ctx context.Context, id string) (Release, error) {
 		return Release{}, ErrNotFound
 	}
 	var raw rawRelease
-	err := c.get(ctx, "/release/"+id, url.Values{"inc": {"recordings+artist-credits+labels+release-groups"}}, &raw)
+	err := c.get(ctx, "/release/"+id, url.Values{"inc": {"recordings artist-credits labels release-groups"}}, &raw)
 	if err != nil {
 		return Release{}, err
 	}
@@ -131,8 +145,7 @@ func (c *Client) Release(ctx context.Context, id string) (Release, error) {
 }
 
 func (c *Client) get(ctx context.Context, path string, params url.Values, out any) error {
-	// Its query syntax has "+" between includes, which must not be escaped.
-	link := c.URL + path + "?fmt=json&" + strings.ReplaceAll(params.Encode(), "%2B", "+")
+	link := c.URL + path + "?fmt=json&" + params.Encode()
 	for range maxTries {
 		if err := c.wait(ctx); err != nil {
 			return ErrBusy
@@ -173,6 +186,12 @@ func (c *Client) wait(ctx context.Context) error {
 	case <-time.After(time.Until(at)):
 		return nil
 	case <-ctx.Done():
+		// Typing gives up many requests. The next one can have this turn.
+		c.mu.Lock()
+		if c.next.Equal(at.Add(c.Pace)) {
+			c.next = at
+		}
+		c.mu.Unlock()
 		return ctx.Err()
 	}
 }
