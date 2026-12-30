@@ -7,7 +7,7 @@ struct GameDBApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LibraryView()
+            RootView()
                 .environment(store)
                 .task { await store.bootstrap() }
                 .onChange(of: scenePhase) { _, phase in

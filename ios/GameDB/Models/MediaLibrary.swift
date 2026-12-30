@@ -57,3 +57,28 @@ enum MediaLibrary: String, CaseIterable, Identifiable {
     /// How an exported CSV's name starts.
     var fileName: String { self == .game ? "game-db" : title.lowercased() }
 }
+
+/// Names short enough for a row of buttons.
+enum PlatformName {
+    private static let short = [
+        "nintendo entertainment system": "NES", "super nintendo entertainment system": "SNES", "super nintendo": "SNES",
+        "nintendo 64": "N64", "nintendo gamecube": "GameCube", "nintendo wii": "Wii", "nintendo wii u": "Wii U",
+        "nintendo switch": "Switch", "nintendo switch 2": "Switch 2", "nintendo ds": "DS", "nintendo 3ds": "3DS",
+        "nintendo game boy": "Game Boy", "game boy color": "GBC", "nintendo game boy color": "GBC",
+        "game boy advance": "GBA", "nintendo game boy advance": "GBA", "nintendo virtual boy": "Virtual Boy",
+        "playstation": "PS1", "playstation 2": "PS2", "playstation 3": "PS3", "playstation 4": "PS4", "playstation 5": "PS5",
+        "playstation portable": "PSP", "playstation vita": "PS Vita", "xbox series x|s": "Series X|S",
+        "sega genesis": "Genesis", "sega mega drive/genesis": "Genesis", "sega dreamcast": "Dreamcast",
+        "sega saturn": "Saturn", "sega game gear": "Game Gear", "sega master system": "Master System",
+        "sega master system/mark iii": "Master System", "pc (microsoft windows)": "PC", "4k ultra hd": "4K",
+    ]
+
+    /// Short names for platforms shown together. Two that would look the same keep
+    /// their full names.
+    static func labels(for names: [String]) -> [String: String] {
+        var uses: [String: Int] = [:]
+        let pairs = names.map { ($0, short[$0.lowercased()] ?? $0) }
+        for (_, label) in pairs { uses[label, default: 0] += 1 }
+        return Dictionary(pairs.map { ($0, uses[$1] == 1 ? $1 : $0) }, uniquingKeysWith: { a, _ in a })
+    }
+}

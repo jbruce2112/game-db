@@ -3,119 +3,191 @@ import SwiftUI
 
 struct StatsView: View {
     @Environment(LibraryStore.self) private var store
+    /// Shows a platform's items in the library.
+    var openPlatform: (String) -> Void
+
     @State private var yearPlatform = ""
     @State private var cumulativePlatform = ""
-    @State private var confirmClear = false
-    @State private var clearing = false
+    @State private var showAllPlatforms = false
+
+    private static let platformRows = 6
 
     var body: some View {
         let stats = store.stats
         let library = store.library
         let format = library.formatLabel.lowercased()
-        Group {
-            if stats.total == 0 {
-                List {
+        NavigationStack {
+            Group {
+                if stats.total == 0 {
                     ContentUnavailableView(
                         "Nothing on the shelf yet",
                         systemImage: "chart.bar",
                         description: Text("Add \(library.itemWithArticle) to see counts by \(format) and region.")
                     )
-                    .listRowBackground(Color.clear)
-                    cacheSection
-                }
-            } else {
-                List {
-                    Section {
-                        hero(library.itemsTitle, value: "\(stats.total)")
-                        hero(library.formatsLabel, value: "\(stats.platforms.count)")
-                        hero("With cover", value: ShelfStats.percent(stats.withCover, of: stats.total))
-                        hero("With barcode", value: ShelfStats.percent(stats.withBarcode, of: stats.total))
-                    }
-                    yearChart(
-                        title: "Added by year",
-                        footer: "Copies added in each year. Empty years are shown as zero.",
-                        platforms: stats.platforms,
-                        platform: $yearPlatform,
-                        rows: stats.countsByYear(platform: yearPlatform)
-                    )
-                    yearChart(
-                        title: "Shelf size",
-                        footer: "Running total of copies on the shelf by the end of each year.",
-                        platforms: stats.platforms,
-                        platform: $cumulativePlatform,
-                        rows: stats.cumulativeByYear(platform: cumulativePlatform)
-                    )
-                    if let shelf = stats.shelfCents, stats.priced > 0 {
-                        Section {
-                            hero("Shelf", value: PriceQuote.usd(shelf))
-                            if let median = stats.medianCents {
-                                hero("Median", value: PriceQuote.usd(median))
-                            }
-                            hero("Priced", value: ShelfStats.percent(stats.priced, of: stats.total))
-                            if let top = stats.mostExpensive.first {
-                                hero("Highest", value: PriceQuote.usd(top.cents))
-                            }
-                        } header: {
-                            Text(library == .game ? "Asking prices" : "Prices")
-                        } footer: {
-                            Text(library == .game
-                                ? "Your own prices where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB quote when present."
-                                : "From the prices you entered.")
+                } else {
+                    List {
+                        tiles(stats, library)
+                        platforms(stats)
+                        yearCharts(stats)
+                        prices(stats, library)
+                        Section("Region") { bars(stats.regions, total: stats.total) }
+                        if library == .game {
+                            Section("Completeness") { bars(stats.completeness, total: stats.total) }
                         }
-                        moneyBars("Value by \(format)", rows: stats.valueByPlatform, total: shelf)
-                        expensive("Most expensive", rows: stats.mostExpensive)
+                        Section("Records") {
+                            LabeledContent("With cover", value: ShelfStats.percent(stats.withCover, of: stats.total))
+                            LabeledContent("With barcode", value: ShelfStats.percent(stats.withBarcode, of: stats.total))
+                            LabeledContent("With price", value: ShelfStats.percent(stats.priced, of: stats.total))
+                        }
                     }
-                    bars(library.formatsLabel, rows: stats.platforms, total: stats.total)
-                    bars("Region", rows: stats.regions, total: stats.total)
-                    if library == .game {
-                        bars("Completeness", rows: stats.completeness, total: stats.total)
-                    }
-                    cacheSection
+                    .id(library)
                 }
             }
+            .libraryTitle(store)
+            .navigationDestination(for: ShelfPriceRow.self) { GameDetailView(itemID: $0.id) }
         }
-        .navigationTitle("Statistics")
-        .preferredColorScheme(.dark)
-        .confirmationDialog(
-            "Clear cached covers and prices?",
-            isPresented: $confirmClear,
-            titleVisibility: .visible
-        ) {
-            Button("Clear cache", role: .destructive) {
-                clearing = true
-                Task {
-                    await store.clearCache()
-                    clearing = false
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("eBay prices and downloaded covers are removed. Everything on your shelves, with its dates, notes, and your own prices and pictures, stays. Covers and prices download again afterward.")
+        .onChange(of: store.library) {
+            yearPlatform = ""
+            cumulativePlatform = ""
+            showAllPlatforms = false
         }
     }
 
-    private var cacheSection: some View {
+    private func tiles(_ stats: ShelfStats, _ library: MediaLibrary) -> some View {
         Section {
-            Button("Clear cached covers and prices", role: .destructive) {
-                confirmClear = true
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                tile(library.itemsTitle, "\(stats.total)")
+                tile(library.formatsLabel, "\(stats.platforms.count)")
+                if let shelf = stats.shelfCents, let median = stats.medianCents {
+                    tile("Shelf value", PriceQuote.usd(shelf))
+                    tile("Median price", PriceQuote.usd(median))
+                }
             }
-            .disabled(clearing)
-        } footer: {
-            Text("Removes eBay prices, downloaded covers, and lookup cache. Core library data is kept.")
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
         }
     }
 
-    private func yearChart(
-        title: String,
+    private func tile(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value)
+                .font(.title2.bold().monospacedDigit())
+                .foregroundStyle(Color.accentColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func platforms(_ stats: ShelfStats) -> some View {
+        let rows = showAllPlatforms ? stats.platforms : Array(stats.platforms.prefix(Self.platformRows))
+        let most = stats.platforms.first?.count ?? 0
+        return Section("By \(store.library.formatLabel.lowercased())") {
+            ForEach(rows, id: \.name) { row in
+                Button { openPlatform(row.name) } label: {
+                    HStack {
+                        StatBar(name: row.name, value: "\(row.count)", share: ShelfStats.percent(row.count, of: stats.total), length: fraction(row.count, most))
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows them in your library")
+            }
+            if stats.platforms.count > Self.platformRows {
+                Button(showAllPlatforms ? "Show fewer" : "Show all \(stats.platforms.count)") {
+                    withAnimation { showAllPlatforms.toggle() }
+                }
+            }
+        }
+    }
+
+    private func bars(_ rows: [ShelfRow], total: Int) -> some View {
+        let most = rows.map(\.count).max() ?? 0
+        return ForEach(rows, id: \.name) { row in
+            StatBar(name: row.name, value: "\(row.count)", share: ShelfStats.percent(row.count, of: total), length: fraction(row.count, most))
+        }
+    }
+
+    private func fraction(_ n: Int, _ most: Int) -> Double { most > 0 ? Double(n) / Double(most) : 0 }
+
+    @ViewBuilder
+    private func prices(_ stats: ShelfStats, _ library: MediaLibrary) -> some View {
+        if let shelf = stats.shelfCents, let most = stats.valueByPlatform.first?.cents {
+            Section {
+                ForEach(stats.valueByPlatform, id: \.name) { row in
+                    StatBar(name: row.name, value: PriceQuote.usd(row.cents), share: ShelfStats.percent(row.cents, of: shelf), length: fraction(row.cents, most))
+                }
+            } header: {
+                Text("Value by \(library.formatLabel.lowercased())")
+            } footer: {
+                Text(library == .game
+                    ? "Your own prices where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB quote when present."
+                    : "From the prices you entered.")
+            }
+        }
+        if !stats.mostExpensive.isEmpty {
+            Section("Most expensive") {
+                ForEach(stats.mostExpensive, id: \.id) { row in
+                    NavigationLink(value: row) {
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(row.title)
+                                    .lineLimit(1)
+                                Text(row.platform)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            Text(PriceQuote.usd(row.cents))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func yearCharts(_ stats: ShelfStats) -> some View {
+        let added = stats.countsByYear(platform: yearPlatform)
+        yearSection("Added by year", footer: "Copies added in each year.", stats: stats, platform: $yearPlatform, rows: added) {
+            ForEach(added, id: \.year) { row in
+                BarMark(x: .value("Year", String(row.year)), y: .value("Copies", row.count))
+                    .cornerRadius(3)
+            }
+        }
+        let size = stats.cumulativeByYear(platform: cumulativePlatform)
+        yearSection("Shelf size", footer: "Copies on the shelf by the end of each year.", stats: stats, platform: $cumulativePlatform, rows: size) {
+            ForEach(size, id: \.year) { row in
+                LineMark(x: .value("Year", String(row.year)), y: .value("Copies", row.count))
+                PointMark(x: .value("Year", String(row.year)), y: .value("Copies", row.count))
+            }
+        }
+    }
+
+    private func yearSection(
+        _ title: String,
         footer: String,
-        platforms: [ShelfRow],
+        stats: ShelfStats,
         platform: Binding<String>,
-        rows: [ShelfYearRow]
+        rows: [ShelfYearRow],
+        @ChartContentBuilder marks: () -> some ChartContent
     ) -> some View {
         Section {
             Picker(store.library.formatLabel, selection: platform) {
                 Text("All \(store.library.formatsLabel.lowercased())").tag("")
-                ForEach(platforms, id: \.name) { row in
+                ForEach(stats.platforms, id: \.name) { row in
                     Text(row.name).tag(row.name)
                 }
             }
@@ -123,37 +195,22 @@ struct StatsView: View {
                 Text("No added dates to chart.")
                     .foregroundStyle(.secondary)
             } else {
-                Chart(rows, id: \.year) { row in
-                    LineMark(
-                        x: .value("Year", row.year),
-                        y: .value("Copies", row.count)
-                    )
-                    .foregroundStyle(Color(red: 0.89, green: 0.69, blue: 0.29))
-                    .interpolationMethod(.linear)
-                    PointMark(
-                        x: .value("Year", row.year),
-                        y: .value("Copies", row.count)
-                    )
-                    .foregroundStyle(Color(red: 0.89, green: 0.69, blue: 0.29))
-                }
-                .chartXScale(domain: (rows.first?.year ?? 0)...(rows.last?.year ?? 0))
-                .chartXAxis {
-                    AxisMarks(values: rows.map(\.year)) { value in
-                        AxisGridLine()
-                        AxisTick()
-                        AxisValueLabel {
-                            if let year = value.as(Int.self) {
-                                Text(String(year)).font(.caption2)
+                Chart(content: marks)
+                    .foregroundStyle(Color.accentColor)
+                    .chartXAxis {
+                        AxisMarks(values: ShelfStats.axisYears(rows.map(\.year)).map(String.init)) { value in
+                            AxisValueLabel {
+                                if let year = value.as(String.self) {
+                                    Text("’\(year.suffix(2))").font(.caption2)
+                                }
                             }
                         }
                     }
-                }
-                .chartYAxis {
-                    AxisMarks(position: .leading)
-                }
-                .frame(height: 180)
-                .padding(.vertical, 4)
-                .accessibilityLabel(yearChartLabel(rows))
+                    .chartYAxis { AxisMarks(position: .leading) }
+                    .frame(height: 170)
+                    .padding(.vertical, 4)
+                    .accessibilityElement()
+                    .accessibilityLabel(rows.map { "\($0.year): \($0.count)" }.joined(separator: ", "))
             }
         } header: {
             Text(title)
@@ -161,102 +218,62 @@ struct StatsView: View {
             Text(footer)
         }
     }
+}
 
-    private func yearChartLabel(_ rows: [ShelfYearRow]) -> String {
-        rows.map { "\($0.year): \($0.count)" }.joined(separator: ", ")
-    }
+/// A name, a bar as long as its part of the longest one, and the amount.
+private struct StatBar: View {
+    var name: String
+    var value: String
+    var share: String
+    var length: Double
+    @ScaledMetric(relativeTo: .subheadline) private var nameWidth = 130
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private func hero(_ label: String, value: String) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            Text(value)
-                .font(.body.monospacedDigit().weight(.semibold))
-                .foregroundStyle(Color(red: 0.89, green: 0.69, blue: 0.29))
-        }
-    }
-
-    private func bars(_ title: String, rows: [ShelfRow], total: Int) -> some View {
-        Section(title) {
-            ForEach(rows, id: \.name) { row in
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(row.name)
-                            .lineLimit(1)
+                        Text(name)
                         Spacer()
-                        Text("\(row.count)")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                        Text(ShelfStats.percent(row.count, of: total))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .frame(width: 40, alignment: .trailing)
+                        amount
                     }
-                    bar(width: total > 0 ? CGFloat(row.count) / CGFloat(total) : 0)
+                    bar
                 }
-                .padding(.vertical, 2)
-            }
-        }
-    }
-
-    private func moneyBars(_ title: String, rows: [ShelfValueRow], total: Int) -> some View {
-        Section(title) {
-            ForEach(rows, id: \.name) { row in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(row.name)
-                            .lineLimit(1)
-                        Spacer()
-                        Text(PriceQuote.usd(row.cents))
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                        Text(ShelfStats.percent(row.cents, of: total))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .frame(width: 40, alignment: .trailing)
-                    }
-                    bar(width: total > 0 ? CGFloat(row.cents) / CGFloat(total) : 0)
-                }
-                .padding(.vertical, 2)
-            }
-        }
-    }
-
-    private func expensive(_ title: String, rows: [ShelfPriceRow]) -> some View {
-        Section(title) {
-            ForEach(rows, id: \.id) { row in
-                NavigationLink {
-                    GameDetailView(itemID: row.id)
-                } label: {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.title)
-                                .lineLimit(1)
-                            Text(row.platform)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                        Text(PriceQuote.usd(row.cents))
-                            .font(.body.monospacedDigit())
-                            .foregroundStyle(Color(red: 0.89, green: 0.69, blue: 0.29))
-                    }
+            } else {
+                HStack(spacing: 10) {
+                    Text(name)
+                        .lineLimit(1)
+                        .frame(width: nameWidth, alignment: .leading)
+                    bar
+                    amount
                 }
             }
         }
+        .font(.subheadline)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name), \(value), \(share)")
     }
 
-    private func bar(width: CGFloat) -> some View {
+    private var amount: some View {
+        HStack(spacing: 6) {
+            Text(value).foregroundStyle(.secondary)
+            Text(share)
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .frame(minWidth: 30, alignment: .trailing)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    private var bar: some View {
         GeometryReader { geo in
             Capsule()
-                .fill(Color(white: 0.18))
-                .overlay(alignment: .leading) {
-                    Capsule()
-                        .fill(Color(red: 0.89, green: 0.69, blue: 0.29))
-                        .frame(width: geo.size.width * min(max(width, 0), 1))
-                }
+                .fill(Color.accentColor)
+                .frame(width: max(4, geo.size.width * min(max(length, 0), 1)))
         }
-        .frame(height: 6)
+        .frame(height: 7)
     }
 }

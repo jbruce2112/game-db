@@ -10,7 +10,7 @@ struct ShelfValueRow: Equatable {
     var cents: Int
 }
 
-struct ShelfPriceRow: Equatable {
+struct ShelfPriceRow: Hashable {
     var id: String
     var title: String
     var platform: String
@@ -111,6 +111,13 @@ struct ShelfStats: Equatable {
             guard let year = Self.year(from: item.createdAt) else { return nil }
             return ShelfYearAdd(year: year, platform: item.platform)
         }
+    }
+
+    /// The years to label under a chart, with gaps once there are too many to fit.
+    static func axisYears(_ years: [Int]) -> [Int] {
+        let step = (years.count + 12) / 13
+        guard step > 1, let last = years.last else { return years }
+        return years.filter { (last - $0) % step == 0 }
     }
 
     static func year(from iso: String) -> Int? {
