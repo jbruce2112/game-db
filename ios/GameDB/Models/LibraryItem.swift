@@ -80,6 +80,30 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
     /// The same for copies that differ only by version.
     var gameKey: String { "\(title.lowercased())|\(platform.lowercased())" }
 
+    /// Whether another copy is the same thing: the same barcode, or the same
+    /// game, platform, edition, and region. A copy without a region may be.
+    func isSameCopy(as other: LibraryItem) -> Bool {
+        if let code = barcode, !code.isEmpty, Self.barcodeKey(code) == Self.barcodeKey(other.barcode ?? "") { return true }
+        let sameGame = Self.nameKey(title) == Self.nameKey(other.title) || (igdbGameId != nil && igdbGameId == other.igdbGameId)
+        return sameGame
+            && Self.nameKey(platform) == Self.nameKey(other.platform)
+            && Self.nameKey(edition ?? "") == Self.nameKey(other.edition ?? "")
+            && (region == nil || other.region == nil || region == other.region)
+    }
+
+    private static func nameKey(_ name: String) -> String {
+        name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }
+    }
+
+    /// The server drops the zero that turns a UPC into an EAN.
+    private static func barcodeKey(_ code: String) -> String {
+        code.count == 13 && code.hasPrefix("0") ? String(code.dropFirst()) : code
+    }
+
+    var copyLabel: String {
+        [title, platform, edition ?? "Standard", region.map(Self.regionName)].compactMap { $0 }.joined(separator: " · ")
+    }
+
     func priceCents(quote: PriceQuote?) -> Int? {
         manualPriceCents ?? quote?.cents(for: completeness)
     }

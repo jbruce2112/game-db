@@ -1,6 +1,9 @@
 import XCTest
 @testable import GameDB
 
+// Xcode's DeveloperToolsSupport also has a LibraryItem.
+private typealias LibraryItem = GameDB.LibraryItem
+
 final class ShelfStatsTests: XCTestCase {
     func testCountsLiveItemsByPlatformRegionAndCompleteness() {
         var us = LibraryItem.newLocal(title: "Sunshine", platform: "GameCube", region: "us", completeness: "cib", notes: "")
@@ -22,6 +25,19 @@ final class ShelfStatsTests: XCTestCase {
         XCTAssertEqual(stats.regions.map(\.name), ["USA", "Japan", "Unset"])
         XCTAssertEqual(stats.completeness.map(\.name), ["CIB", "Loose", "Unknown"])
         XCTAssertEqual(ShelfStats.percent(1, of: 3), "33%")
+    }
+
+    func testSameCopy() {
+        func copy(_ title: String, _ platform: String, region: String? = "us", edition: String = "", barcode: String? = nil) -> LibraryItem {
+            LibraryItem.newLocal(title: title, platform: platform, region: region, completeness: "cib", notes: "", barcode: barcode, edition: edition)
+        }
+        let mine = copy("Yooka-Replaylee", "PlayStation 5", barcode: "812303012345")
+        XCTAssertTrue(copy("Yooka Replaylee", "Playstation 5").isSameCopy(as: mine))
+        XCTAssertTrue(copy("Yooka-Replaylee", "PlayStation 5", region: nil).isSameCopy(as: mine))
+        XCTAssertTrue(copy("Something else", "PS5", barcode: "0812303012345").isSameCopy(as: mine))
+        XCTAssertFalse(copy("Yooka-Replaylee", "PlayStation 5", region: "eu").isSameCopy(as: mine))
+        XCTAssertFalse(copy("Yooka-Replaylee", "PlayStation 5", edition: "Steelbook").isSameCopy(as: mine))
+        XCTAssertFalse(copy("Yooka-Replaylee", "Nintendo Switch 2").isSameCopy(as: mine))
     }
 
     func testEmptyLibrary() {
