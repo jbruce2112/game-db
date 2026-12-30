@@ -11,6 +11,8 @@ struct PriceCheckView: View {
     @State private var pickPlatform = ""
     @State private var productTitle = ""
     @State private var productPlatform = ""
+    /// The edition the scanned barcode stands for.
+    @State private var edition = ""
     @State private var quote: PriceCheckResult?
     @State private var searching = false
     @State private var pricing = false
@@ -161,8 +163,8 @@ struct PriceCheckView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(displayTitle)
                         .font(.headline)
-                    if !displayPlatform.isEmpty {
-                        Text(displayPlatform)
+                    if !displayPlatform.isEmpty || !edition.isEmpty {
+                        Text([displayPlatform, edition].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -272,6 +274,7 @@ struct PriceCheckView: View {
         pickPlatform = ""
         productTitle = ""
         productPlatform = ""
+        edition = ""
         quote = nil
         error = nil
     }
@@ -315,6 +318,7 @@ struct PriceCheckView: View {
             results = found.games
             productTitle = found.query ?? found.productTitle ?? ""
             productPlatform = found.platform ?? found.platformHint ?? ""
+            edition = found.edition ?? ""
             if let first = found.games.first {
                 picked = first
                 selectPlatform(first, hint: found.platformHint)
@@ -354,7 +358,8 @@ struct PriceCheckView: View {
             quote = try await store.api.checkPrice(
                 title: title,
                 platform: platform,
-                barcode: code.isEmpty ? nil : code
+                barcode: code.isEmpty ? nil : code,
+                edition: edition
             )
         } catch {
             self.error = error.localizedDescription

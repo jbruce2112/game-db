@@ -379,6 +379,7 @@ struct AddGameView: View {
             let found = try await store.api.searchBarcode(code)
             barcodeResult = found
             barcode = found.barcode
+            region = found.startingRegion
             results = found.games
             if let first = found.games.first {
                 picked = first
@@ -476,6 +477,8 @@ struct AddGameView: View {
     }
 
     private func clearScanState() {
+        // One scanned import shouldn't make the next game an import too.
+        if tab == 0 { region = "us" }
         barcode = ""
         barcodeResult = nil
         results = []
