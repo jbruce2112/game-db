@@ -10,19 +10,14 @@ struct EditionFields: View {
     var platformId: Int64?
     /// Start from the edition that `gameId` itself stands for.
     var adoptSelected = false
-
-    private static let common = [
-        "Collector's Edition", "Limited Edition", "Special Edition", "Deluxe Edition", "Game of the Year Edition",
-        "Launch Edition", "Steelbook", "Foil cover", "Greatest Hits", "PlayStation Hits", "Platinum", "Platinum Hits",
-        "Player's Choice", "Nintendo Selects",
-    ]
+    var library = MediaLibrary.game
 
     var body: some View {
         HStack {
             TextField("Edition (blank for standard)", text: $edition)
             Menu {
                 Button("Standard") { edition = "" }
-                ForEach(Self.common, id: \.self) { name in
+                ForEach(library.commonEditions, id: \.self) { name in
                     Button(name) { edition = name }
                 }
             } label: {

@@ -1,19 +1,23 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { CoverImage } from "../CoverImage";
 import { api, formatAdded, formatUSD, valueCents } from "../api";
 import { useCoverArt } from "../coverArt";
+import { type LibraryInfo, libraryList, pagePath } from "../libraries";
 import { gameKey, unifyPlatforms, versionLabel } from "../versions";
 import type { LibraryItem } from "../types";
 
 export default function Library({
+  lib: info,
   igdb,
   boxArt = false,
 }: {
+  lib: LibraryInfo;
   igdb: boolean;
   boxArt?: boolean;
 }) {
+  const isGames = info.kind === "game";
   const [q, setQ] = useState("");
   const [platform, setPlatform] = useState("");
   const [sort, setSort] = useState(loadSort);
@@ -25,8 +29,8 @@ export default function Library({
   const qc = useQueryClient();
 
   const lib = useQuery({
-    queryKey: ["library", sort],
-    queryFn: () => api.library({ sort }),
+    queryKey: ["library", info.kind, sort],
+    queryFn: () => api.library({ kind: info.kind, sort }),
     refetchInterval: (query) => {
       if (query.state.data?.covers_pending) return 4000;
       if (coverArt === "box" && query.state.data?.boxes_pending) return 10_000;
@@ -88,36 +92,41 @@ export default function Library({
     <div className="mx-auto max-w-7xl px-4 py-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Game Library</h1>
-          <p className="text-sm text-[#9aa3b2]">
-            {items.length} game{items.length === 1 ? "" : "s"}
+          <h1 className="text-2xl font-semibold tracking-tight">Media Library</h1>
+          <LibrarySwitcher />
+          <p className="mt-3 text-sm text-[#9aa3b2]">
+            {items.length} {items.length === 1 ? info.item : info.items}
             {platform ? ` · ${platform}` : ""}
             {shelfValue != null ? ` · ${formatUSD(shelfValue)}` : ""}
-            {!igdb && " · IGDB not configured"}
-            {coverArt === "box" && !boxArt && " · box art is turned off on the server"}
+            {isGames && !igdb && " · IGDB not configured"}
+            {isGames && coverArt === "box" && !boxArt && " · box art is turned off on the server"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            to="/stats"
+            to={pagePath(info, "stats")}
             className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
           >
             Stats
           </Link>
-          <Link
-            to="/price-check"
-            className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
-          >
-            Price check
-          </Link>
-          <Link
-            to="/barcode-review"
-            className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
-          >
-            Barcode fixes
-          </Link>
+          {isGames && (
+            <>
+              <Link
+                to="/price-check"
+                className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
+              >
+                Price check
+              </Link>
+              <Link
+                to="/barcode-review"
+                className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
+              >
+                Barcode fixes
+              </Link>
+            </>
+          )}
           <button
-            onClick={() => api.exportCSV({ q, platform, sort })}
+            onClick={() => api.exportCSV({ kind: info.kind, q, platform, sort })}
             disabled={items.length === 0}
             className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2] disabled:opacity-40"
           >
@@ -136,7 +145,7 @@ export default function Library({
                 if (!file) return;
                 if (
                   !confirm(
-                    "Import replaces your entire library with this CSV. This cannot be undone. Continue?",
+                    `Import replaces all your ${info.items} with this CSV. Your other libraries stay as they are. This cannot be undone. Continue?`,
                   )
                 ) {
                   return;
@@ -144,7 +153,7 @@ export default function Library({
                 setImportError("");
                 setImporting(true);
                 try {
-                  await api.importCSV(file);
+                  await api.importCSV(info.kind, file);
                   await qc.invalidateQueries({ queryKey: ["library"] });
                 } catch (err) {
                   setImportError(err instanceof Error ? err.message : "Import failed");
@@ -155,10 +164,10 @@ export default function Library({
             />
           </label>
           <Link
-            to="/add"
+            to={pagePath(info, "add")}
             className="rounded-lg bg-[#e2b14a] px-3 py-2 text-sm font-medium text-[#111]"
           >
-            Add game
+            Add {info.item}
           </Link>
           <button
             onClick={logout}
@@ -172,6 +181,7 @@ export default function Library({
       <div className="mt-6 flex flex-col gap-6 md:flex-row md:items-start">
         {allItems.length > 0 && (
           <PlatformSidebar
+            lib={info}
             total={allItems.length}
             platforms={platformCounts}
             selected={platform}
@@ -215,26 +225,28 @@ export default function Library({
                 List
               </button>
             </div>
-            <div className="flex overflow-hidden rounded-lg border border-[#2a2e38] text-sm">
-              <button
-                type="button"
-                className={`px-3 py-2 ${coverArt === "poster" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
-                onClick={() => setCoverArt("poster")}
-              >
-                Posters
-              </button>
-              <button
-                type="button"
-                className={`px-3 py-2 ${coverArt === "box" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
-                onClick={() => {
-                  setCoverArt("box");
-                  void qc.invalidateQueries({ queryKey: ["library"] });
-                }}
-                title="Physical box fronts for each copy's region"
-              >
-                Boxes
-              </button>
-            </div>
+            {isGames && (
+              <div className="flex overflow-hidden rounded-lg border border-[#2a2e38] text-sm">
+                <button
+                  type="button"
+                  className={`px-3 py-2 ${coverArt === "poster" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
+                  onClick={() => setCoverArt("poster")}
+                >
+                  Posters
+                </button>
+                <button
+                  type="button"
+                  className={`px-3 py-2 ${coverArt === "box" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
+                  onClick={() => {
+                    setCoverArt("box");
+                    void qc.invalidateQueries({ queryKey: ["library"] });
+                  }}
+                  title="Physical box fronts for each copy's region"
+                >
+                  Boxes
+                </button>
+              </div>
+            )}
           </div>
 
           {lib.isLoading && <p className="mt-10 text-[#9aa3b2]">Loading…</p>}
@@ -244,12 +256,12 @@ export default function Library({
           {!lib.isLoading && allItems.length === 0 && (
             <div className="mt-16 text-center text-[#9aa3b2]">
               <p className="text-lg text-[#e8eaef]">Nothing on the shelf yet.</p>
-              <p className="mt-1">Add a game from IGDB or enter one manually.</p>
+              <p className="mt-1">{info.emptyHint}</p>
             </div>
           )}
 
           {!lib.isLoading && allItems.length > 0 && items.length === 0 && (
-            <p className="mt-10 text-[#9aa3b2]">No games match this filter.</p>
+            <p className="mt-10 text-[#9aa3b2]">No {info.items} match this filter.</p>
           )}
 
           {items.length > 0 && view === "grid" && (
@@ -266,7 +278,7 @@ export default function Library({
               {items.map((item) => (
                 <li key={item.id}>
                   <Link
-                    to={`/game/${item.id}`}
+                    to={`/item/${item.id}`}
                     className="flex items-center gap-4 px-3 py-2 hover:bg-[#16181f]"
                   >
                     <CoverThumb item={item} />
@@ -275,7 +287,7 @@ export default function Library({
                       <div className="text-sm text-[#9aa3b2]">
                         {item.platform}
                         {versionLabel(item) ? ` · ${versionLabel(item)}` : ""}
-                        {` · ${item.completeness}`}
+                        {isGames && ` · ${item.completeness}`}
                         {formatAdded(item.created_at) ? ` · ${formatAdded(item.created_at)}` : ""}
                         {formatUSD(valueCents(item)) ? ` · ${formatUSD(valueCents(item))}` : ""}
                       </div>
@@ -288,20 +300,44 @@ export default function Library({
         </div>
       </div>
 
-      <p className="mt-12 text-center text-xs text-[#9aa3b2]">
-        Game data from IGDB.com. Box fronts from the LaunchBox Games Database and TheGamesDB.
-        Asking prices from eBay when configured.
-      </p>
+      {isGames && (
+        <p className="mt-12 text-center text-xs text-[#9aa3b2]">
+          Game data from IGDB.com. Box fronts from the LaunchBox Games Database and TheGamesDB.
+          Asking prices from eBay when configured.
+        </p>
+      )}
     </div>
   );
 }
 
+/** Tabs for the libraries. Each is a page of its own, so Back and bookmarks work. */
+function LibrarySwitcher() {
+  return (
+    <nav aria-label="Libraries" className="mt-3 inline-flex overflow-hidden rounded-lg border border-[#2a2e38] text-sm">
+      {libraryList.map((l) => (
+        <NavLink
+          key={l.kind}
+          to={l.path}
+          end
+          className={({ isActive }) =>
+            `px-4 py-2 ${isActive ? "bg-[#e2b14a] font-medium text-[#111]" : "text-[#9aa3b2] hover:text-[#e2b14a]"}`
+          }
+        >
+          {l.name}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 function PlatformSidebar({
+  lib,
   total,
   platforms,
   selected,
   onSelect,
 }: {
+  lib: LibraryInfo;
   total: number;
   platforms: [string, number][];
   selected: string;
@@ -309,10 +345,10 @@ function PlatformSidebar({
 }) {
   return (
     <nav
-      aria-label="Platforms"
+      aria-label={lib.formats}
       className="max-h-48 overflow-y-auto rounded-xl border border-[#2a2e38] md:sticky md:top-4 md:max-h-[calc(100vh-6rem)] md:w-56 md:shrink-0 divide-y divide-[#2a2e38]"
     >
-      <PlatformRow label="All games" count={total} active={selected === ""} onClick={() => onSelect("")} />
+      <PlatformRow label={`All ${lib.items}`} count={total} active={selected === ""} onClick={() => onSelect("")} />
       {platforms.map(([name, count]) => (
         <PlatformRow
           key={name}
@@ -377,7 +413,7 @@ function saveSort(sort: string) {
 
 function CoverCard({ item, version }: { item: LibraryItem; version: string }) {
   return (
-    <Link to={`/game/${item.id}`} className="group block">
+    <Link to={`/item/${item.id}`} className="group block">
       <CoverImage item={item} layout="grid" />
       <div className="mt-2 truncate text-sm font-medium group-hover:text-[#e2b14a]">
         {item.title}

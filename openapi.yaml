@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: game-db API
   version: 0.1.0
-  description: Self-hosted physical video game library. Auth is a single shared password.
+  description: Self-hosted library of physical games, music and movies. Auth is a single shared password.
 servers:
   - url: /
 paths:
@@ -57,15 +57,23 @@ paths:
               schema:
                 type: object
                 properties:
+                  kinds:
+                    type: array
+                    description: Libraries this server has. Missing from servers that only have games
+                    items: { type: string, enum: [game, music, movie] }
                   igdb_configured: { type: boolean }
                   pricecharting_configured: { type: boolean }
                   tgdb_configured: { type: boolean }
                   box_art_configured: { type: boolean }
   /v1/library:
     get:
-      summary: List the games
+      summary: List one library
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]
       parameters:
+        - in: query
+          name: kind
+          description: Which library; the games when missing
+          schema: { type: string, enum: [game, music, movie] }
         - in: query
           name: platform
           schema: { type: string }
@@ -118,8 +126,13 @@ paths:
                     items: { $ref: "#/components/schemas/OwnedCopy" }
   /v1/library/import:
     post:
-      summary: Replace all games with a CSV (same columns as export). Other libraries stay as they are
+      summary: Replace one library with a CSV (same columns as export). Other libraries stay as they are
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      parameters:
+        - in: query
+          name: kind
+          description: Which library; the games when missing
+          schema: { type: string, enum: [game, music, movie] }
       requestBody:
         required: true
         content:
@@ -137,9 +150,13 @@ paths:
           $ref: "#/components/responses/Error"
   /v1/library.csv:
     get:
-      summary: Download the games as CSV (same filters as GET /v1/library)
+      summary: Download one library as CSV (same filters as GET /v1/library)
       security: [{ bearerAuth: [] }, { cookieAuth: [] }]
       parameters:
+        - in: query
+          name: kind
+          description: Which library; the games when missing
+          schema: { type: string, enum: [game, music, movie] }
         - in: query
           name: platform
           schema: { type: string }
@@ -650,6 +667,7 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
+        kind: { type: string, enum: [game, music, movie], description: Library to add to; game when missing. Only games need completeness }
         title: { type: string }
         platform: { type: string }
         igdb_platform_id: { type: integer }

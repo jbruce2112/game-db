@@ -21,7 +21,9 @@ import (
 )
 
 type writeBody struct {
-	ID             *string `json:"id"`
+	ID *string `json:"id"`
+	// Kind is the library to add to, a game when missing. It can't be changed later.
+	Kind           *string `json:"kind"`
 	Title          *string `json:"title"`
 	Platform       *string `json:"platform"`
 	IGDBPlatformID *int64  `json:"igdb_platform_id"`
@@ -39,8 +41,27 @@ type writeBody struct {
 	UpdatedAt        *string         `json:"updated_at"`
 }
 
+// kindParam reads which library a request is for. Without one it is the games,
+// as for clients from before there were others.
+func kindParam(w http.ResponseWriter, r *http.Request) (string, bool) {
+	kind := r.URL.Query().Get("kind")
+	if kind == "" {
+		return model.KindGame, true
+	}
+	if !model.ValidKind(kind) {
+		writeErr(w, http.StatusBadRequest, "unknown kind")
+		return "", false
+	}
+	return kind, true
+}
+
 func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
+	kind, ok := kindParam(w, r)
+	if !ok {
+		return
+	}
 	items, err := h.store.List(r.Context(), store.ListFilter{
+		Kind:     kind,
 		Platform: r.URL.Query().Get("platform"),
 		Query:    r.URL.Query().Get("q"),
 		Sort:     r.URL.Query().Get("sort"),
@@ -165,6 +186,10 @@ func (h *Handler) clearCache(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) importLibraryCSV(w http.ResponseWriter, r *http.Request) {
+	kind, ok := kindParam(w, r)
+	if !ok {
+		return
+	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "could not read body")
@@ -175,8 +200,10 @@ func (h *Handler) importLibraryCSV(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	h.assignImportPlatforms(r.Context(), items)
-	if err := h.store.ReplaceAll(r.Context(), model.KindGame, items); errors.Is(err, store.ErrOtherLibrary) {
+	if kind == model.KindGame {
+		h.assignImportPlatforms(r.Context(), items)
+	}
+	if err := h.store.ReplaceAll(r.Context(), kind, items); errors.Is(err, store.ErrOtherLibrary) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	} else if err != nil {
@@ -223,7 +250,12 @@ func (h *Handler) attachCoverFromIGDBCtx(ctx context.Context, item *model.Item) 
 }
 
 func (h *Handler) exportLibraryCSV(w http.ResponseWriter, r *http.Request) {
+	kind, ok := kindParam(w, r)
+	if !ok {
+		return
+	}
 	items, err := h.store.List(r.Context(), store.ListFilter{
+		Kind:     kind,
 		Platform: r.URL.Query().Get("platform"),
 		Query:    r.URL.Query().Get("q"),
 		Sort:     r.URL.Query().Get("sort"),
@@ -237,7 +269,7 @@ func (h *Handler) exportLibraryCSV(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	name := export.Filename(time.Now())
+	name := export.Filename(kind, time.Now())
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	w.WriteHeader(http.StatusOK)
@@ -272,9 +304,17 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	now := model.TimeUTC(time.Now())
 	item := model.Item{
+		Kind:         model.KindGame,
 		Completeness: model.CompletenessUnknown,
 		CreatedAt:    now,
 		UpdatedAt:    now,
+	}
+	if body.Kind != nil && *body.Kind != "" {
+		if !model.ValidKind(*body.Kind) {
+			writeErr(w, http.StatusBadRequest, "unknown kind")
+			return
+		}
+		item.Kind = *body.Kind
 	}
 	if body.ID != nil && *body.ID != "" {
 		id, err := parseID(*body.ID)
@@ -328,11 +368,11 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 	if body.Edition != nil {
 		item.Edition = model.NormalizeEdition(*body.Edition)
 	}
-	if body.IGDBPlatformID != nil {
+	if item.IsGame() && body.IGDBPlatformID != nil {
 		item.IGDBPlatformID = body.IGDBPlatformID
 	}
 
-	if body.IGDBGameID != nil && h.cfg.IGDBConfigured() {
+	if item.IsGame() && body.IGDBGameID != nil && h.cfg.IGDBConfigured() {
 		if err := h.snapshotFromIGDB(r, &item, *body.IGDBGameID, body); err != nil {
 			h.log.Error("igdb snapshot", "err", err)
 			writeErr(w, http.StatusBadGateway, "IGDB lookup failed")
@@ -350,19 +390,20 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "title and platform are required")
 		return
 	}
-	switch item.Completeness {
-	case model.CompletenessLoose, model.CompletenessCIB, model.CompletenessNew:
-	default:
-		writeErr(w, http.StatusBadRequest, "completeness is required")
-		return
+	if item.IsGame() {
+		switch item.Completeness {
+		case model.CompletenessLoose, model.CompletenessCIB, model.CompletenessNew:
+		default:
+			writeErr(w, http.StatusBadRequest, "completeness is required")
+			return
+		}
+		namer, err := h.platformNamer(r.Context())
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		item.Platform = namer.name(item.Platform)
 	}
-
-	namer, err := h.platformNamer(r.Context())
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	item.Platform = namer.name(item.Platform)
 	if body.CheckOwned {
 		owned, err := h.sameCopies(r.Context(), item)
 		if err != nil {
@@ -387,16 +428,19 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 	if out.Barcode != nil && out.IGDBGameID != nil {
 		_ = h.store.RememberBarcodeGame(r.Context(), *out.Barcode, *out.IGDBGameID)
 	}
-	h.fetchPriceSoon(out)
+	if out.IsGame() {
+		h.fetchPriceSoon(out)
+		h.KickBoxCoverBackfill()
+	}
 	h.decorateBoxCover(r.Context(), &out)
-	h.KickBoxCoverBackfill()
 	writeJSON(w, http.StatusCreated, out)
 }
 
 // sameCopies finds copies in the library that item would duplicate: the same
-// barcode, or the same game, platform, edition, and region.
+// barcode, or the same game, platform, edition, and region. Only item's own
+// library is searched.
 func (h *Handler) sameCopies(ctx context.Context, item model.Item) ([]store.OwnedCopy, error) {
-	items, err := h.store.List(ctx, store.ListFilter{})
+	items, err := h.store.List(ctx, store.ListFilter{Kind: item.Kind})
 	if err != nil {
 		return nil, err
 	}

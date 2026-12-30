@@ -23,11 +23,12 @@ final class SyncMergeTests: XCTestCase {
     }
 
     private func merge(
-        local: [LibraryItem], changes: [LibraryItem] = [], snapshot: [LibraryItem]?, sent: [LibraryItem] = []
+        local: [LibraryItem], changes: [LibraryItem] = [], snapshot: [LibraryItem]?, sent: [LibraryItem] = [],
+        kinds: [String] = ["game", "music", "movie"]
     ) throws -> (needsPush: Bool, items: [String: LibraryItem]) {
         try db.write { db in
             for it in local { try it.save(db) }
-            let push = try SyncService.apply(SyncResponse(cursor: 9, changes: changes), snapshot: snapshot, sent: sent, to: db)
+            let push = try SyncService.apply(SyncResponse(cursor: 9, changes: changes), snapshot: snapshot, sent: sent, kinds: kinds, to: db)
             let rows = try LibraryItem.fetchAll(db)
             return (push, Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) }))
         }
@@ -125,14 +126,15 @@ final class SyncMergeTests: XCTestCase {
             XCTAssertEqual(item.kind, "game")
             XCTAssertEqual(item.notes, "mine")
             XCTAssertTrue(item.dirty)
-            XCTAssertEqual(try SyncService.cursor(db), 7)
+            XCTAssertEqual(try SyncService.cursor(db, kinds: ["game"]), 7)
+            XCTAssertEqual(try SyncService.cursor(db, kinds: ["game", "music"]), 0)
         }
     }
 
     func testKnowingMoreLibrariesStartsSyncOver() throws {
-        _ = try merge(local: [], snapshot: [])
+        _ = try merge(local: [], snapshot: [], kinds: ["game"])
         try db.read { db in
-            XCTAssertEqual(try SyncService.cursor(db), 9)
+            XCTAssertEqual(try SyncService.cursor(db, kinds: ["game"]), 9)
             XCTAssertEqual(try SyncService.cursor(db, kinds: ["game", "music"]), 0)
         }
     }
@@ -143,9 +145,43 @@ final class SyncMergeTests: XCTestCase {
         try db.write { db in
             try game("a").save(db)
             try album.save(db)
-            try LibraryItem.deleteGames(db)
+            try LibraryItem.deleteAll(in: .game, db)
             XCTAssertEqual(try LibraryItem.fetchAll(db).map(\.id), ["album"])
         }
+    }
+
+    /// A server that doesn't know music must neither get albums nor be thought to
+    /// have lost them.
+    func testAlbumsWaitForAServerThatKnowsThem() throws {
+        var synced = game("synced")
+        synced.kind = "music"
+        var new = game("new", dirty: true)
+        new.kind = "music"
+        let old = try merge(local: [synced, new, game("a", dirty: true)], snapshot: [], kinds: ["game"])
+        XCTAssertFalse(old.needsPush)
+        XCTAssertEqual(old.items["synced"]?.dirty, false)
+        XCTAssertEqual(old.items["new"]?.dirty, true)
+        try db.read { db in
+            XCTAssertEqual(try SyncService.outgoing(db, kinds: ["game"]).map(\.id), ["a"])
+            XCTAssertEqual(Set(try SyncService.outgoing(db, kinds: ["game", "music"]).map(\.id)), ["a", "new"])
+        }
+        XCTAssertTrue(try merge(local: [], snapshot: [], kinds: ["game", "music"]).needsPush)
+    }
+
+    func testServerKindsComeFromTheServer() throws {
+        func kinds(_ json: String) throws -> [String] {
+            try JSONDecoder().decode(MeResponse.self, from: Data(json.utf8)).kinds
+        }
+        XCTAssertEqual(try kinds(#"{"igdb_configured":true}"#), ["game"])
+        XCTAssertEqual(try kinds(#"{"kinds":["book","movie","game"]}"#), ["game", "movie"])
+    }
+
+    func testCopiesAreOnlyComparedWithinALibrary() {
+        let soundtrack = LibraryItem.newLocal(title: "Okami", platform: "CD", region: nil, completeness: "unknown", notes: "", barcode: "123456789012", library: .music)
+        var okami = game("Okami")
+        okami.barcode = "123456789012"
+        XCTAssertFalse(soundtrack.isSameCopy(as: okami))
+        XCTAssertTrue(soundtrack.isSameCopy(as: soundtrack))
     }
 
     func testTouchingAlwaysMovesForward() {

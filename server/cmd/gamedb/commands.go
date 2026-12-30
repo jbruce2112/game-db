@@ -27,11 +27,11 @@ func runCommand(dataDir string, args []string) int {
 			return 0
 		}
 		for _, b := range list {
-			games := "can't be read"
-			if n, err := b.Games(); err == nil {
-				games = fmt.Sprintf("%d games", n)
+			items := "can't be read"
+			if n, err := b.Items(); err == nil {
+				items = fmt.Sprintf("%d items", n)
 			}
-			fmt.Printf("%-33s  %s, made %s ago\n", b.Name, games, age(time.Since(b.At)))
+			fmt.Printf("%-33s  %s, made %s ago\n", b.Name, items, age(time.Since(b.At)))
 		}
 		return 0
 	case args[0] == "restore" && len(args) == 2:
@@ -40,7 +40,7 @@ func runCommand(dataDir string, args []string) int {
 			fmt.Fprintln(os.Stderr, "Nothing was restored:", err)
 			return 1
 		}
-		fmt.Printf("Restored %s: %d games.\n", args[1], res.Games)
+		fmt.Printf("Restored %s: %d items.\n", args[1], res.Items)
 		if res.Saved != "" {
 			fmt.Printf("The library as it was before is saved as %s.\n", res.Saved)
 		}

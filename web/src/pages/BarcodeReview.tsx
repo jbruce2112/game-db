@@ -58,7 +58,7 @@ export default function BarcodeReview() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-6">
       <Link to="/" className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← Game Library
+        ← Games
       </Link>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">Barcode fixes</h1>
       <p className="mt-1 text-sm text-[#9aa3b2]">
@@ -120,7 +120,7 @@ export default function BarcodeReview() {
                     <span className="text-[#e2b14a]">{e.product_title}</span>
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Link to={`/game/${e.game.id}`} className={primary}>
+                    <Link to={`/item/${e.game.id}`} className={primary}>
                       Edit game
                     </Link>
                     <button
@@ -255,7 +255,7 @@ function Row({ game, children }: { game: ReviewGame; children: ReactNode }) {
         {game.cover_url && <img src={game.cover_url} alt="" loading="lazy" onError={(e) => (e.currentTarget.hidden = true)} className="h-full w-full object-cover" />}
       </div>
       <div className="min-w-0 flex-1">
-        <Link to={`/game/${game.id}`} className="font-medium text-[#e8eaef] hover:text-[#e2b14a]">
+        <Link to={`/item/${game.id}`} className="font-medium text-[#e8eaef] hover:text-[#e2b14a]">
           {game.title}
         </Link>
         <div className="text-sm text-[#9aa3b2]">
@@ -304,7 +304,7 @@ function GameList({ title, games, hint }: { title: string; games: ReviewGame[]; 
       <ul className="mt-2 divide-y divide-[#2a2e38]">
         {games.map((g) => (
           <li key={g.id}>
-            <Link to={`/game/${g.id}`} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm hover:text-[#e2b14a]">
+            <Link to={`/item/${g.id}`} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm hover:text-[#e2b14a]">
               <span>{g.title}</span>
               <span className="text-[#9aa3b2]">{[g.platform, versionLabel(g), g.barcode].filter(Boolean).join(" · ")}</span>
             </Link>

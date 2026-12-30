@@ -10,13 +10,15 @@ struct StatsView: View {
 
     var body: some View {
         let stats = store.stats
+        let library = store.library
+        let format = library.formatLabel.lowercased()
         Group {
             if stats.total == 0 {
                 List {
                     ContentUnavailableView(
                         "Nothing on the shelf yet",
                         systemImage: "chart.bar",
-                        description: Text("Add a game to see counts by platform, region, and completeness.")
+                        description: Text("Add \(library.itemWithArticle) to see counts by \(format) and region.")
                     )
                     .listRowBackground(Color.clear)
                     cacheSection
@@ -24,8 +26,8 @@ struct StatsView: View {
             } else {
                 List {
                     Section {
-                        hero("Games", value: "\(stats.total)")
-                        hero("Platforms", value: "\(stats.platforms.count)")
+                        hero(library.itemsTitle, value: "\(stats.total)")
+                        hero(library.formatsLabel, value: "\(stats.platforms.count)")
                         hero("With cover", value: ShelfStats.percent(stats.withCover, of: stats.total))
                         hero("With barcode", value: ShelfStats.percent(stats.withBarcode, of: stats.total))
                     }
@@ -54,16 +56,20 @@ struct StatsView: View {
                                 hero("Highest", value: PriceQuote.usd(top.cents))
                             }
                         } header: {
-                            Text("Asking prices")
+                            Text(library == .game ? "Asking prices" : "Prices")
                         } footer: {
-                            Text("Your own prices where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB quote when present.")
+                            Text(library == .game
+                                ? "Your own prices where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB quote when present."
+                                : "From the prices you entered.")
                         }
-                        moneyBars("Value by platform", rows: stats.valueByPlatform, total: shelf)
+                        moneyBars("Value by \(format)", rows: stats.valueByPlatform, total: shelf)
                         expensive("Most expensive", rows: stats.mostExpensive)
                     }
-                    bars("Platforms", rows: stats.platforms, total: stats.total)
+                    bars(library.formatsLabel, rows: stats.platforms, total: stats.total)
                     bars("Region", rows: stats.regions, total: stats.total)
-                    bars("Completeness", rows: stats.completeness, total: stats.total)
+                    if library == .game {
+                        bars("Completeness", rows: stats.completeness, total: stats.total)
+                    }
                     cacheSection
                 }
             }
@@ -84,7 +90,7 @@ struct StatsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("eBay prices and downloaded covers are removed. Games, dates, notes, and your own prices stay. Covers and prices download again afterward.")
+            Text("eBay prices and downloaded covers are removed. Everything on your shelves, with its dates, notes, and your own prices and pictures, stays. Covers and prices download again afterward.")
         }
     }
 
@@ -107,8 +113,8 @@ struct StatsView: View {
         rows: [ShelfYearRow]
     ) -> some View {
         Section {
-            Picker("Platform", selection: platform) {
-                Text("All platforms").tag("")
+            Picker(store.library.formatLabel, selection: platform) {
+                Text("All \(store.library.formatsLabel.lowercased())").tag("")
                 ForEach(platforms, id: \.name) { row in
                     Text(row.name).tag(row.name)
                 }
@@ -120,13 +126,13 @@ struct StatsView: View {
                 Chart(rows, id: \.year) { row in
                     LineMark(
                         x: .value("Year", row.year),
-                        y: .value("Games", row.count)
+                        y: .value("Copies", row.count)
                     )
                     .foregroundStyle(Color(red: 0.89, green: 0.69, blue: 0.29))
                     .interpolationMethod(.linear)
                     PointMark(
                         x: .value("Year", row.year),
-                        y: .value("Games", row.count)
+                        y: .value("Copies", row.count)
                     )
                     .foregroundStyle(Color(red: 0.89, green: 0.69, blue: 0.29))
                 }

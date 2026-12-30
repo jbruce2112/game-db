@@ -29,12 +29,12 @@ enum LibraryCSV {
         return "\u{FEFF}" + lines.joined(separator: "\r\n") + "\r\n"
     }
 
-    static func fileURL(from items: [LibraryItem]) throws -> URL {
+    static func fileURL(from items: [LibraryItem], library: MediaLibrary) throws -> URL {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        let name = "game-db-\(formatter.string(from: Date())).csv"
+        let name = "\(library.fileName)-\(formatter.string(from: Date())).csv"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         try string(from: items).data(using: .utf8)!.write(to: url, options: .atomic)
         return url
@@ -47,7 +47,7 @@ enum LibraryCSV {
         return field
     }
 
-    static func parse(_ raw: String) throws -> [LibraryItem] {
+    static func parse(_ raw: String, library: MediaLibrary = .game) throws -> [LibraryItem] {
         var text = raw
         if text.hasPrefix("\u{FEFF}") {
             text.removeFirst()
@@ -58,6 +58,8 @@ enum LibraryCSV {
         for (i, name) in header.enumerated() {
             idx[name.lowercased().trimmingCharacters(in: .whitespaces)] = i
         }
+        // Albums and movies have a format, which is stored as the platform.
+        idx["platform"] = idx["platform"] ?? idx["format"]
         guard idx["title"] != nil, idx["platform"] != nil else {
             throw CSVError.missingColumns
         }
@@ -83,6 +85,7 @@ enum LibraryCSV {
             let updated = RFC3339.date(updatedRaw).map(RFC3339.string) ?? (updatedRaw.isEmpty ? created : updatedRaw)
             items.append(LibraryItem(
                 id: id,
+                kind: library.rawValue,
                 title: title,
                 platform: platform,
                 igdbPlatformId: Int64(get(row, "igdb_platform_id")),
@@ -117,14 +120,15 @@ enum LibraryCSV {
     }
 
     enum CSVError: LocalizedError {
-        case empty, missingColumns, missingTitlePlatform, duplicateID, malformed
+        case empty, missingColumns, missingTitlePlatform, duplicateID, malformed, otherLibrary
         var errorDescription: String? {
             switch self {
-            case .empty: "CSV has no game rows"
+            case .empty: "CSV has no rows"
             case .missingColumns: "CSV must include title and platform columns"
             case .missingTitlePlatform: "Each row needs a title and platform"
             case .duplicateID: "CSV contains duplicate ids"
             case .malformed: "Could not parse CSV"
+            case .otherLibrary: "This CSV belongs to another library"
             }
         }
     }

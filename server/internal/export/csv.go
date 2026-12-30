@@ -58,8 +58,12 @@ func LibraryCSV(items []model.Item) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func Filename(now time.Time) string {
-	return fmt.Sprintf("game-db-%s.csv", now.UTC().Format("2006-01-02"))
+func Filename(kind string, now time.Time) string {
+	name := map[string]string{model.KindMusic: "music", model.KindMovie: "movies"}[kind]
+	if name == "" {
+		name = "game-db"
+	}
+	return fmt.Sprintf("%s-%s.csv", name, now.UTC().Format("2006-01-02"))
 }
 
 func deref(s *string) string {

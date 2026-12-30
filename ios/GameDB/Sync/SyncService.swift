@@ -5,45 +5,60 @@ struct SyncResult {
     var igdbConfigured: Bool
     var pricechartingConfigured: Bool
     var boxArtConfigured: Bool
+    var kinds: [String]
     /// The server's current library, with prices.
     var library: [LibraryItem]
 }
 
 final class SyncService {
     func sync(db: DatabaseQueue, api: APIClient) async throws -> SyncResult {
-        let me = try? await api.me()
-        var pass = try await syncOnce(db: db, api: api)
+        // Without knowing what the server supports, syncing could turn albums into games.
+        let me = try await api.me()
+        var pass = try await syncOnce(db: db, api: api, kinds: me.kinds)
         if pass.needsPush {
-            pass = try await syncOnce(db: db, api: api)
+            pass = try await syncOnce(db: db, api: api, kinds: me.kinds)
         }
         return SyncResult(
-            igdbConfigured: me?.igdbConfigured ?? false,
-            pricechartingConfigured: me?.pricechartingConfigured ?? false,
-            boxArtConfigured: me?.boxArtConfigured ?? false,
+            igdbConfigured: me.igdbConfigured,
+            pricechartingConfigured: me.pricechartingConfigured,
+            boxArtConfigured: me.boxArtConfigured,
+            kinds: me.kinds,
             library: pass.library
         )
     }
 
-    private func syncOnce(db: DatabaseQueue, api: APIClient) async throws -> (library: [LibraryItem], needsPush: Bool) {
+    private func syncOnce(db: DatabaseQueue, api: APIClient, kinds: [String]) async throws -> (library: [LibraryItem], needsPush: Bool) {
         let (cursor, outgoing) = try await db.read { db in
-            (try Self.cursor(db), try LibraryItem.filter(sql: "dirty = 1").fetchAll(db))
+            (try Self.cursor(db, kinds: kinds), try Self.outgoing(db, kinds: kinds))
         }
-        var response = try await api.sync(cursor: cursor, changes: outgoing)
+        var response = try await api.sync(cursor: cursor, changes: outgoing, kinds: kinds)
         if response.cursor < cursor {
             // A new server, or one restored from a backup: pull from the start.
-            response = try await api.sync(cursor: 0, changes: outgoing)
+            response = try await api.sync(cursor: 0, changes: outgoing, kinds: kinds)
         }
-        let snapshot = try? await api.libraryItems()
+        // Complete or not at all: a missing list would look like deleted items.
+        let snapshot = try? await Self.library(api, kinds: kinds)
         let applied = response
         let needsPush = try await db.write { db in
-            try Self.apply(applied, snapshot: snapshot, sent: outgoing, to: db)
+            try Self.apply(applied, snapshot: snapshot, sent: outgoing, kinds: kinds, to: db)
         }
         return (snapshot ?? [], needsPush)
     }
 
-    /// Where the last sync ended. It starts over once the app knows more libraries,
-    /// because the server left their items out of earlier replies.
-    static func cursor(_ db: Database, kinds: [String] = LibraryItem.kinds) throws -> Int64 {
+    private static func library(_ api: APIClient, kinds: [String]) async throws -> [LibraryItem] {
+        var all: [LibraryItem] = []
+        for kind in kinds { all += try await api.libraryItems(kind: kind) }
+        return all
+    }
+
+    /// Edits to upload. Those the server has no library for wait until it does.
+    static func outgoing(_ db: Database, kinds: [String]) throws -> [LibraryItem] {
+        try LibraryItem.filter(sql: "dirty = 1").fetchAll(db).filter { kinds.contains($0.kind) }
+    }
+
+    /// Where the last sync ended. It starts over once the app or the server knows
+    /// more libraries, because their items were left out of earlier replies.
+    static func cursor(_ db: Database, kinds: [String]) throws -> Int64 {
         func meta(_ key: String) throws -> String? {
             try String.fetchOne(db, sql: "SELECT value FROM meta WHERE key = ?", arguments: [key])
         }
@@ -54,7 +69,7 @@ final class SyncService {
 
     /// Merges a server reply into the local library. Returns true when the
     /// server turned out to lack something that is now marked for upload.
-    static func apply(_ response: SyncResponse, snapshot: [LibraryItem]?, sent: [LibraryItem], to db: Database) throws -> Bool {
+    static func apply(_ response: SyncResponse, snapshot: [LibraryItem]?, sent: [LibraryItem], kinds: [String], to db: Database) throws -> Bool {
         let sentByID = Dictionary(sent.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         // Edited while the request was running: keep it for the next sync.
         func editedSince(_ local: LibraryItem) -> Bool {
@@ -92,14 +107,14 @@ final class SyncService {
             // or restored from a backup), so upload it. The edit time stays the
             // same, so a tombstone we haven't seen yet still wins.
             for var local in try LibraryItem.fetchAll(db)
-            where !local.dirty && (local.deletedAt ?? "").isEmpty && !remoteIDs.contains(local.id) {
+            where kinds.contains(local.kind) && !local.dirty && (local.deletedAt ?? "").isEmpty && !remoteIDs.contains(local.id) {
                 local.dirty = true
                 try local.save(db)
                 needsPush = true
             }
         }
 
-        for (key, value) in [("sync_cursor", String(response.cursor)), ("sync_kinds", LibraryItem.kinds.joined(separator: ","))] {
+        for (key, value) in [("sync_cursor", String(response.cursor)), ("sync_kinds", kinds.joined(separator: ","))] {
             try db.execute(
                 sql: "INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 arguments: [key, value]

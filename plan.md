@@ -78,16 +78,16 @@ One row per physical copy. Duplicates allowed (two copies of the same title). A 
 |---|---|
 | `id` | UUID, **client-generated** so offline inserts don't collide |
 | `title` | Editable snapshot |
-| `platform` | Display name + `igdb_platform_id` |
+| `platform` | Display name + `igdb_platform_id`. For music and movies it holds the format, such as `CD` or `Blu-ray` |
 | `region` | `us` / `eu` / `jp` / `au` / `other` / null |
 | `edition` | Nullable free text naming a release that isn't the standard one, such as `Collector's Edition` or `Gold foil case` |
-| `completeness` | `unknown` / `loose` / `cib` / `new` |
+| `completeness` | `unknown` / `loose` / `cib` / `new`. Games only; the others are saved as `unknown` |
 | `notes` | Free text |
 | `igdb_game_id` | Nullable, for later re-fetch — not unique. Points at the edition's own IGDB entry when it has one with a cover, else at the game |
 | `cover_id` | Nullable, file on the server volume |
 | `barcode` | Nullable UPC/EAN on this copy |
 | `manual_price_cents` | Nullable price entered by hand; replaces the market price |
-| `kind` | Which library the item is in: `game` / `music` / `movie`. Fixed when the item is added. Only games can be added in the apps so far |
+| `kind` | Which library the item is in: `game` / `music` / `movie`. Fixed when the item is added |
 | `catalog` / `catalog_id` | Where an item other than a game was looked up, and its id there. Games use the `igdb_*` columns |
 | `details` | JSON object of what only one kind has, such as tracks. Not on the iPhone yet, like `catalog` |
 | `created_at` / `updated_at` | UTC RFC3339 |
@@ -117,6 +117,16 @@ IGDB has one poster per game, so it can't show which release a copy is. Box fron
 - Art picked or uploaded by hand, on the web or iPhone, is stored as both `cover_id` and `box_cover_id`. Searches, sync, CSV import, and clearing the cache leave it alone.
 - New art always gets a new cover id, because devices cache covers by id.
 
+### Libraries
+
+The apps are called Media Library and have a switcher for Games, Music and Movies. All share one table, sync, and backup.
+
+- Each has its own shelf, format sidebar, search, statistics, and CSV export and import. Import replaces only the library on screen.
+- Albums and movies are added by hand for now, with a picture uploaded from the item's page. Catalog search, artists, tracks, and other details are later phases; IGDB, box art, eBay prices, price check, and barcode fixes are for games only.
+- The check for copies already owned looks only within a library, so a soundtrack is never taken for its game.
+- The iPhone app hides Music and Movies while its server doesn't know them, unless something is already in them.
+- What differs between libraries is in `web/src/libraries.ts` and `ios/GameDB/Models/MediaLibrary.swift`.
+
 ### Barcode fixes
 
 The web page "Barcode fixes" compares games already in the library with what product catalogs call their barcodes.
@@ -137,12 +147,13 @@ Single-user, few devices, rare concurrent edits → **state-based last-write-win
 4. `POST /v1/sync`:
    - Body: `{ cursor, changes: [LibraryItem...], kinds: ["game"] }` — local dirty rows (including tombstones), and the libraries the app can show.
    - The server sends back only those kinds. Without `kinds` it sends games, because an older app would show an album as a game.
-   - An app that learns a new kind starts over from cursor 0, since earlier replies left those items out.
+   - `GET /v1/auth/me` lists the server's `kinds`. The app syncs only kinds that both know: an older server would save an album as a game. Albums added before the server is updated wait on the phone.
+   - When that set grows, because the app or the server was updated, the app starts over from cursor 0, since earlier replies left those items out.
    - Server applies each change: insert if unknown; if known, **LWW on `updated_at`** (tie-break: larger UUID wins).
    - Server assigns/increments `sync_seq` on every accepted write.
    - Response: `{ cursor, changes: [...] }` — all rows with `sync_seq >` the request cursor, minus the ones the client just sent if unchanged.
 5. Client upserts the returned rows, clears `dirty` on acknowledged ids, stores the new cursor.
-   - A local row that the server neither lists nor sends as a tombstone is unknown to it (new server, restored backup), so the client uploads it. Only a tombstone deletes a game on another device; CSV import writes tombstones for the games it leaves out, and never touches the other kinds.
+   - A local row that the server neither lists nor sends as a tombstone is unknown to it (new server, restored backup), so the client uploads it if it is of a synced kind. Only a tombstone deletes a game on another device; CSV import writes tombstones for the games it leaves out, and never touches the other kinds.
    - `edition`, `manual_price_cents`, `catalog` and `details` missing from a row (not null) mean the app is too old to know them, so the server keeps its own.
    - A row edited while a sync is running keeps the edit and stays `dirty`.
    - A restore on the server (`gamedb restore`) dates every row that changed since the backup just after the version it replaces, and turns games added since into tombstones, so devices take the restored library instead of undoing it.
@@ -174,7 +185,7 @@ All JSON, prefix `/v1`. OpenAPI file at repo root is the contract (`openapi.yaml
 | GET | `/health` | Liveness |
 | POST | `/v1/auth/login` | Password → cookie or token |
 | POST | `/v1/auth/logout` | |
-| GET | `/v1/library` | List (filters: `platform`, `q`) |
+| GET | `/v1/library` | List one library (`kind`, games when missing; filters: `platform`, `q`) |
 | GET | `/v1/library/{id}` | Detail |
 | POST | `/v1/library` | Create |
 | PATCH | `/v1/library/{id}` | Update |

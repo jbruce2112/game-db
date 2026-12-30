@@ -111,7 +111,7 @@ func TestRestoreWinsOverDevices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Games != 3 || res.Saved == "" || res.Damaged != "" {
+	if res.Items != 3 || res.Saved == "" || res.Damaged != "" {
 		t.Errorf("result %+v", res)
 	}
 	st = openStore(t, dir)
@@ -177,7 +177,7 @@ func TestRestoreLostOrDamagedDatabase(t *testing.T) {
 		if err != nil {
 			t.Fatalf("damaged=%v: %v", damaged, err)
 		}
-		if res.Games != 1 || res.Saved != "" || (res.Damaged != "") != damaged {
+		if res.Items != 1 || res.Saved != "" || (res.Damaged != "") != damaged {
 			t.Errorf("damaged=%v: %+v", damaged, res)
 		}
 		st = openStore(t, dir)
@@ -212,7 +212,7 @@ func TestBackupWhileWriting(t *testing.T) {
 	for i := 0; i < 8; i++ {
 		time.Sleep(20 * time.Millisecond)
 		b := mustCreate(t, dir, start.Add(time.Duration(i)*time.Second))
-		n, err := b.Games()
+		n, err := b.Items()
 		if err != nil || n%2 != 0 {
 			t.Errorf("backup %d holds %d games, %v", i, n, err)
 		}

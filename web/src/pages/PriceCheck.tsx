@@ -11,7 +11,7 @@ export default function PriceCheck({ igdb, prices }: { igdb: boolean; prices: bo
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
       <Link to="/" className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← Game Library
+        ← Games
       </Link>
       <h1 className="mt-4 text-2xl font-semibold">Price check</h1>
       <p className="mt-1 text-sm text-[#9aa3b2]">

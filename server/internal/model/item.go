@@ -3,6 +3,7 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -19,9 +20,10 @@ const (
 	KindMovie = "movie"
 )
 
-func ValidKind(s string) bool {
-	return s == KindGame || s == KindMusic || s == KindMovie
-}
+// Kinds lists every library.
+var Kinds = []string{KindGame, KindMusic, KindMovie}
+
+func ValidKind(s string) bool { return slices.Contains(Kinds, s) }
 
 type Item struct {
 	ID string `json:"id"`

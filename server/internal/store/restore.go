@@ -10,8 +10,8 @@ import (
 
 // WinOver prepares a database restored from a backup to replace the one at
 // livePath, which must not be in use. Devices keep whichever row was edited last
-// and upload games the server doesn't know, so without this they would undo the
-// restore at their next sync. Games added since the backup become deleted, and
+// and upload items the server doesn't know, so without this they would undo the
+// restore at their next sync. Items added since the backup become deleted, and
 // signed-in devices stay signed in. Edits a device hasn't synced yet still win.
 func WinOver(ctx context.Context, restored *sql.DB, livePath string) error {
 	if _, err := restored.ExecContext(ctx, `ATTACH DATABASE ? AS live`, livePath); err != nil {

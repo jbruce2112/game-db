@@ -130,3 +130,65 @@ func TestAlbumsStayOutOfGameFeatures(t *testing.T) {
 		t.Fatalf("%+v", games)
 	}
 }
+
+// Albums can be added, listed, exported and imported by hand, and only among albums.
+func TestAddingToOtherLibraries(t *testing.T) {
+	f := newArtworkFixture(t)
+	ctx := context.Background()
+	if _, err := f.h.store.DB.Exec(`DELETE FROM library_items`); err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, path, body string, want int) string {
+		t.Helper()
+		code, b := f.call(method, path, "application/json", []byte(body))
+		if code != want {
+			t.Fatalf("%s %s %s: %d %s", method, path, body, code, b)
+		}
+		return string(b)
+	}
+	if me := call("GET", "/v1/auth/me", "", 200); !strings.Contains(me, `"kinds":["game","music","movie"]`) {
+		t.Fatal(me)
+	}
+
+	const code = "724384960650"
+	call("POST", "/v1/library", `{"title":"Discovery","platform":"CD","completeness":"cib","barcode":"`+code+`"}`, 201)
+	var added map[string]any
+	album := `{"kind":"music","title":"Discovery","platform":"cd","barcode":"` + code + `","igdb_game_id":7,"igdb_platform_id":8,"check_owned":true}`
+	// The game with the same barcode and title doesn't count as owning the album.
+	if err := json.Unmarshal([]byte(call("POST", "/v1/library", album, 201)), &added); err != nil {
+		t.Fatal(err)
+	}
+	if added["kind"] != "music" || added["platform"] != "cd" || added["completeness"] != "unknown" || added["igdb_game_id"] != nil || added["igdb_platform_id"] != nil {
+		t.Fatalf("%v", added)
+	}
+	if b := call("POST", "/v1/library", album, 409); strings.Count(b, `"id"`) != 1 || !strings.Contains(b, added["id"].(string)) {
+		t.Fatal(b)
+	}
+	call("POST", "/v1/library", `{"kind":"book","title":"Dune","platform":"Paper"}`, 400)
+	call("POST", "/v1/library", `{"title":"No completeness","platform":"PC"}`, 400)
+
+	for path, want := range map[string]int{"/v1/library": 1, "/v1/library?kind=game": 1, "/v1/library?kind=music": 1, "/v1/library?kind=movie": 0} {
+		if b := call("GET", path, "", 200); strings.Count(b, `"title"`) != want {
+			t.Errorf("%s: %s", path, b)
+		}
+	}
+	for _, path := range []string{"/v1/library?kind=book", "/v1/library.csv?kind=book"} {
+		call("GET", path, "", 400)
+	}
+	call("POST", "/v1/library/import?kind=book", "title,platform\nDune,Paper\n", 400)
+
+	csv := call("GET", "/v1/library.csv?kind=music", "", 200)
+	if !strings.Contains(csv, added["id"].(string)) || strings.Count(csv, "Discovery") != 1 {
+		t.Fatal(csv)
+	}
+	call("POST", "/v1/library/import?kind=music", "title,format\nHomework,Vinyl\n", 200)
+	games, _ := f.h.store.List(ctx, store.ListFilter{})
+	music, _ := f.h.store.List(ctx, store.ListFilter{Kind: "music"})
+	if len(games) != 1 || games[0].Title != "Discovery" || len(music) != 1 || music[0].Title != "Homework" || music[0].Platform != "Vinyl" {
+		t.Fatalf("%+v %+v", games, music)
+	}
+	// The album's export must not turn into games.
+	if code, b := f.call("POST", "/v1/library/import", "text/csv", []byte(csv)); code != 400 {
+		t.Fatalf("%d %s", code, b)
+	}
+}

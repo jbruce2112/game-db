@@ -12,6 +12,7 @@
 		A10000000000000000000011 /* LibraryCSV.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* LibraryCSV.swift */; };
 		A10000000000000000000015 /* PriceQuote.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* PriceQuote.swift */; };
 		A200000000000000000000A2 /* Artwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000000000000000000A2 /* Artwork.swift */; };
+		A30000000000000000000C10 /* MediaLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C10 /* MediaLibrary.swift */; };
 		A10000000000000000000003 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* Database.swift */; };
 		A10000000000000000000004 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* LibraryStore.swift */; };
 		A10000000000000000000005 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* KeychainStore.swift */; };
@@ -22,6 +23,8 @@
 		A1000000000000000000000A /* AddGameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* AddGameView.swift */; };
 		A10000000000000000000012 /* BarcodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* BarcodeScannerView.swift */; };
 		A1000000000000000000000B /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000B /* SettingsView.swift */; };
+		A30000000000000000000C30 /* LibrarySwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C30 /* LibrarySwitcher.swift */; };
+		A30000000000000000000C20 /* AddItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C20 /* AddItemView.swift */; };
 		A10000000000000000000E01 /* EditionFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000E01 /* EditionFields.swift */; };
 		A1000000000000000000000C /* CoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* CoverView.swift */; };
 		A10000000000000000000013 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* StatsView.swift */; };
@@ -55,6 +58,7 @@
 		B10000000000000000000011 /* LibraryCSV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCSV.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* PriceQuote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceQuote.swift; sourceTree = "<group>"; };
 		B200000000000000000000A2 /* Artwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Artwork.swift; sourceTree = "<group>"; };
+		B30000000000000000000C10 /* MediaLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaLibrary.swift; sourceTree = "<group>"; };
 		B10000000000000000000003 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
 		B10000000000000000000004 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000005 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
@@ -65,6 +69,8 @@
 		B1000000000000000000000A /* AddGameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddGameView.swift; sourceTree = "<group>"; };
 		B10000000000000000000012 /* BarcodeScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeScannerView.swift; sourceTree = "<group>"; };
 		B1000000000000000000000B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B30000000000000000000C30 /* LibrarySwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibrarySwitcher.swift; sourceTree = "<group>"; };
+		B30000000000000000000C20 /* AddItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddItemView.swift; sourceTree = "<group>"; };
 		B10000000000000000000E01 /* EditionFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditionFields.swift; sourceTree = "<group>"; };
 		B1000000000000000000000C /* CoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverView.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
@@ -141,6 +147,7 @@
 				B10000000000000000000014 /* ShelfStats.swift */,
 				B10000000000000000000015 /* PriceQuote.swift */,
 				B200000000000000000000A2 /* Artwork.swift */,
+				B30000000000000000000C10 /* MediaLibrary.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -172,6 +179,8 @@
 				B1000000000000000000000A /* AddGameView.swift */,
 				B10000000000000000000012 /* BarcodeScannerView.swift */,
 				B1000000000000000000000B /* SettingsView.swift */,
+				B30000000000000000000C30 /* LibrarySwitcher.swift */,
+				B30000000000000000000C20 /* AddItemView.swift */,
 				B1000000000000000000000C /* CoverView.swift */,
 				B10000000000000000000E01 /* EditionFields.swift */,
 				B10000000000000000000013 /* StatsView.swift */,
@@ -301,6 +310,7 @@
 				A10000000000000000000011 /* LibraryCSV.swift in Sources */,
 				A10000000000000000000015 /* PriceQuote.swift in Sources */,
 				A200000000000000000000A2 /* Artwork.swift in Sources */,
+				A30000000000000000000C10 /* MediaLibrary.swift in Sources */,
 				A10000000000000000000003 /* Database.swift in Sources */,
 				A10000000000000000000004 /* LibraryStore.swift in Sources */,
 				A10000000000000000000005 /* KeychainStore.swift in Sources */,
@@ -311,6 +321,8 @@
 				A1000000000000000000000A /* AddGameView.swift in Sources */,
 				A10000000000000000000012 /* BarcodeScannerView.swift in Sources */,
 				A1000000000000000000000B /* SettingsView.swift in Sources */,
+				A30000000000000000000C30 /* LibrarySwitcher.swift in Sources */,
+				A30000000000000000000C20 /* AddItemView.swift in Sources */,
 				A1000000000000000000000C /* CoverView.swift in Sources */,
 				A10000000000000000000E01 /* EditionFields.swift in Sources */,
 				A10000000000000000000013 /* StatsView.swift in Sources */,
@@ -389,9 +401,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = GameDB/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Game Library";
+				INFOPLIST_KEY_CFBundleDisplayName = "Media Library";
 				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan the barcode on a game box to add it to your library.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan the barcode on a case to add it to your library.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -420,9 +432,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = GameDB/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Game Library";
+				INFOPLIST_KEY_CFBundleDisplayName = "Media Library";
 				INFOPLIST_KEY_LSRequiresIPhoneOS = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Scan the barcode on a game box to add it to your library.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Scan the barcode on a case to add it to your library.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

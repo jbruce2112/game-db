@@ -8,6 +8,8 @@ import AddGame from "./pages/AddGame";
 import BarcodeReview from "./pages/BarcodeReview";
 import PriceCheck from "./pages/PriceCheck";
 import Stats from "./pages/Stats";
+import AddItem from "./pages/AddItem";
+import { libraries, libraryList, pagePath } from "./libraries";
 
 export default function App() {
   const me = useQuery({
@@ -35,20 +37,32 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <Routes>
-        <Route
-          path="/"
-          element={
-            <Library
-              igdb={!!me.data?.igdb_configured}
-              boxArt={!!me.data?.box_art_configured}
-            />
-          }
-        />
+        {libraryList.map((lib) => (
+          <Route
+            key={lib.kind}
+            path={lib.path}
+            element={
+              <Library
+                key={lib.kind}
+                lib={lib}
+                igdb={!!me.data?.igdb_configured}
+                boxArt={!!me.data?.box_art_configured}
+              />
+            }
+          />
+        ))}
         <Route path="/add" element={<AddGame igdb={!!me.data?.igdb_configured} />} />
         <Route path="/price-check" element={<PriceCheck igdb={!!me.data?.igdb_configured} prices={!!me.data?.prices_configured} />} />
+        {[libraries.music, libraries.movie].map((lib) => (
+          <Route key={lib.kind} path={pagePath(lib, "add")} element={<AddItem key={lib.kind} lib={lib} />} />
+        ))}
+        <Route path="/item/:id" element={<GameDetail />} />
+        {/* Where items were before there were other libraries. */}
         <Route path="/game/:id" element={<GameDetail />} />
         <Route path="/barcode-review" element={<BarcodeReview />} />
-        <Route path="/stats" element={<Stats />} />
+        {libraryList.map((lib) => (
+          <Route key={lib.kind} path={pagePath(lib, "stats")} element={<Stats key={lib.kind} lib={lib} />} />
+        ))}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>

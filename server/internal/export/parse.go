@@ -46,6 +46,12 @@ func ParseLibraryCSV(data []byte) ([]model.Item, error) {
 			return nil, fmt.Errorf("missing title column")
 		}
 	}
+	// Albums and movies have a format, which is stored as the platform.
+	if _, ok := idx["platform"]; !ok {
+		if i, ok := idx["format"]; ok {
+			idx["platform"] = i
+		}
+	}
 	if _, ok := idx["platform"]; !ok {
 		return nil, fmt.Errorf("missing platform column")
 	}
@@ -98,7 +104,7 @@ func ParseLibraryCSV(data []byte) ([]model.Item, error) {
 		items = append(items, item)
 	}
 	if len(items) == 0 {
-		return nil, fmt.Errorf("csv has no game rows")
+		return nil, fmt.Errorf("csv has no rows")
 	}
 	return items, nil
 }

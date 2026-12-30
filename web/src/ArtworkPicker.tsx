@@ -8,7 +8,11 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
   const qc = useQueryClient();
   const file = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
-  useEffect(() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }), []);
+  // Braces, because newer browsers return a promise, which isn't a cleanup function.
+  useEffect(() => {
+    panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+  const isGame = item.kind === "game"; // nothing to search for the others yet
   const [text, setText] = useState(item.title);
   const [query, setQuery] = useState("");
 
@@ -48,17 +52,19 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
   return (
     <section ref={panel} aria-label="Change artwork" className="mt-6 rounded-lg border border-[#2a2e38] p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <form onSubmit={onSearch} className="flex min-w-0 flex-1 basis-full gap-2 sm:basis-0">
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            aria-label="Search artwork by title"
-            className="w-full min-w-0 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef] outline-none focus:border-[#e2b14a]"
-          />
-          <button type="submit" className={buttonCls}>
-            Search
-          </button>
-        </form>
+        {isGame && (
+          <form onSubmit={onSearch} className="flex min-w-0 flex-1 basis-full gap-2 sm:basis-0">
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              aria-label="Search artwork by title"
+              className="w-full min-w-0 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef] outline-none focus:border-[#e2b14a]"
+            />
+            <button type="submit" className={buttonCls}>
+              Search
+            </button>
+          </form>
+        )}
         <button type="button" className={buttonCls} disabled={change.isPending} onClick={() => file.current?.click()}>
           Upload a picture
         </button>
@@ -80,7 +86,7 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
             disabled={change.isPending}
             onClick={() => change.mutate(() => api.resetArtwork(item.id))}
           >
-            Use automatic art
+            {isGame ? "Use automatic art" : "Remove the picture"}
           </button>
         )}
         <button type="button" className={buttonCls} onClick={onClose}>
@@ -90,13 +96,13 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
 
       {error && <p className="mt-3 text-sm text-red-400">{error.message}</p>}
       {change.isPending && <p className="mt-3 text-sm text-[#9aa3b2]">Saving…</p>}
-      {art.isLoading && <p className="mt-3 text-sm text-[#9aa3b2]">Looking for artwork…</p>}
+      {isGame && art.isLoading && <p className="mt-3 text-sm text-[#9aa3b2]">Looking for artwork…</p>}
       {art.data?.building && (
         <p className="mt-3 text-sm text-[#9aa3b2]">
           The server is downloading the box art list for the first time. This takes a few minutes.
         </p>
       )}
-      {art.data && !art.data.building && options.length === 0 && (
+      {isGame && art.data && !art.data.building && options.length === 0 && (
         <p className="mt-3 text-sm text-[#9aa3b2]">
           Nothing found for this title on {item.platform}. Try a shorter title, or upload a picture.
         </p>

@@ -26,6 +26,7 @@ import (
 	"game-db/internal/ebay"
 	"game-db/internal/igdb"
 	"game-db/internal/launchbox"
+	"game-db/internal/model"
 	"game-db/internal/pricecharting"
 	"game-db/internal/store"
 	"game-db/internal/tgdb"
@@ -169,7 +170,8 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) me(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]bool{
+	writeJSON(w, http.StatusOK, map[string]any{
+		"kinds":                    model.Kinds,
 		"igdb_configured":          h.cfg.IGDBConfigured(),
 		"pricecharting_configured": h.cfg.PriceChartingConfigured(),
 		"ebay_configured":          h.cfg.EbayConfigured(),

@@ -2,12 +2,9 @@ import Foundation
 import GRDB
 
 struct LibraryItem: Identifiable, Equatable, Hashable {
-    /// The libraries this version of the app can show. The server sends only these.
-    static let kinds = ["game"]
-
     var id: String
     /// Which library the item is in; fixed when it is added.
-    var kind: String = "game"
+    var kind: String = MediaLibrary.game.rawValue
     var title: String
     var platform: String
     var igdbPlatformId: Int64?
@@ -29,10 +26,11 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
     var dirty: Bool
     var value: PriceQuote?
 
-    static func newLocal(title: String, platform: String, region: String?, completeness: String, notes: String, barcode: String? = nil, edition: String = "") -> LibraryItem {
+    static func newLocal(title: String, platform: String, region: String?, completeness: String, notes: String, barcode: String? = nil, edition: String = "", library: MediaLibrary = .game) -> LibraryItem {
         let now = Self.now()
         return LibraryItem(
             id: UUID().uuidString.lowercased(),
+            kind: library.rawValue,
             title: title,
             platform: platform,
             igdbPlatformId: nil,
@@ -53,6 +51,8 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
             value: nil
         )
     }
+
+    var library: MediaLibrary { MediaLibrary(rawValue: kind) ?? .game }
 
     static func now() -> String {
         RFC3339.string(Date())
@@ -83,6 +83,7 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
     /// Whether another copy is the same thing: the same barcode, or the same
     /// game, platform, edition, and region. A copy without a region may be.
     func isSameCopy(as other: LibraryItem) -> Bool {
+        guard kind == other.kind else { return false }
         if let code = barcode, !code.isEmpty, Self.barcodeKey(code) == Self.barcodeKey(other.barcode ?? "") { return true }
         let sameGame = Self.nameKey(title) == Self.nameKey(other.title) || (igdbGameId != nil && igdbGameId == other.igdbGameId)
         return sameGame
@@ -206,9 +207,9 @@ extension LibraryItem: Codable {
 extension LibraryItem: FetchableRecord, PersistableRecord {
     static let databaseTableName = "library_items"
 
-    /// Makes room for a CSV of games. Other libraries aren't in it, so they stay.
-    static func deleteGames(_ db: Database) throws {
-        try db.execute(sql: "DELETE FROM library_items WHERE kind = 'game'")
+    /// Makes room for a CSV of one library. The others aren't in it, so they stay.
+    static func deleteAll(in library: MediaLibrary, _ db: Database) throws {
+        try db.execute(sql: "DELETE FROM library_items WHERE kind = ?", arguments: [library.rawValue])
     }
 
     init(row: Row) {

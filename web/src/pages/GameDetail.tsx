@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArtworkPicker } from "../ArtworkPicker";
 import { CoverImage } from "../CoverImage";
 import { api, formatAdded, formatUSD, parseUSD } from "../api";
+import { libraries } from "../libraries";
 import { EditionInput, VersionPicker, regionNames, useVersions } from "../versions";
 import type { Completeness, LibraryItem, Region } from "../types";
 
@@ -74,15 +75,15 @@ export default function GameDetail() {
     onSuccess: async (updated) => {
       qc.setQueryData<LibraryItem>(["game", id], (old) => ({ ...updated, value: updated.value ?? old?.value }));
       await qc.invalidateQueries({ queryKey: ["library"] });
-      nav("/");
+      nav(libraries[updated.kind].path);
     },
   });
 
   const del = useMutation({
     mutationFn: () => api.remove(id!),
-    onSuccess: async () => {
+    onSuccess: async (updated) => {
       await qc.invalidateQueries({ queryKey: ["library"] });
-      nav("/");
+      nav(libraries[updated.kind].path);
     },
   });
 
@@ -95,10 +96,13 @@ export default function GameDetail() {
     save.mutate();
   }
 
+  const lib = libraries[q.data.kind];
+  const isGame = lib.kind === "game";
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
-      <Link to="/" className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← Game Library
+      <Link to={lib.path} className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
+        ← {lib.name}
       </Link>
       <div className="mt-6 grid gap-8 sm:grid-cols-[minmax(0,220px)_1fr]">
         <div>
@@ -109,18 +113,18 @@ export default function GameDetail() {
             onClick={() => setChangingArt((open) => !open)}
             className="mt-2 text-sm text-[#e2b14a] hover:underline"
           >
-            Change artwork
+            {isGame ? "Change artwork" : q.data.cover_id ? "Change picture" : "Add a picture"}
           </button>
         </div>
         <form onSubmit={onSave} onChange={() => setTouched(true)} className="space-y-3">
           <Field label="Title">
             <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
           </Field>
-          <Field label="Platform">
+          <Field label={lib.format}>
             <input value={platform} onChange={(e) => setPlatform(e.target.value)} className={inputCls} />
           </Field>
           <Field label="Edition">
-            <EditionInput value={edition} onChange={setEdition} className={inputCls} />
+            <EditionInput value={edition} onChange={setEdition} className={inputCls} suggestions={lib.editions} />
           </Field>
           <VersionPicker
             versions={versions.data?.versions ?? []}
@@ -140,18 +144,20 @@ export default function GameDetail() {
               ))}
             </select>
           </Field>
-          <Field label="Completeness">
-            <select
-              value={completeness}
-              onChange={(e) => setCompleteness(e.target.value as Completeness)}
-              className={inputCls}
-            >
-              <option value="unknown">Unknown</option>
-              <option value="loose">Loose</option>
-              <option value="cib">CIB</option>
-              <option value="new">New / sealed</option>
-            </select>
-          </Field>
+          {isGame && (
+            <Field label="Completeness">
+              <select
+                value={completeness}
+                onChange={(e) => setCompleteness(e.target.value as Completeness)}
+                className={inputCls}
+              >
+                <option value="unknown">Unknown</option>
+                <option value="loose">Loose</option>
+                <option value="cib">CIB</option>
+                <option value="new">New / sealed</option>
+              </select>
+            </Field>
+          )}
           <Field label="Barcode">
             <input value={barcode} onChange={(e) => setBarcode(e.target.value)} inputMode="numeric" className={inputCls} />
           </Field>
@@ -160,7 +166,7 @@ export default function GameDetail() {
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               inputMode="decimal"
-              placeholder="Leave blank to use the market price"
+              placeholder={isGame ? "Leave blank to use the market price" : "What it is worth to you"}
               className={inputCls}
             />
             {priceCents === undefined && (
@@ -233,12 +239,14 @@ export default function GameDetail() {
             >
               Delete
             </button>
-            <Link
-              to={`/add?version_of=${q.data.id}`}
-              className="rounded-lg border border-[#2a2e38] px-4 py-2 text-sm text-[#9aa3b2] hover:border-[#e2b14a]"
-            >
-              Add another version
-            </Link>
+            {isGame && (
+              <Link
+                to={`/add?version_of=${q.data.id}`}
+                className="rounded-lg border border-[#2a2e38] px-4 py-2 text-sm text-[#9aa3b2] hover:border-[#e2b14a]"
+              >
+                Add another version
+              </Link>
+            )}
           </div>
         </form>
       </div>

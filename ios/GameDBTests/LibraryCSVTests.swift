@@ -22,6 +22,13 @@ final class LibraryCSVTests: XCTestCase {
         XCTAssertEqual(back[0].gameKey, back[1].gameKey)
     }
 
+    func testAlbumsCanUseAFormatColumn() throws {
+        let items = try LibraryCSV.parse("title,format\nDiscovery,CD\n", library: .music)
+        XCTAssertEqual(items.map(\.platform), ["CD"])
+        XCTAssertEqual(items.map(\.library), [.music])
+        XCTAssertEqual(try LibraryCSV.fileURL(from: items, library: .music).lastPathComponent.prefix(6), "music-")
+    }
+
     func testAddedLabelKeepsUTCCalendarDay() {
         XCTAssertEqual(RFC3339.addedLabel("2026-08-29T00:00:00Z"), "Aug 29, 2026")
     }

@@ -9,6 +9,17 @@ final class LibraryStore {
     var items: [LibraryItem] = []
     var query: String = ""
     var platformFilter: String = ""
+    /// The library on screen.
+    var library: MediaLibrary = MediaLibrary(rawValue: UserDefaults.standard.string(forKey: "library") ?? "") ?? .game {
+        didSet {
+            guard library != oldValue else { return }
+            UserDefaults.standard.set(library.rawValue, forKey: "library")
+            platformFilter = ""
+            query = ""
+        }
+    }
+    /// What the paired server supported at the last sync.
+    private var serverKinds: [String] = UserDefaults.standard.stringArray(forKey: "serverKinds") ?? [MediaLibrary.game.rawValue]
     var sort: String = LibraryStore.loadSort() {
         didSet { UserDefaults.standard.set(sort, forKey: "librarySort") }
     }
@@ -36,7 +47,7 @@ final class LibraryStore {
     @ObservationIgnored private var coverTask: Task<Void, Never>?
 
     var filtered: [LibraryItem] {
-        var list = items.filter { ($0.deletedAt ?? "").isEmpty }
+        var list = shelf
         if !query.isEmpty {
             list = list.filter { "\($0.title) \($0.edition ?? "")".localizedCaseInsensitiveContains(query) }
         }
@@ -59,17 +70,29 @@ final class LibraryStore {
         platformCounts.map(\.name)
     }
 
-    var shelfCount: Int {
-        items.reduce(0) { $0 + (($1.deletedAt ?? "").isEmpty ? 1 : 0) }
+    /// Everything in the library on screen.
+    var shelf: [LibraryItem] {
+        items.filter { $0.kind == library.rawValue && ($0.deletedAt ?? "").isEmpty }
+    }
+
+    var shelfCount: Int { shelf.count }
+
+    /// The libraries to offer. One that a paired server doesn't know yet is left
+    /// out, unless it already has something in it.
+    var libraries: [MediaLibrary] {
+        MediaLibrary.allCases.filter { lib in
+            !isPaired || serverKinds.contains(lib.rawValue)
+                || items.contains { $0.kind == lib.rawValue && ($0.deletedAt ?? "").isEmpty }
+        }
     }
 
     var stats: ShelfStats {
-        ShelfStats(items: items, quotes: quotes)
+        ShelfStats(items: shelf, quotes: quotes)
     }
 
     var platformCounts: [(name: String, count: Int)] {
         var map: [String: Int] = [:]
-        for item in items where (item.deletedAt ?? "").isEmpty {
+        for item in shelf {
             map[item.platform, default: 0] += 1
         }
         return map.keys.sorted().map { (name: $0, count: map[$0] ?? 0) }
@@ -95,6 +118,7 @@ final class LibraryStore {
         do {
             db = try AppDatabase.open()
             try reload()
+            if !libraries.contains(library) { library = .game }
             if let token = KeychainStore.token(), let url = URL(string: serverURL), !serverURL.isEmpty {
                 api.configure(baseURL: url, token: token)
                 await runSync()
@@ -145,11 +169,17 @@ final class LibraryStore {
 
     func importCSV(_ data: Data) async {
         errorMessage = nil
+        let library = library
         do {
-            if isPaired {
-                _ = try await api.importCSV(data)
+            // An older server would replace the games with it.
+            var onServer = isPaired
+            if onServer, library != .game {
+                onServer = try await api.me().kinds.contains(library.rawValue)
+            }
+            if onServer {
+                _ = try await api.importCSV(data, library: library)
                 try await db.write { db in
-                    try LibraryItem.deleteGames(db)
+                    try LibraryItem.deleteAll(in: library, db)
                     try db.execute(sql: "DELETE FROM meta")
                 }
                 coverCache.removeAll()
@@ -159,11 +189,12 @@ final class LibraryStore {
                     errorMessage = "CSV must be UTF-8"
                     return
                 }
-                let parsed = try LibraryCSV.parse(text)
+                let parsed = try LibraryCSV.parse(text, library: library)
                 try await db.write { db in
-                    try LibraryItem.deleteGames(db)
+                    try LibraryItem.deleteAll(in: library, db)
                     try db.execute(sql: "DELETE FROM meta")
                     for item in parsed {
+                        if try item.exists(db) { throw LibraryCSV.CSVError.otherLibrary }
                         try item.insert(db)
                     }
                 }
@@ -246,6 +277,7 @@ final class LibraryStore {
         igdbConfigured = false
         pricechartingConfigured = false
         boxArtConfigured = false
+        setServerKinds([MediaLibrary.game.rawValue])
         syncMessage = "Local only"
     }
 
@@ -280,12 +312,14 @@ final class LibraryStore {
             igdbConfigured = result.igdbConfigured
             pricechartingConfigured = result.pricechartingConfigured
             boxArtConfigured = result.boxArtConfigured
+            setServerKinds(result.kinds)
             online = true
             lastSync = Date()
             UserDefaults.standard.set(lastSync, forKey: "lastSync")
             syncMessage = "Synced"
             await savePrices(result.library)
             try reload()
+            if !libraries.contains(library) { library = .game }
             downloadCovers()
         } catch APIError.unauthorized {
             KeychainStore.deleteToken()
@@ -296,6 +330,11 @@ final class LibraryStore {
             online = false
             syncMessage = "Offline"
         }
+    }
+
+    private func setServerKinds(_ kinds: [String]) {
+        serverKinds = kinds
+        UserDefaults.standard.set(kinds, forKey: "serverKinds")
     }
 
     func cachedCoverImage(for coverId: String?) -> UIImage? {
@@ -337,7 +376,7 @@ final class LibraryStore {
     }
 
     func displayCover(for item: LibraryItem) async -> UIImage? {
-        if coverArt == .box {
+        if coverArt == .box, item.library == .game {
             if let img = await coverImage(for: item.boxCoverId) {
                 return img
             }

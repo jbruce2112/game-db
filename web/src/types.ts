@@ -1,9 +1,13 @@
 export type Completeness = "unknown" | "loose" | "cib" | "new";
+export type Kind = "game" | "music" | "movie";
 export type Region = "us" | "eu" | "jp" | "au" | "other";
 
 export type LibraryItem = {
   id: string;
+  /** Which library it is in. */
+  kind: Kind;
   title: string;
+  /** The format, such as "CD", for music and movies. */
   platform: string;
   igdb_platform_id: number | null;
   region: Region | null;

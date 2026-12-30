@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+import { libraries } from "./libraries";
 import type { GameVersion, LibraryItem, OwnedCopy, Region } from "./types";
 
 export const regionNames: Record<Region, string> = {
@@ -10,24 +11,6 @@ export const regionNames: Record<Region, string> = {
   au: "AU",
   other: "Other",
 };
-
-/** Editions to suggest while typing; anything else can be entered too. */
-const commonEditions = [
-  "Collector's Edition",
-  "Limited Edition",
-  "Special Edition",
-  "Deluxe Edition",
-  "Game of the Year Edition",
-  "Launch Edition",
-  "Steelbook",
-  "Foil cover",
-  "Greatest Hits",
-  "PlayStation Hits",
-  "Platinum",
-  "Platinum Hits",
-  "Player's Choice",
-  "Nintendo Selects",
-];
 
 /** "Game of the Year Edition · EU / UK", or "" for a plain copy without a region. */
 export function versionLabel(item: { edition?: string | null; region?: string | null }, showRegion = true): string {
@@ -88,10 +71,13 @@ export function EditionInput({
   value,
   onChange,
   className,
+  suggestions = libraries.game.editions,
 }: {
   value: string;
   onChange: (value: string) => void;
   className: string;
+  /** Offered while typing; anything else can be entered too. */
+  suggestions?: string[];
 }) {
   const id = useId();
   return (
@@ -105,7 +91,7 @@ export function EditionInput({
         className={className}
       />
       <datalist id={id}>
-        {commonEditions.map((e) => (
+        {suggestions.map((e) => (
           <option key={e} value={e} />
         ))}
       </datalist>

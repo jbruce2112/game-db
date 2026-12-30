@@ -29,7 +29,7 @@ struct GameDetailView: View {
                         CoverView(item: item)
                             .frame(maxWidth: 220, maxHeight: 360)
                         if store.isPaired {
-                            Button("Change artwork") { changingArtwork = true }
+                            Button(item.library == .game ? "Change artwork" : (item.coverId ?? "").isEmpty ? "Add a picture" : "Change picture") { changingArtwork = true }
                                 .buttonStyle(.borderless)
                         }
                     }
@@ -38,18 +38,24 @@ struct GameDetailView: View {
                 }
                 Section("Details") {
                     TextField("Title", text: $title)
-                    TextField("Platform", text: $platform)
-                    EditionFields(edition: $edition, versions: $versions, gameId: item.igdbGameId, platformId: item.igdbPlatformId)
+                    if item.library == .game {
+                        TextField("Platform", text: $platform)
+                    } else {
+                        FormatField(format: $platform, library: item.library)
+                    }
+                    EditionFields(edition: $edition, versions: $versions, gameId: item.igdbGameId, platformId: item.igdbPlatformId, library: item.library)
                     RegionPicker(region: $region)
-                    Picker("Completeness", selection: $completeness) {
-                        Text("Unknown").tag("unknown")
-                        Text("Loose").tag("loose")
-                        Text("CIB").tag("cib")
-                        Text("New / sealed").tag("new")
+                    if item.library == .game {
+                        Picker("Completeness", selection: $completeness) {
+                            Text("Unknown").tag("unknown")
+                            Text("Loose").tag("loose")
+                            Text("CIB").tag("cib")
+                            Text("New / sealed").tag("new")
+                        }
                     }
                     TextField("Barcode", text: $barcode)
                         .keyboardType(.numberPad)
-                    TextField("My price (blank uses market price)", text: $price)
+                    TextField(item.library == .game ? "My price (blank uses market price)" : "My price", text: $price)
                         .keyboardType(.decimalPad)
                     if !priceIsValid {
                         Text("Enter an amount like 24.99.")
@@ -80,7 +86,9 @@ struct GameDetailView: View {
                 Section {
                     Button("Save") { save(item) }
                         .disabled(!priceIsValid)
-                    Button("Add another version") { addingVersion = true }
+                    if item.library == .game {
+                        Button("Add another version") { addingVersion = true }
+                    }
                     Button("Delete", role: .destructive) {
                         try? store.delete(item)
                         dismiss()
@@ -90,7 +98,7 @@ struct GameDetailView: View {
                 Text("Not found")
             }
         }
-        .navigationTitle("Game")
+        .navigationTitle(item?.library.itemTitle ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { load() }
         .sheet(isPresented: $addingVersion) {
