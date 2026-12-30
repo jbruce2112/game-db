@@ -40,7 +40,7 @@ export async function addCopy(body: Record<string, unknown>): Promise<LibraryIte
  * Gives each platform one name, the most used one, where copies spell it with other
  * capitals, spacing, or punctuation.
  */
-export function unifyPlatforms(items: LibraryItem[]): LibraryItem[] {
+export function unifyPlatforms<T extends { platform: string }>(items: T[]): T[] {
   const key = (name: string) => name.toLowerCase().replace(/[\s\p{P}]+/gu, "");
   const counts = new Map<string, number>();
   for (const { platform } of items) counts.set(platform, (counts.get(platform) ?? 0) + 1);

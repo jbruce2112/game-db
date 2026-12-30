@@ -152,6 +152,14 @@ The web page "Barcode fixes" compares games already in the library with what pro
 - The lookups for the whole library are off until started on that page. They run at 4 a minute and 80 a day, because UPCitemdb allows 6 and 100 without a key and scanning shares that. Go-UPC isn't used here or for scans, because its terms don't allow automated tools.
 - `barcode_checks` keeps the answers, also when the cache is cleared. Codes no catalog lists are tried again after 90 days. `barcode_dismissals` keeps what was turned down.
 
+### Missing regions
+
+Games without a region can be filled in many at once, on the web page "Missing regions" and on the iPhone under Stats > Region.
+
+- A region is guessed from the barcode's number, or on the web from a shop listing that is already saved. Nothing is looked up for it, and nothing changes until it is saved. The other games get one picked by hand, for a whole platform at a time if wanted.
+- A region that is already set is never replaced. Regions of any kind can be listed with the library's region filter.
+- Box art and prices already use the region that the barcode points to, so accepting that guess fetches neither again. Another region does, in the background.
+
 ## Sync protocol
 
 Single-user, few devices, rare concurrent edits → **state-based last-write-wins**, not CRDTs.
@@ -200,7 +208,9 @@ All JSON, prefix `/v1`. OpenAPI file at repo root is the contract (`openapi.yaml
 | GET | `/health` | Liveness |
 | POST | `/v1/auth/login` | Password → cookie or token |
 | POST | `/v1/auth/logout` | |
-| GET | `/v1/library` | List one library (`kind`, games when missing; filters: `platform`, `q`) |
+| GET | `/v1/library` | List one library (`kind`, games when missing; filters: `platform`, `region`, `q`) |
+| GET | `/v1/library/missing-regions` | Games without a region, with a guess |
+| POST | `/v1/library/missing-regions` | Set the region of many games |
 | GET | `/v1/library/{id}` | Detail |
 | POST | `/v1/library` | Create |
 | PATCH | `/v1/library/{id}` | Update |

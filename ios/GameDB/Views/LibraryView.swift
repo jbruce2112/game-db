@@ -6,6 +6,7 @@ struct LibraryView: View {
     @Binding var path: [LibraryItem]
     @State private var showAdd = false
     @State private var showPriceCheck = false
+    @State private var fillingRegions = false
     @State private var pendingDelete: LibraryItem?
 
     var body: some View {
@@ -17,10 +18,15 @@ struct LibraryView: View {
                 } else {
                     ScrollView {
                         summary(shown)
+                        if store.regionFilter == "", store.library == .game {
+                            Button("Fill in missing regions", systemImage: "globe") { fillingRegions = true }
+                                .buttonStyle(.bordered)
+                                .padding(.bottom, 8)
+                        }
                         grid(shown)
                     }
                     // Another platform or order starts at the top.
-                    .id([store.library.rawValue, store.platformFilter, store.order])
+                    .id([store.library.rawValue, store.platformFilter, store.regionFilter ?? "all", store.order])
                     .refreshable { await store.runSync() }
                 }
             }
@@ -66,6 +72,7 @@ struct LibraryView: View {
             }
         }
         .sheet(isPresented: $showPriceCheck) { PriceCheckView() }
+        .sheet(isPresented: $fillingRegions) { MissingRegionsView() }
     }
 
     /// How many there are, what they are worth, and the order they are in.
@@ -82,6 +89,7 @@ struct LibraryView: View {
                     .accessibilityLabel("Server not reachable")
             }
             Spacer()
+            regionMenu
             Menu {
                 Picker("Sort", selection: $store.order) {
                     if store.library == .music { Text("Artist").tag("artist") }
@@ -99,6 +107,34 @@ struct LibraryView: View {
         }
         .font(.subheadline)
         .padding(.horizontal)
+    }
+
+    /// Picks a region to show. Hidden while everything has the same one.
+    @ViewBuilder
+    private var regionMenu: some View {
+        @Bindable var store = store
+        let counts = store.regionCounts
+        if counts.count > 1 || store.regionFilter != nil {
+            Menu {
+                Picker("Region", selection: $store.regionFilter) {
+                    Text("All regions").tag(String?.none)
+                    ForEach((LibraryItem.regions + [""]).filter { counts[$0] != nil || $0 == store.regionFilter }, id: \.self) { code in
+                        Text("\(regionTitle(code)) (\(counts[code] ?? 0))").tag(String?.some(code))
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(store.regionFilter.map(regionTitle) ?? "Region")
+                    Image(systemName: "globe").font(.caption)
+                }
+                .padding(.vertical, 6)
+            }
+            .accessibilityLabel("Region")
+        }
+    }
+
+    private func regionTitle(_ code: String) -> String {
+        code.isEmpty ? "No region" : LibraryItem.regionName(code)
     }
 
     private func grid(_ shown: [LibraryItem]) -> some View {
@@ -127,7 +163,23 @@ struct LibraryView: View {
         .padding(.bottom, 24)
     }
 
+    @ViewBuilder
     private var empty: some View {
+        if let region = store.regionFilter {
+            ContentUnavailableView {
+                Label("No \(store.library.items) here", systemImage: "square.stack")
+            } description: {
+                Text("Showing only: \(regionTitle(region)).")
+            } actions: {
+                Button("Show all regions") { store.regionFilter = nil }
+            }
+            .frame(maxHeight: .infinity)
+        } else {
+            nothing
+        }
+    }
+
+    private var nothing: some View {
         ContentUnavailableView(
             store.platformFilter.isEmpty ? "Nothing on the shelf yet" : "No \(store.library.items) left here",
             systemImage: "square.stack",

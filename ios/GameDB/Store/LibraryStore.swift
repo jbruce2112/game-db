@@ -8,12 +8,15 @@ import UIKit
 final class LibraryStore {
     var items: [LibraryItem] = []
     var platformFilter: String = ""
+    /// A region to show, "" for items without one, or nil for all.
+    var regionFilter: String?
     /// The library on screen.
     var library: MediaLibrary = MediaLibrary(rawValue: UserDefaults.standard.string(forKey: "library") ?? "") ?? .game {
         didSet {
             guard library != oldValue else { return }
             UserDefaults.standard.set(library.rawValue, forKey: "library")
             platformFilter = ""
+            regionFilter = nil
         }
     }
     /// What the paired server supported at the last sync.
@@ -63,6 +66,9 @@ final class LibraryStore {
         var list = shelf
         if !platformFilter.isEmpty {
             list = list.filter { $0.platform == platformFilter }
+        }
+        if let regionFilter {
+            list = list.filter { ($0.region ?? "") == regionFilter }
         }
         if order == "added" {
             list.sort { $0.createdAt > $1.createdAt }
@@ -137,6 +143,16 @@ final class LibraryStore {
         return map.keys.sorted().map { (name: $0, count: map[$0] ?? 0) }
     }
 
+    /// How many items on screen's shelf each region has, "" being those without one.
+    var regionCounts: [String: Int] {
+        Dictionary(grouping: shelf) { $0.region ?? "" }.mapValues(\.count)
+    }
+
+    var gamesWithoutRegion: [LibraryItem] {
+        shelf(of: .game).filter { ($0.region ?? "").isEmpty }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
     func valueCents(of list: [LibraryItem]) -> Int? {
         var sum = 0
         var n = 0
@@ -205,6 +221,28 @@ final class LibraryStore {
         }
         try reload()
         Task { await runSync() }
+    }
+
+    /// Sets regions by item id. Games that have one by now keep it.
+    func fillRegions(_ regions: [String: String]) throws {
+        let changed = Self.fillingRegions(regions, in: items)
+        guard !changed.isEmpty else { return }
+        try db.write { db in
+            for item in changed { try item.save(db) }
+        }
+        try reload()
+        Task { await runSync() }
+    }
+
+    /// The items that `regions` changes, ready to save.
+    nonisolated static func fillingRegions(_ regions: [String: String], in items: [LibraryItem]) -> [LibraryItem] {
+        items.compactMap { item in
+            guard let region = regions[item.id], LibraryItem.regions.contains(region),
+                  (item.region ?? "").isEmpty, (item.deletedAt ?? "").isEmpty else { return nil }
+            var copy = item.touching()
+            copy.region = region
+            return copy
+        }
     }
 
     func add(_ item: LibraryItem) throws {

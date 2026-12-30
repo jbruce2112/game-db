@@ -3,6 +3,8 @@ import Foundation
 struct ShelfRow: Equatable {
     var name: String
     var count: Int
+    /// The region a row counts, "" for items without one.
+    var code: String = ""
 }
 
 struct ShelfValueRow: Equatable {
@@ -94,7 +96,7 @@ struct ShelfStats: Equatable {
         let regionLabels = ["us": "USA", "eu": "Europe", "jp": "Japan", "au": "Australia", "other": "Other", "": "Unset"]
         regions = regionOrder.compactMap { key in
             guard let n = region[key], n > 0 else { return nil }
-            return ShelfRow(name: regionLabels[key] ?? key, count: n)
+            return ShelfRow(name: regionLabels[key] ?? key, count: n, code: key)
         }
         let completeOrder = ["cib", "loose", "new", "unknown"]
         let completeLabels = ["cib": "CIB", "loose": "Loose", "new": "New", "unknown": "Unknown"]

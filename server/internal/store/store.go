@@ -101,9 +101,13 @@ func (s *Store) DeleteToken(ctx context.Context, token string) error {
 	return err
 }
 
+// RegionUnset lists the items that have no region.
+const RegionUnset = "unset"
+
 type ListFilter struct {
 	Kind     string // empty means games
 	Platform string
+	Region   string // RegionUnset for those without one
 	Query    string
 	Sort     string
 }
@@ -114,6 +118,12 @@ func (s *Store) List(ctx context.Context, f ListFilter) ([]model.Item, error) {
 	if f.Platform != "" {
 		q += ` AND platform = ?`
 		args = append(args, f.Platform)
+	}
+	if f.Region == RegionUnset {
+		q += ` AND COALESCE(region, '') = ''`
+	} else if f.Region != "" {
+		q += ` AND region = ?`
+		args = append(args, f.Region)
 	}
 	if f.Query != "" {
 		like := "%" + strings.ToLower(f.Query) + "%"
@@ -826,7 +836,10 @@ func updateItem(ctx context.Context, tx *sql.Tx, item model.Item) error {
 		nullTime(item.DeletedAt), item.SyncSeq,
 		nullStrPtr(item.Catalog), nullStrPtr(item.CatalogID), nullStr(string(item.Details)), item.ID,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	return keepQuote(ctx, tx, item)
 }
 
 func kindOrGame(kind string) string {

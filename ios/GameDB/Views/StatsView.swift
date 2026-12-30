@@ -5,10 +5,13 @@ struct StatsView: View {
     @Environment(LibraryStore.self) private var store
     /// Shows a platform's items in the library.
     var openPlatform: (String) -> Void
+    /// Shows a region's items in the library, "" for those without one.
+    var openRegion: (String) -> Void
 
     @State private var yearPlatform = ""
     @State private var cumulativePlatform = ""
     @State private var showAllPlatforms = false
+    @State private var fillingRegions = false
 
     private static let platformRows = 6
 
@@ -30,7 +33,7 @@ struct StatsView: View {
                         platforms(stats)
                         yearCharts(stats)
                         prices(stats, library)
-                        Section("Region") { bars(stats.regions, total: stats.total) }
+                        regions(stats, library)
                         if library == .game {
                             Section("Completeness") { bars(stats.completeness, total: stats.total) }
                         }
@@ -46,6 +49,7 @@ struct StatsView: View {
             .libraryTitle(store)
             .navigationDestination(for: ShelfPriceRow.self) { GameDetailView(itemID: $0.id) }
         }
+        .sheet(isPresented: $fillingRegions) { MissingRegionsView() }
         .onChange(of: store.library) {
             yearPlatform = ""
             cumulativePlatform = ""
@@ -90,17 +94,7 @@ struct StatsView: View {
         let most = stats.platforms.first?.count ?? 0
         return Section("By \(store.library.formatLabel.lowercased())") {
             ForEach(rows, id: \.name) { row in
-                Button { openPlatform(row.name) } label: {
-                    HStack {
-                        StatBar(name: row.name, value: "\(row.count)", share: ShelfStats.percent(row.count, of: stats.total), length: fraction(row.count, most))
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Shows them in your library")
+                link(row, total: stats.total, most: most) { openPlatform(row.name) }
             }
             if stats.platforms.count > Self.platformRows {
                 Button(showAllPlatforms ? "Show fewer" : "Show all \(stats.platforms.count)") {
@@ -108,6 +102,34 @@ struct StatsView: View {
                 }
             }
         }
+    }
+
+    private func regions(_ stats: ShelfStats, _ library: MediaLibrary) -> some View {
+        let most = stats.regions.map(\.count).max() ?? 0
+        let missing = stats.regions.first { $0.code.isEmpty }?.count ?? 0
+        return Section("Region") {
+            ForEach(stats.regions, id: \.code) { row in
+                link(row, total: stats.total, most: most) { openRegion(row.code) }
+            }
+            if library == .game, missing > 0 {
+                Button("Fill in \(missing) missing \(missing == 1 ? "region" : "regions")") { fillingRegions = true }
+            }
+        }
+    }
+
+    /// A bar that opens what it counts in the library.
+    private func link(_ row: ShelfRow, total: Int, most: Int, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            HStack {
+                StatBar(name: row.name, value: "\(row.count)", share: ShelfStats.percent(row.count, of: total), length: fraction(row.count, most))
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows them in your library")
     }
 
     private func bars(_ rows: [ShelfRow], total: Int) -> some View {

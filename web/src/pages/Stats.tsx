@@ -135,7 +135,11 @@ export default function Stats({ lib: info }: { lib: LibraryInfo }) {
           )}
 
           <Section title={info.formats} rows={stats.platforms} total={stats.total} />
-          <Section title="Region" rows={stats.regions} total={stats.total} />
+          <Section
+            title="Region"
+            rows={stats.regions.map((r) => ({ ...r, to: `${info.path}?region=${r.key}` }))}
+            total={stats.total}
+          />
           {isGames && <Section title="Completeness" rows={stats.completeness} total={stats.total} />}
         </div>
       )}
@@ -314,7 +318,8 @@ function Section({
   total,
 }: {
   title: string;
-  rows: { name: string; count: number }[];
+  /** With `to`, the name links to the items it counts. */
+  rows: { name: string; count: number; to?: string }[];
   total: number;
 }) {
   return (
@@ -324,7 +329,13 @@ function Section({
         {rows.map((row) => (
           <li key={row.name}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="truncate">{row.name}</span>
+              {row.to ? (
+                <Link to={row.to} className="truncate underline decoration-[#2a2e38] underline-offset-4 hover:text-[#e2b14a]">
+                  {row.name}
+                </Link>
+              ) : (
+                <span className="truncate">{row.name}</span>
+              )}
               <span className="shrink-0 tabular-nums text-[#9aa3b2]">
                 {row.count}
                 <span className="ml-2 text-xs">{pct(row.count, total)}</span>
@@ -456,7 +467,7 @@ export function buildStats(items: LibraryItem[]) {
     platforms: platforms.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     regions: regionOrder
       .filter((k) => regionMap.has(k))
-      .map((k) => ({ name: k ? regionLabels[k] : "Unset", count: regionMap.get(k) ?? 0 })),
+      .map((k) => ({ key: k || "unset", name: k ? regionLabels[k] : "Unset", count: regionMap.get(k) ?? 0 })),
     completeness: completenessOrder
       .filter((k) => completeMap.has(k))
       .map((k) => ({ name: completenessLabels[k], count: completeMap.get(k) ?? 0 })),

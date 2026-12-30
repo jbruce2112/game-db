@@ -1,4 +1,4 @@
-import type { AlbumSearch, SuggestedAlbum, Artwork, BarcodeReview, BarcodeSearch, BarcodeSuggestion, GameVersions, Kind, LibraryItem, Platform, PriceCheck, SearchGame } from "./types";
+import type { AlbumSearch, SuggestedAlbum, Artwork, BarcodeReview, BarcodeSearch, BarcodeSuggestion, GameVersions, Kind, LibraryItem, MissingRegion, Platform, PriceCheck, SearchGame } from "./types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -76,10 +76,11 @@ export const api = {
     }
     return data as { imported: number };
   },
-  exportCSV: async (params: { kind: Kind; q?: string; platform?: string; sort?: string }) => {
+  exportCSV: async (params: { kind: Kind; q?: string; platform?: string; region?: string; sort?: string }) => {
     const qs = new URLSearchParams({ kind: params.kind });
     if (params.q) qs.set("q", params.q);
     if (params.platform) qs.set("platform", params.platform);
+    if (params.region) qs.set("region", params.region);
     if (params.sort) qs.set("sort", params.sort);
     const res = await fetch(`/v1/library.csv?${qs}`, { credentials: "include" });
     if (!res.ok) {
@@ -117,6 +118,13 @@ export const api = {
     req<void>("/v1/barcode-review", { method: "PUT", body: JSON.stringify({ enabled }) }),
   decideBarcode: (id: string, body: { accept?: BarcodeSuggestion[]; dismiss?: BarcodeSuggestion[] }) =>
     req<void>(`/v1/barcode-review/${id}`, { method: "POST", body: JSON.stringify(body) }),
+  missingRegions: () => req<{ games: MissingRegion[] }>("/v1/library/missing-regions"),
+  /** Sets regions by item id. Games that have one by now are skipped. */
+  fillRegions: (regions: Record<string, string>) =>
+    req<{ updated: number; skipped: number }>("/v1/library/missing-regions", {
+      method: "POST",
+      body: JSON.stringify({ regions }),
+    }),
   checkPrice: (params: { title?: string; platform?: string; barcode?: string; edition?: string }) => {
     const qs = new URLSearchParams();
     if (params.title) qs.set("title", params.title);

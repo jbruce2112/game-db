@@ -269,13 +269,18 @@ func (rv reviewer) suggest(it model.Item) []barcodeSuggestion {
 		add(barcodeSuggestion{Kind: reviewEdition, Value: barcode.EditionName(product)})
 	}
 	if it.Region == nil {
-		if named := barcode.RegionNamed(product); named != "" {
-			add(barcodeSuggestion{Kind: reviewRegion, Value: named, Reason: "listing"})
-		} else {
-			add(barcodeSuggestion{Kind: reviewRegion, Value: copyRegion(it), Reason: "barcode"})
-		}
+		add(regionSuggestion(it, product))
 	}
 	return out
+}
+
+// regionSuggestion is the region a listing of the copy's barcode names, or else the
+// one the number itself points to. Its value is empty when neither says.
+func regionSuggestion(it model.Item, product string) barcodeSuggestion {
+	if named := barcode.RegionNamed(product); named != "" {
+		return barcodeSuggestion{Kind: reviewRegion, Value: named, Reason: "listing"}
+	}
+	return barcodeSuggestion{Kind: reviewRegion, Value: copyRegion(it), Reason: "barcode"}
 }
 
 type reviewGame struct {

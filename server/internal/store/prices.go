@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"game-db/internal/barcode"
 	"game-db/internal/model"
 )
 
@@ -51,6 +52,19 @@ func QuoteKey(item model.Item) string {
 		parts = append(parts, *item.Edition)
 	}
 	return strings.Join(parts, "\x1f")
+}
+
+// keepQuote keeps the price of a copy whose region was filled in with the one its
+// barcode suggests. The price was looked up for that region already.
+func keepQuote(ctx context.Context, tx *sql.Tx, item model.Item) error {
+	if item.Region == nil || item.Barcode == nil || *item.Region != barcode.Region(*item.Barcode) {
+		return nil
+	}
+	blank := item
+	blank.Region = nil
+	_, err := tx.ExecContext(ctx, `UPDATE price_quotes SET query_key = ? WHERE item_id = ? AND query_key = ?`,
+		QuoteKey(item), item.ID, QuoteKey(blank))
+	return err
 }
 
 func (q PriceQuote) ToValue() *model.Value {

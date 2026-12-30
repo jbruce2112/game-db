@@ -23,8 +23,34 @@ final class ShelfStatsTests: XCTestCase {
             ShelfRow(name: "PlayStation 2", count: 1),
         ])
         XCTAssertEqual(stats.regions.map(\.name), ["USA", "Japan", "Unset"])
+        XCTAssertEqual(stats.regions.map(\.code), ["us", "jp", ""])
         XCTAssertEqual(stats.completeness.map(\.name), ["CIB", "Loose", "Unknown"])
         XCTAssertEqual(ShelfStats.percent(1, of: 3), "33%")
+    }
+
+    func testRegionFromBarcode() {
+        for (code, region) in [
+            "711719501251": "us", "0711719501251": "us", "4948872414999": "jp", "5030930121234": "eu",
+            "9312590121234": "au", "3307215121234": "eu", "8809123456789": nil, "12345678": nil, "": nil,
+        ] as [String: String?] {
+            let item = LibraryItem.newLocal(title: "Ico", platform: "PlayStation 2", region: nil, completeness: "cib", notes: "", barcode: code)
+            XCTAssertEqual(item.barcodeRegion, region, code)
+        }
+    }
+
+    func testFillingRegionsLeavesSetOnesAlone() {
+        let blank = LibraryItem.newLocal(title: "Ico", platform: "PlayStation 2", region: nil, completeness: "cib", notes: "")
+        let set = LibraryItem.newLocal(title: "Okami", platform: "PlayStation 2", region: "other", completeness: "cib", notes: "")
+        var gone = blank
+        gone.id = "gone"
+        gone.deletedAt = LibraryItem.now()
+        var other = blank
+        other.id = "other"
+        let changed = LibraryStore.fillingRegions([blank.id: "eu", set.id: "us", "gone": "us", "other": ""], in: [blank, set, gone, other])
+        XCTAssertEqual(changed.map(\.id), [blank.id])
+        XCTAssertEqual(changed.first?.region, "eu")
+        XCTAssertEqual(changed.first?.dirty, true)
+        XCTAssertNotEqual(changed.first?.updatedAt, blank.updatedAt)
     }
 
     func testSameCopy() {
