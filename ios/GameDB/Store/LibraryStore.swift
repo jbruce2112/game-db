@@ -7,7 +7,6 @@ import UIKit
 @Observable
 final class LibraryStore {
     var items: [LibraryItem] = []
-    var query: String = ""
     var platformFilter: String = ""
     /// The library on screen.
     var library: MediaLibrary = MediaLibrary(rawValue: UserDefaults.standard.string(forKey: "library") ?? "") ?? .game {
@@ -15,7 +14,6 @@ final class LibraryStore {
             guard library != oldValue else { return }
             UserDefaults.standard.set(library.rawValue, forKey: "library")
             platformFilter = ""
-            query = ""
         }
     }
     /// What the paired server supported at the last sync.
@@ -62,11 +60,6 @@ final class LibraryStore {
 
     var filtered: [LibraryItem] {
         var list = shelf
-        if !query.isEmpty {
-            list = list.filter {
-                "\($0.title) \($0.edition ?? "")\n\(album(of: $0).searchText)".localizedCaseInsensitiveContains(query)
-            }
-        }
         if !platformFilter.isEmpty {
             list = list.filter { $0.platform == platformFilter }
         }
@@ -84,6 +77,22 @@ final class LibraryStore {
         return list
     }
 
+    /// What matches in each library, starting with the one on screen.
+    func search(_ text: String) -> [(library: MediaLibrary, items: [LibraryItem])] {
+        let text = text.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return [] }
+        return ([library] + libraries.filter { $0 != library }).compactMap { lib in
+            let found = shelf(of: lib).filter {
+                "\($0.title) \($0.edition ?? "")\n\(album(of: $0).searchText)".localizedCaseInsensitiveContains(text)
+            }
+            guard !found.isEmpty else { return nil }
+            return (lib, found.sorted {
+                let order = $0.title.localizedCaseInsensitiveCompare($1.title)
+                return order == .orderedSame ? ($0.platform, $0.id) < ($1.platform, $1.id) : order == .orderedAscending
+            })
+        }
+    }
+
     /// Empty for anything but an album.
     func album(of item: LibraryItem) -> AlbumDetails {
         guard item.library == .music, let json = item.details else { return AlbumDetails() }
@@ -98,7 +107,9 @@ final class LibraryStore {
     }
 
     /// Everything in the library on screen.
-    var shelf: [LibraryItem] {
+    var shelf: [LibraryItem] { shelf(of: library) }
+
+    func shelf(of library: MediaLibrary) -> [LibraryItem] {
         items.filter { $0.kind == library.rawValue && ($0.deletedAt ?? "").isEmpty }
     }
 
@@ -125,8 +136,6 @@ final class LibraryStore {
         return map.keys.sorted().map { (name: $0, count: map[$0] ?? 0) }
     }
 
-    var shelfValueCents: Int? { valueCents(of: filtered) }
-
     func valueCents(of list: [LibraryItem]) -> Int? {
         var sum = 0
         var n = 0
@@ -140,6 +149,13 @@ final class LibraryStore {
     }
 
     var isPaired: Bool { KeychainStore.token() != nil && !serverURL.isEmpty }
+
+    /// The server turned down the saved sign-in, so nothing syncs until the next one.
+    var needsSignIn: Bool {
+        // The keychain isn't observed. This changes along with it.
+        _ = online
+        return !serverURL.isEmpty && KeychainStore.token() == nil
+    }
 
     func bootstrap() async {
         do {
@@ -194,9 +210,8 @@ final class LibraryStore {
         try upsert(item)
     }
 
-    func importCSV(_ data: Data) async {
+    func importCSV(_ data: Data, into library: MediaLibrary) async {
         errorMessage = nil
-        let library = library
         do {
             // An older server would replace the games with it.
             var onServer = isPaired
@@ -253,6 +268,8 @@ final class LibraryStore {
             UserDefaults.standard.set(trimmed, forKey: "serverURL")
             api.configure(baseURL: url, token: token)
             await runSync()
+        } catch APIError.unauthorized {
+            errorMessage = "Wrong password."
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -367,7 +384,7 @@ final class LibraryStore {
             KeychainStore.deleteToken()
             online = false
             syncMessage = "Sign in again"
-            errorMessage = "Server rejected the saved token."
+            errorMessage = "The server no longer accepts this sign-in. Enter the password again."
         } catch {
             online = false
             syncMessage = "Offline"

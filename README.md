@@ -35,7 +35,7 @@ This app is **not** on port 80. Other Docker apps on the same IP are often rever
 
 `http://192.168.1.50:8080` (or `http://192.168.1.50:8078` if `HTTP_PORT=8078`).
 
-That host port is required. In the iOS app, Settings must be that full URL (no trailing path).
+That host port is required. In the iOS app, the server address in Settings must be that full URL (no trailing path).
 
 On the server, confirm the API answers locally first (use your `HTTP_PORT`):
 
@@ -127,7 +127,7 @@ STRESS=1 make test-stress  # 10× volume
 
 Scan a box UPC/EAN to add a game.
 
-- **iOS:** camera button on the library, or Add → Scan. The Simulator has no camera; type the digits.
+- **iOS:** the + button on the library, then Scan. The Simulator has no camera; type the digits.
 - **Web:** Add game → Barcode. Camera works in Chromium-based browsers that support `BarcodeDetector`; otherwise type the code.
 
 The server looks the code up in a product catalog (upcitemdb, then Open Products Facts), caches the result, then searches IGDB with a cleaned title. These catalogs often miss Japanese and other Asian releases, so add those by title. The barcode is stored on the copy and included in CSV export/import. There is no official IGDB barcode field, so a miss still lets you add the title by hand with the code attached.
@@ -138,9 +138,9 @@ The server looks the code up in a product catalog (upcitemdb, then Open Products
 
 ## Games, music and movies
 
-The switcher at the top of the library changes between Games, Music and Movies. Each has its own shelf, statistics, and CSV export and import.
+The switcher at the top of the library changes between Games, Music and Movies. Each has its own shelf, statistics, and CSV export and import. On the iPhone, CSV files are under Settings, and Search looks through all three.
 
-Albums and movies are typed in by hand for now: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price. Searching a catalog by title or barcode only works for games so far.
+Albums and movies are typed in by hand for now: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price (under Edit on the iPhone). Searching a catalog by title or barcode only works for games so far.
 
 Update the server before the iPhone app. Until then the app hides Music and Movies.
 
