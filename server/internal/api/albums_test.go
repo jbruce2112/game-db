@@ -23,6 +23,8 @@ type fakeAlbums struct {
 	text     string
 	err      error
 	noCovers bool
+	badCover string
+	covers   int
 	picture  []byte
 	gets     int
 }
@@ -44,8 +46,9 @@ func (f *fakeAlbums) Release(_ context.Context, id string) (musicbrainz.Release,
 	f.gets++
 	return f.release(id), f.err
 }
-func (f *fakeAlbums) Cover(context.Context, musicbrainz.Release) ([]byte, error) {
-	if f.noCovers {
+func (f *fakeAlbums) Cover(_ context.Context, r musicbrainz.Release) ([]byte, error) {
+	f.covers++
+	if f.noCovers || r.ID == f.badCover {
 		return nil, errors.New("offline")
 	}
 	if f.picture == nil {
@@ -213,6 +216,38 @@ func TestTracksArriveWithoutCovers(t *testing.T) {
 	check(false, false)
 	src.noCovers = false
 	check(true, true)
+}
+
+func TestOneFailedCoverDoesNotHoldUpTheRest(t *testing.T) {
+	f := newArtworkFixture(t)
+	src := &fakeAlbums{picture: testPicture(t, 300, 300)}
+	f.h.albums = src
+	f.h.albumCooldown.start(time.Hour)
+	for _, last := range "012345" {
+		id := pressingUS[:35] + string(last)
+		if code, b := f.call("POST", "/v1/library", "application/json", []byte(
+			`{"kind":"music","title":"Rumours","platform":"Vinyl","catalog":"musicbrainz","catalog_id":"`+id+`"}`)); code != 201 {
+			t.Fatalf("%d %s", code, b)
+		}
+	}
+	src.noCovers = true
+	if f.h.fillAlbums(context.Background()) || src.covers != maxBackfillErrors {
+		t.Errorf("asked for %d covers", src.covers)
+	}
+	src.noCovers, src.badCover = false, pressingUS[:35]+"2"
+	if f.h.fillAlbums(context.Background()) {
+		t.Error("the failed cover isn't tried again")
+	}
+	items, _ := f.h.store.List(context.Background(), store.ListFilter{Kind: "music"})
+	got := 0
+	for _, it := range items {
+		if it.CoverURL != nil {
+			got++
+		}
+	}
+	if got != 5 {
+		t.Errorf("%d covers", got)
+	}
 }
 
 func TestSamePressing(t *testing.T) {

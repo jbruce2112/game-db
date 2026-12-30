@@ -27,6 +27,7 @@ const (
 	// albumSearchTime leaves the phone, which waits 20 seconds, time for the answer.
 	albumSearchTime = 16 * time.Second
 	albumFillTime   = time.Minute
+	albumCoverTime  = 100 * time.Second
 	albumCooldown   = time.Minute
 )
 
@@ -148,8 +149,11 @@ func (h *Handler) fillAlbums(ctx context.Context) bool {
 		h.log.Error("album fill", "err", err)
 		return false
 	}
-	covers := true
+	// One cover that can't be had now doesn't hold up the others, but a few in a
+	// row mean that the archive is down.
+	failed, inARow := false, 0
 	for _, item := range todo {
+		covers := inARow < maxBackfillErrors
 		if !covers && len(item.Album().Discs) > 0 {
 			continue
 		}
@@ -164,10 +168,13 @@ func (h *Handler) fillAlbums(ctx context.Context) bool {
 		}
 		if err := h.fillCover(ctx, item, release); err != nil {
 			h.log.Warn("album cover", "id", item.ID, "release", *item.CatalogID, "err", err)
-			covers = false
+			failed = true
+			inARow++
+			continue
 		}
+		inARow = 0
 	}
-	return covers
+	return !failed
 }
 
 func (h *Handler) albumsToFill(ctx context.Context) ([]model.Item, error) {
@@ -214,7 +221,7 @@ func (h *Handler) fillTracks(ctx context.Context, item model.Item) (musicbrainz.
 
 // fillCover ends an album's lookup by getting the cover it lacks.
 func (h *Handler) fillCover(ctx context.Context, item model.Item, release musicbrainz.Release) error {
-	ctx, cancel := context.WithTimeout(ctx, albumFillTime)
+	ctx, cancel := context.WithTimeout(ctx, albumCoverTime)
 	defer cancel()
 	if release.ID != "" && item.CoverURL == nil {
 		if err := h.fetchAlbumCover(ctx, item.ID, *item.CatalogID, release); err != nil {

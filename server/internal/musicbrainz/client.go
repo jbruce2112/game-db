@@ -39,6 +39,7 @@ var (
 // Client is safe for concurrent use. All requests share one pace.
 type Client struct {
 	HTTP      *http.Client
+	Covers    *http.Client
 	URL       string
 	CoverURL  string
 	Pace      time.Duration
@@ -55,7 +56,9 @@ func New(contact string) *Client {
 		contact = "self-hosted library"
 	}
 	return &Client{
-		HTTP: &http.Client{Timeout: 10 * time.Second}, URL: apiURL, CoverURL: coverURL, Pace: pace,
+		HTTP: &http.Client{Timeout: 10 * time.Second},
+		// The archive's storage often takes over ten seconds to start sending.
+		Covers: &http.Client{Timeout: 45 * time.Second}, URL: apiURL, CoverURL: coverURL, Pace: pace,
 		userAgent: "MediaLibrary/0.1 ( " + contact + " )",
 	}
 }
@@ -134,7 +137,7 @@ func (c *Client) get(ctx context.Context, path string, params url.Values, out an
 		if err := c.wait(ctx); err != nil {
 			return ErrBusy
 		}
-		status, body, err := c.fetch(ctx, link)
+		status, body, err := fetch(ctx, c.HTTP, c.userAgent, link)
 		if ctx.Err() != nil {
 			return ErrBusy
 		}
@@ -174,13 +177,13 @@ func (c *Client) wait(ctx context.Context) error {
 	}
 }
 
-func (c *Client) fetch(ctx context.Context, link string) (int, []byte, error) {
+func fetch(ctx context.Context, client *http.Client, userAgent, link string) (int, []byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 	if err != nil {
 		return 0, nil, err
 	}
-	req.Header.Set("User-Agent", c.userAgent)
-	res, err := c.HTTP.Do(req)
+	req.Header.Set("User-Agent", userAgent)
+	res, err := client.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -197,7 +200,7 @@ func (c *Client) Cover(ctx context.Context, r Release) ([]byte, error) {
 		paths = append(paths, "/release-group/"+r.GroupID)
 	}
 	for _, path := range paths {
-		status, body, err := c.fetch(ctx, c.CoverURL+path+"/front-1200")
+		status, body, err := fetch(ctx, c.Covers, c.userAgent, c.CoverURL+path+"/front-1200")
 		if err != nil {
 			return nil, err
 		}
