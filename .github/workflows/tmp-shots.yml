@@ -7,13 +7,13 @@ permissions:
 jobs:
   shots:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - run: |
           set -eux
           D="iPhone 17"; ID=$(sed -n 's/.*PRODUCT_BUNDLE_IDENTIFIER = \(.*\);/\1/p' ios/GameDB.xcodeproj/project.pbxproj | grep -vi test | head -1)
-          build() { xcodebuild build -quiet -project ios/GameDB.xcodeproj -scheme GameDB -destination "platform=iOS Simulator,name=$D" -derivedDataPath "$RUNNER_TEMP/b" -onlyUsePackageVersionsFromResolvedFile; xcrun simctl install "$D" "$RUNNER_TEMP"/b/Build/Products/Debug-iphonesimulator/GameDB.app; }
+          build() { xcodebuild build -quiet -project ios/GameDB.xcodeproj -scheme GameDB -destination "platform=iOS Simulator,name=$D" -derivedDataPath "$RUNNER_TEMP/b" -onlyUsePackageVersionsFromResolvedFile; xcrun simctl install "$D" "$(ls -d "$RUNNER_TEMP"/b/Build/Products/*/*.app | head -1)"; }
           mkdir -p shots; xcrun simctl boot "$D"; xcrun simctl bootstatus "$D"
           build
           xcrun simctl launch "$D" $ID; sleep 8; xcrun simctl terminate "$D" $ID
@@ -33,7 +33,7 @@ jobs:
         with: { name: shots, path: shots, retention-days: 1 }
   sync:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
