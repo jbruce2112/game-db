@@ -102,6 +102,7 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /v1/platforms", h.auth(h.platforms))
 	mux.HandleFunc("GET /v1/search/games", h.auth(h.searchGames))
 	mux.HandleFunc("GET /v1/search/albums", h.auth(h.searchAlbums))
+	mux.HandleFunc("GET /v1/suggest/albums", h.auth(h.suggestAlbums))
 	mux.HandleFunc("GET /v1/games/{id}/versions", h.auth(h.gameVersions))
 	mux.HandleFunc("GET /v1/search/barcode", h.auth(h.searchBarcode))
 	mux.HandleFunc("GET /v1/barcode-review", h.auth(h.barcodeReview))
@@ -179,6 +180,7 @@ func (h *Handler) me(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"kinds":                    model.Kinds,
 		"album_search":             true,
+		"album_suggestions":        true,
 		"igdb_configured":          h.cfg.IGDBConfigured(),
 		"pricecharting_configured": h.cfg.PriceChartingConfigured(),
 		"ebay_configured":          h.cfg.EbayConfigured(),

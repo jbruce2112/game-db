@@ -131,6 +131,8 @@ The apps are called Media Library and have a switcher for Games, Music and Movie
 
 An album is added by its barcode, its catalog number, or words from the artist and title. MusicBrainz lists the pressings that match, US ones first for a barcode, and picking one adds it.
 
+- While the title or artist is typed, `/v1/suggest/albums` offers matching albums, those with the most pressings first. Picking one lists its pressings in the chosen format, for records without a barcode. The clients ask after a short pause and cancel when the text changes, and the server keeps answers for a day, because MusicBrainz allows one request a second.
+- A pressing that isn't listed is entered by hand with the title and artist filled in. A barcode that MusicBrainz lacks is kept for the album that is then picked by name.
 - `catalog` is `musicbrainz` and `catalog_id` is the pressing's release id there. `details` holds the artist, release dates, country, label, catalog number, what is in the package, and the discs with their tracks (`model.AlbumDetails`).
 - The album is saved at once with what the search returned. The server then gets the tracks and the cover in the background, so many can be added in a row. The cover is the pressing's own from the Cover Art Archive, else the one for the album in general.
 - What was typed by hand is never replaced: a lookup only fills in empty details, and a picked or uploaded cover stays.
