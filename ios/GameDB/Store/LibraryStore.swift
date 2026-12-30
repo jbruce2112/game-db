@@ -39,6 +39,7 @@ final class LibraryStore {
     var boxArtConfigured: Bool = false
     /// The server can look albums up.
     var albumSearch: Bool = false
+    var albumSuggestions: Bool = false
     var coverArt: CoverArtStyle = CoverArtStyle(rawValue: UserDefaults.standard.string(forKey: "coverArt") ?? "") ?? .box {
         didSet { UserDefaults.standard.set(coverArt.rawValue, forKey: "coverArt") }
     }
@@ -322,6 +323,7 @@ final class LibraryStore {
         pricechartingConfigured = false
         boxArtConfigured = false
         albumSearch = false
+        albumSuggestions = false
         setServerKinds([MediaLibrary.game.rawValue])
         syncMessage = "Local only"
     }
@@ -371,6 +373,7 @@ final class LibraryStore {
             pricechartingConfigured = result.pricechartingConfigured
             boxArtConfigured = result.boxArtConfigured
             albumSearch = result.albumSearch
+            albumSuggestions = result.albumSuggestions
             setServerKinds(result.kinds)
             online = true
             lastSync = Date()

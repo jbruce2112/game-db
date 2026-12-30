@@ -19,16 +19,19 @@ import (
 type albumSource interface {
 	ByBarcode(ctx context.Context, codes []string, raw string) ([]musicbrainz.Release, error)
 	Search(ctx context.Context, text, format string) ([]musicbrainz.Release, error)
+	Pressings(ctx context.Context, albumID, format string) ([]musicbrainz.Release, error)
+	Suggest(ctx context.Context, text string) ([]musicbrainz.Album, error)
 	Release(ctx context.Context, id string) (musicbrainz.Release, error)
 	Cover(ctx context.Context, r musicbrainz.Release) ([]byte, error)
 }
 
 const (
 	// albumSearchTime leaves the phone, which waits 20 seconds, time for the answer.
-	albumSearchTime = 16 * time.Second
-	albumFillTime   = time.Minute
-	albumCoverTime  = 100 * time.Second
-	albumCooldown   = time.Minute
+	albumSearchTime  = 16 * time.Second
+	albumSuggestTime = 9 * time.Second
+	albumFillTime    = time.Minute
+	albumCoverTime   = 100 * time.Second
+	albumCooldown    = time.Minute
 )
 
 type albumSearchResponse struct {
@@ -39,29 +42,31 @@ type albumSearchResponse struct {
 }
 
 // searchAlbums finds the pressings of an album by barcode, catalog number, or
-// words from its artist and title.
+// words from its artist and title, or those of one suggested album.
 func (h *Handler) searchAlbums(w http.ResponseWriter, r *http.Request) {
 	text := strings.TrimSpace(r.URL.Query().Get("q"))
-	if text == "" {
+	album, format := r.URL.Query().Get("album"), r.URL.Query().Get("format")
+	if album != "" && !musicbrainz.ValidID(album) {
+		writeErr(w, http.StatusBadRequest, "unknown album")
+		return
+	}
+	if text == "" && album == "" {
 		writeErr(w, http.StatusBadRequest, "nothing to search for")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), albumSearchTime)
 	defer cancel()
-	out := albumSearchResponse{Barcode: scannedCode(text)}
+	var out albumSearchResponse
 	var err error
-	if out.Barcode != "" {
+	if album != "" {
+		out.Releases, err = h.albums.Pressings(ctx, album, format)
+	} else if out.Barcode = scannedCode(text); out.Barcode != "" {
 		out.Releases, err = h.albums.ByBarcode(ctx, barcode.Variants(out.Barcode), text)
 	} else {
-		out.Releases, err = h.albums.Search(ctx, text, r.URL.Query().Get("format"))
+		out.Releases, err = h.albums.Search(ctx, text, format)
 	}
 	if err != nil {
-		h.log.Warn("album search", "err", err)
-		msg := "Could not reach MusicBrainz"
-		if errors.Is(err, musicbrainz.ErrBusy) {
-			msg = err.Error()
-		}
-		writeErr(w, http.StatusBadGateway, msg)
+		h.albumSearchFailed(w, r, err)
 		return
 	}
 	if out.Owned, err = h.ownedAlbums(r.Context(), out.Barcode, out.Releases); err != nil {
@@ -69,6 +74,30 @@ func (h *Handler) searchAlbums(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// suggestAlbums completes the name of an album while it is typed.
+func (h *Handler) suggestAlbums(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), albumSuggestTime)
+	defer cancel()
+	albums, err := h.albums.Suggest(ctx, r.URL.Query().Get("q"))
+	if err != nil {
+		h.albumSearchFailed(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"albums": albums})
+}
+
+func (h *Handler) albumSearchFailed(w http.ResponseWriter, r *http.Request, err error) {
+	if r.Context().Err() != nil {
+		return // nobody is waiting: the text changed while this was looked up
+	}
+	h.log.Warn("album search", "err", err)
+	msg := "Could not reach MusicBrainz"
+	if errors.Is(err, musicbrainz.ErrBusy) {
+		msg = err.Error()
+	}
+	writeErr(w, http.StatusBadGateway, msg)
 }
 
 // scannedCode is the barcode in text, or empty when it is something else, such as

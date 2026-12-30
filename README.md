@@ -134,7 +134,7 @@ Scan a box UPC/EAN to add a game.
 
 The server looks the code up in a product catalog (upcitemdb, then Open Products Facts), caches the result, then searches IGDB with a cleaned title. These catalogs often miss Japanese and other Asian releases, so add those by title. The barcode is stored on the copy and included in CSV export/import. There is no official IGDB barcode field, so a miss still lets you add the title by hand with the code attached.
 
-**Albums** are looked up in [MusicBrainz](https://musicbrainz.org/), with covers from the [Cover Art Archive](https://coverartarchive.org/); neither needs a key. Under Music, choose Add album and scan or type the barcode, or search by catalog number or by artist and album. Pick your pressing from the list to add it, and the field is ready for the next one. The track list and cover arrive a few seconds later. MusicBrainz asks for a contact address with each lookup, which you can set as `MUSICBRAINZ_CONTACT` in `.env`.
+**Albums** are looked up in [MusicBrainz](https://musicbrainz.org/), with covers from the [Cover Art Archive](https://coverartarchive.org/); neither needs a key. Under Music, choose Add album and scan or type the barcode, or search by catalog number. For records without a barcode, start typing the artist or title and pick the album from the suggestions; choosing Vinyl first leaves out the other formats. Pick your pressing from the list to add it, and the field is ready for the next one. The track list and cover arrive a few seconds later. MusicBrainz asks for a contact address with each lookup, which you can set as `MUSICBRAINZ_CONTACT` in `.env`.
 
 **Barcode fixes** on the web library page does this for games you already have. Press Start and the server looks up about 80 barcodes a day (the free catalog's limit, with some left for scanning), then suggests editions and regions for you to approve and flags barcodes that seem to belong to another game. It also suggests a better title for games saved under a shop's name for them, and one spelling for platforms that are spelled two ways. Nothing changes until you approve it.
 
@@ -142,7 +142,7 @@ The server looks the code up in a product catalog (upcitemdb, then Open Products
 
 The switcher at the top of the library changes between Games, Music and Movies. Each has its own shelf, statistics, and CSV export and import. On the iPhone, CSV files are under Settings, and Search looks through all three.
 
-Albums and movies are typed in by hand for now: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price (under Edit on the iPhone). Searching a catalog by title or barcode only works for games so far.
+Albums can also be typed in by hand, and movies always are for now: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price (under Edit on the iPhone). Movies can't be looked up in a catalog yet.
 
 Update the server before the iPhone app. Until then the app hides Music and Movies.
 

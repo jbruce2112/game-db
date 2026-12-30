@@ -42,6 +42,13 @@ func (f *fakeAlbums) Search(_ context.Context, text, format string) ([]musicbrai
 	f.text = text + "/" + format
 	return []musicbrainz.Release{f.release(pressingUS)}, f.err
 }
+func (f *fakeAlbums) Pressings(_ context.Context, albumID, format string) ([]musicbrainz.Release, error) {
+	f.text = albumID + "/" + format
+	return []musicbrainz.Release{f.release(pressingUS)}, f.err
+}
+func (f *fakeAlbums) Suggest(_ context.Context, text string) ([]musicbrainz.Album, error) {
+	return []musicbrainz.Album{{ID: pressingEU, Title: "Rumours", Artist: text}}, f.err
+}
 func (f *fakeAlbums) Release(_ context.Context, id string) (musicbrainz.Release, error) {
 	f.gets++
 	return f.release(id), f.err
@@ -86,6 +93,17 @@ func TestAlbumLookup(t *testing.T) {
 		}
 	}
 	call("GET", "/v1/search/albums?q=+", "", 400)
+
+	if got := call("GET", "/v1/suggest/albums?q=fleet", "", 200)["albums"].([]any); len(got) != 1 || got[0].(map[string]any)["artist"] != "fleet" {
+		t.Errorf("%v", got)
+	}
+	if got := call("GET", "/v1/search/albums?album="+pressingEU+"&format=Vinyl", "", 200); len(got["releases"].([]any)) != 1 || src.text != pressingEU+"/Vinyl" {
+		t.Errorf("%v %q", got, src.text)
+	}
+	call("GET", "/v1/search/albums?album=x+OR+y", "", 400)
+	src.err = musicbrainz.ErrBusy
+	call("GET", "/v1/suggest/albums?q=fleet", "", 502)
+	src.err = nil
 
 	add := func(pressing, title, artist string) string {
 		return `{"kind":"music","title":"` + title + `","platform":"Vinyl","barcode":"075992731324","catalog":"musicbrainz","catalog_id":"` + pressing +

@@ -74,6 +74,31 @@ final class AlbumTests: XCTestCase {
         XCTAssertNil(album.pressing)
     }
 
+    func testNarrowingPressings() throws {
+        let raw = """
+        {"id":"r1","title":"Rumours","artist":"Fleetwood Mac","artist_sort":"","date":"1977-02-04","country":"US","label":"Warner Bros. Records",
+         "catalog_number":"BSK 3010","barcode":"","format":"Vinyl","media":"12\\" Vinyl","note":"textured cover","tracks":11,"edition":"","region":"us",
+         "cover_url":"","album_cover_url":""}
+        """
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let release = try decoder.decode(AlbumRelease.self, from: Data(raw.utf8))
+        for typed in ["", " ", "bsk 3010", "BSK3010", "1977 united", "warner textured"] {
+            XCTAssertTrue(release.matches(typed), typed)
+        }
+        XCTAssertFalse(release.matches("1977 germany"))
+    }
+
+    func testSuggestedAlbums() throws {
+        let raw = #"{"albums":[{"id":"a","title":"Rumours","artist":"Fleetwood Mac","released":"1977-02-04","type":"Album","cover_url":""}]}"#
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let album = try XCTUnwrap(decoder.decode(AlbumSuggestions.self, from: Data(raw.utf8)).albums.first)
+        XCTAssertEqual(album.summary, "Fleetwood Mac · 1977")
+        for text in ["abb", "1984", "blink 182"] { XCTAssertTrue(SuggestedAlbum.canSuggest(text), text) }
+        for text in ["", "u2", "0 75992 73132", "075992731324"] { XCTAssertFalse(SuggestedAlbum.canSuggest(text), text) }
+    }
+
     func testPressingsAndArtistsAreDifferentCopies() {
         XCTAssertFalse(album("Greatest Hits", artist: "Queen").isSameCopy(as: album("Greatest Hits", artist: "ABBA")))
         XCTAssertTrue(album("Powerage", artist: "AC/DC").isSameCopy(as: album("Powerage", artist: "ACDC")))

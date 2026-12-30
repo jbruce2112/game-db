@@ -6,14 +6,18 @@ struct AddItemView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     var library: MediaLibrary
+    /// Offers albums while the title is typed, and closes once one is tapped. Gets
+    /// what is in the barcode field too.
+    var onPickAlbum: ((SuggestedAlbum, String) -> Void)?
+    var onAdded: () -> Void
 
-    @State private var title = ""
+    @State private var title: String
     // Format and region stay for the next one, since shelves are usually added in order.
-    @State private var format = ""
+    @State private var format: String
     @State private var region = "us"
     @State private var edition = ""
     @State private var barcode: String
-    @State private var artist = ""
+    @State private var artist: String
     @State private var released = ""
     @State private var label = ""
     @State private var catalogNumber = ""
@@ -24,9 +28,22 @@ struct AddItemView: View {
     @State private var showScanner = false
     @State private var ownedCopies: [LibraryItem] = []
     @State private var askingAboutOwned = false
+    /// Which field was typed in last. Text that came filled in was already looked up.
+    @State private var lastTyped: NameField?
+    @FocusState private var focus: NameField?
 
-    init(library: MediaLibrary, barcode: String = "") {
+    private enum NameField { case title, artist }
+
+    init(
+        library: MediaLibrary, title: String = "", artist: String = "", format: String = "", barcode: String = "",
+        onPickAlbum: ((SuggestedAlbum, String) -> Void)? = nil, onAdded: @escaping () -> Void = {}
+    ) {
         self.library = library
+        self.onPickAlbum = onPickAlbum
+        self.onAdded = onAdded
+        _title = State(initialValue: title)
+        _artist = State(initialValue: artist)
+        _format = State(initialValue: format)
         _barcode = State(initialValue: barcode)
     }
 
@@ -66,7 +83,22 @@ struct AddItemView: View {
                 }
                 Section {
                     TextField("Title", text: $title)
-                    if library == .music { TextField("Artist", text: $artist) }
+                        .focused($focus, equals: .title)
+                        .onChange(of: title) { if focus == .title { lastTyped = .title } }
+                    if library == .music {
+                        TextField("Artist", text: $artist)
+                            .focused($focus, equals: .artist)
+                            .onChange(of: artist) { if focus == .artist { lastTyped = .artist } }
+                    }
+                }
+                if let onPickAlbum, let lastTyped {
+                    // The last word may be unfinished, so the field being typed in goes last.
+                    AlbumSuggestionSection(text: lastTyped == .artist ? "\(title) \(artist)" : "\(artist) \(title)") { album in
+                        onPickAlbum(album, barcode.filter(\.isNumber))
+                        dismiss()
+                    }
+                }
+                Section {
                     FormatField(format: $format, library: library)
                     EditionFields(edition: $edition, versions: .constant(nil), library: library)
                     RegionPicker(region: $region)
@@ -142,6 +174,7 @@ struct AddItemView: View {
         error = nil
         addedCount += 1
         lastAdded = item.title
+        lastTyped = nil
         title = ""
         edition = ""
         barcode = ""
@@ -150,6 +183,7 @@ struct AddItemView: View {
         label = ""
         catalogNumber = ""
         notes = ""
+        onAdded()
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 }

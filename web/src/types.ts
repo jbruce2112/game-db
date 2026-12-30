@@ -75,6 +75,16 @@ export type AlbumRelease = {
   album_cover_url: string;
 };
 
+/** An album in general, whatever its pressings. */
+export type SuggestedAlbum = {
+  id: string;
+  title: string;
+  artist: string;
+  released: string;
+  type: string;
+  cover_url: string;
+};
+
 export type AlbumSearch = {
   /** Set when the search was for a barcode. */
   barcode: string;

@@ -99,6 +99,14 @@ struct AlbumRelease: Decodable, Identifiable {
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    /// Whether every word typed is somewhere in what tells this pressing from
+    /// others. A catalog number may be typed without its spaces.
+    func matches(_ typed: String) -> Bool {
+        let squeezed = catalogNumber.filter { $0.isLetter || $0.isNumber }
+        let all = [title, artist, country, summary, date, label, squeezed, note].joined(separator: " ")
+        return typed.split(whereSeparator: \.isWhitespace).allSatisfy { all.localizedCaseInsensitiveContains($0) }
+    }
+
     /// The album as it is saved. The server adds the tracks and the cover.
     func item(scanned: String, fallbackFormat: String) -> LibraryItem {
         let code = scanned.isEmpty ? barcode.filter(\.isNumber) : scanned
@@ -120,6 +128,33 @@ struct AlbumRelease: Decodable, Identifiable {
         ])
         return item
     }
+}
+
+/// An album in general, whatever its pressings.
+struct SuggestedAlbum: Decodable, Identifiable, Equatable {
+    var id: String
+    var title: String
+    var artist: String
+    /// When it first came out: a year, a month, or a day.
+    var released: String
+    /// Such as "Album", "Single" or "Live".
+    var type: String
+    var coverUrl: String
+
+    /// "Fleetwood Mac · 1977"
+    var summary: String {
+        [artist, String(released.prefix(4)), type == "Album" ? "" : type].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Whether there is enough to complete. A barcode isn't a name, but "1984" is.
+    static func canSuggest(_ text: String) -> Bool {
+        let letters = text.filter { $0.isLetter || $0.isNumber }
+        return letters.count >= 3 && !(letters.count >= 6 && letters.allSatisfy(\.isNumber))
+    }
+}
+
+struct AlbumSuggestions: Decodable {
+    var albums: [SuggestedAlbum]
 }
 
 struct AlbumSearch: Decodable {
