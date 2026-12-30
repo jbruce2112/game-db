@@ -62,6 +62,16 @@ final class PriceCheckDecodeTests: XCTestCase {
         XCTAssertEqual(got.value?.cibCents, 5999)
     }
 
+    func testScannedRegionIsTheStartingRegion() throws {
+        func region(_ field: String) throws -> String {
+            let json = #"{"barcode":"4902370536485","games":[],"owned":[]\#(field)}"#
+            return try JSONDecoder().decode(BarcodeSearch.self, from: Data(json.utf8)).startingRegion
+        }
+        XCTAssertEqual(try region(#","region":"jp""#), "jp")
+        XCTAssertEqual(try region(""), "us")
+        XCTAssertEqual(try region(#","region":"kr""#), "us")
+    }
+
     func testHtmlBodyAsksForServerUpdate() {
         let html = Data("<!DOCTYPE html><html><body>Game Library</body></html>".utf8)
         XCTAssertThrowsError(try PriceCheckResult.decode(from: html)) { err in
