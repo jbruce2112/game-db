@@ -1,7 +1,9 @@
 name: Server image
 
 # Tests the server and builds its Docker image. Pull requests only build and
-# check it; a push to main also publishes ghcr.io/jbruce2112/game-db.
+# check it; a push to main also publishes ghcr.io/jbruce2112/media-library.
+# The old name, game-db, is published too, so servers set up before the repo was
+# renamed keep getting updates.
 on:
   push:
     branches: [main]
@@ -53,13 +55,13 @@ jobs:
         with:
           context: .
           load: true
-          tags: game-db:check
+          tags: media-library:check
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Check that the image starts and serves the web app
         run: |
-          docker run -d --name check -p 8080:8080 -e APP_PASSWORD=check -e LAUNCHBOX_ENABLED=0 game-db:check
+          docker run -d --name check -p 8080:8080 -e APP_PASSWORD=check -e LAUNCHBOX_ENABLED=0 media-library:check
           trap 'docker logs check' EXIT
           curl -fsS --retry 15 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/health
           curl -fsS http://127.0.0.1:8080/ | grep -q '/assets/'
@@ -67,7 +69,9 @@ jobs:
       - uses: docker/metadata-action@v6
         id: meta
         with:
-          images: ghcr.io/jbruce2112/game-db
+          images: |
+            ghcr.io/jbruce2112/media-library
+            ghcr.io/jbruce2112/game-db
           tags: |
             type=raw,value=latest
             type=sha

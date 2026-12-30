@@ -80,7 +80,7 @@ func fetchUPCitemdb(ctx context.Context, client *http.Client, code string) (Prod
 		return Product{}, nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "game-db/0.1 (self-hosted library)")
+	req.Header.Set("User-Agent", "media-library/0.1 (self-hosted library)")
 	res, err := client.Do(req)
 	if err != nil {
 		return Product{}, nil, err
@@ -126,7 +126,7 @@ func lookupOpenProducts(ctx context.Context, client *http.Client, code string) (
 		return Product{}, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "game-db/0.1 (self-hosted library)")
+	req.Header.Set("User-Agent", "media-library/0.1 (self-hosted library)")
 	res, err := client.Do(req)
 	if err != nil {
 		return Product{}, err

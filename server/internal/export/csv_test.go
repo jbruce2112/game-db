@@ -44,7 +44,7 @@ func TestLibraryCSVEscapesQuotesAndCommas(t *testing.T) {
 
 func TestFilename(t *testing.T) {
 	now := time.Date(2026, 8, 28, 12, 0, 0, 0, time.UTC)
-	for kind, want := range map[string]string{"game": "game-db-2026-08-28.csv", "music": "music-2026-08-28.csv", "movie": "movies-2026-08-28.csv"} {
+	for kind, want := range map[string]string{"game": "games-2026-08-28.csv", "music": "music-2026-08-28.csv", "movie": "movies-2026-08-28.csv"} {
 		if got := Filename(kind, now); got != want {
 			t.Error(got)
 		}

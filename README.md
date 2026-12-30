@@ -1,6 +1,6 @@
-# game-db
+# Media Library
 
-Media Library: a self-hosted catalog for **physical** games, music and movies. A Go server is the source of truth and hosts the web UI. The iOS app works fully offline and syncs when the server is reachable.
+A self-hosted catalog for **physical** games, music and movies. A Go server is the source of truth and hosts the web UI. The iOS app works fully offline and syncs when the server is reachable.
 
 Game metadata and poster art come from [IGDB](https://www.igdb.com/). Physical box fronts for each copy's region come from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com/) (no key needed). Where that has no good scan, the server uses the shop pictures [UPCitemdb](https://www.upcitemdb.com/) lists for the copy's barcode, and [TheGamesDB](https://thegamesdb.net/) as an optional last source.
 
@@ -20,18 +20,20 @@ Open http://localhost:8080 and sign in with `APP_PASSWORD`. To publish a differe
 
 ### Updating
 
-Every change to the server or web app on `main` is tested, built, and published to `ghcr.io/jbruce2112/game-db` for Intel/AMD and ARM. To update the server:
+Every change to the server or web app on `main` is tested, built, and published to `ghcr.io/jbruce2112/media-library` for Intel/AMD and ARM. To update the server:
 
 ```bash
 docker compose pull
 docker compose up -d
 ```
 
+The repo and image used to be called `game-db`. The same builds are still published under that name, so a server set up with it keeps updating.
+
 `./data` and `.env` are kept. Run `git pull` too when `docker-compose.yml` or `.env.example` has changed. Each build is also tagged with its commit, such as `sha-e739c5c`; to go back to one, put that tag in place of `latest` in `docker-compose.yml`. To run your own changes, use `docker compose up --build`.
 
 ### Other machines on the LAN
 
-This app is **not** on port 80. Other Docker apps on the same IP are often reverse-proxied at `http://192.168.1.50/` or HTTPS. Game-db is published as:
+This app is **not** on port 80. Other Docker apps on the same IP are often reverse-proxied at `http://192.168.1.50/` or HTTPS. Media Library is published as:
 
 `http://192.168.1.50:8080` (or `http://192.168.1.50:8078` if `HTTP_PORT=8078`).
 
@@ -80,7 +82,7 @@ It keeps the newest backup from each of the last 7 days and 4 weeks that have on
 **These backups are on the same disk as the library.** To survive a lost disk, copy the folder to another machine now and then, for example from a nightly cron job there:
 
 ```bash
-rsync -a --delete user@server:/path/to/game-db/data/backups/ ~/game-db-backups/
+rsync -a --delete user@server:/path/to/media-library/data/backups/ ~/media-library-backups/
 ```
 
 ### Restoring one
@@ -184,5 +186,7 @@ Prices come from current Buy It Now asking prices, not sold prices. Each is the 
 To price a special edition or budget reprint, fill in Edition ("Collector's Edition", "Greatest Hits") or add the barcode. "My price" on a game overrides the market price.
 
 ## Layout
+
+The Go module, the `gamedb` command, the Xcode project, the app's bundle ID, and the database files keep the old name. Changing the bundle ID or the database file names would cut the app and server off from their existing data.
 
 See `plan.md` for the v1 design (sync, auth, data model, backlog).

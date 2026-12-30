@@ -1,10 +1,10 @@
-# Physical video game library (game-db) — v1 plan
+# Physical video game library (media-library, formerly game-db) — v1 plan
 
 ## Context
 
 Build a self-hosted replacement for the core CLZ Games workflow: catalog a **physical** video game collection, browse it on the web, and manage it on iPhone even when the home server is unreachable. Data lives on hardware you control, not a paid cloud.
 
-This is a greenfield repo (`/Users/john/src/game-db`). v1 is intentionally small. Barcode scan, pricing, wishlists, hardware, and custom fields come later.
+This is a greenfield repo. v1 is intentionally small. Barcode scan, pricing, wishlists, hardware, and custom fields come later.
 
 ## Locked decisions
 
@@ -32,7 +32,7 @@ This is a greenfield repo (`/Users/john/src/game-db`). v1 is intentionally small
                  │ REST + /sync
                  │ Authorization: Bearer <token>
 ┌────────────────▼─────────────────┐         ┌─────────────┐
-│  game-db server (Go)             │────────▶│  IGDB API   │
+│  Media Library server (Go)       │────────▶│  IGDB API   │
 │  SQLite + cover files            │ cache   │  (Twitch)   │
 │  serves API + web dist           │         └─────────────┘
 └────────────────▲─────────────────┘

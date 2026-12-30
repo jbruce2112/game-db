@@ -216,7 +216,7 @@ func (h *Handler) downloadPicture(ctx context.Context, link string) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "game-db/0.1 (self-hosted library)")
+	req.Header.Set("User-Agent", "media-library/0.1 (self-hosted library)")
 	resp, err := h.pictures.Do(req)
 	if err != nil {
 		return nil, err

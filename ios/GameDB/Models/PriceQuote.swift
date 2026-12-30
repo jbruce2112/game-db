@@ -133,7 +133,7 @@ struct PriceCheckResult: Codable {
         let trimmed = String(data: data, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if trimmed.hasPrefix("<") || trimmed.lowercased().contains("<html") {
-            throw APIError.server("Price check needs a server update. Rebuild and restart game-db.")
+            throw APIError.server("Price check needs a server update. Rebuild and restart it.")
         }
         do {
             return try JSONDecoder().decode(PriceCheckResult.self, from: data)

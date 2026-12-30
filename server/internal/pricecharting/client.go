@@ -165,7 +165,7 @@ func (c *Client) get(ctx context.Context, path string, extra url.Values) ([]byte
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "game-db/0.1 (self-hosted library)")
+	req.Header.Set("User-Agent", "media-library/0.1 (self-hosted library)")
 	res, err := c.HTTP.Do(req)
 	if err != nil {
 		return nil, redact.URL(err)

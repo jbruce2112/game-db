@@ -55,7 +55,7 @@ enum MediaLibrary: String, CaseIterable, Identifiable {
     }
 
     /// How an exported CSV's name starts.
-    var fileName: String { self == .game ? "game-db" : title.lowercased() }
+    var fileName: String { title.lowercased() }
 }
 
 /// Names short enough for a row of buttons.
