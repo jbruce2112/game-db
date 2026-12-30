@@ -13,7 +13,7 @@
 		A10000000000000000000015 /* PriceQuote.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* PriceQuote.swift */; };
 		A200000000000000000000A2 /* Artwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000000000000000000A2 /* Artwork.swift */; };
 		A30000000000000000000C10 /* MediaLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C10 /* MediaLibrary.swift */; };
-		A30000000000000000000C30 /* AlbumDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C30 /* AlbumDetails.swift */; };
+		A30000000000000000000C33 /* AlbumDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C33 /* AlbumDetails.swift */; };
 		A10000000000000000000003 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* Database.swift */; };
 		A10000000000000000000004 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* LibraryStore.swift */; };
 		A10000000000000000000005 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* KeychainStore.swift */; };
@@ -62,7 +62,7 @@
 		B10000000000000000000015 /* PriceQuote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceQuote.swift; sourceTree = "<group>"; };
 		B200000000000000000000A2 /* Artwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Artwork.swift; sourceTree = "<group>"; };
 		B30000000000000000000C10 /* MediaLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaLibrary.swift; sourceTree = "<group>"; };
-		B30000000000000000000C30 /* AlbumDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumDetails.swift; sourceTree = "<group>"; };
+		B30000000000000000000C33 /* AlbumDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumDetails.swift; sourceTree = "<group>"; };
 		B10000000000000000000003 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
 		B10000000000000000000004 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000005 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
@@ -154,7 +154,7 @@
 				B10000000000000000000015 /* PriceQuote.swift */,
 				B200000000000000000000A2 /* Artwork.swift */,
 				B30000000000000000000C10 /* MediaLibrary.swift */,
-				B30000000000000000000C30 /* AlbumDetails.swift */,
+				B30000000000000000000C33 /* AlbumDetails.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -320,7 +320,7 @@
 				A10000000000000000000015 /* PriceQuote.swift in Sources */,
 				A200000000000000000000A2 /* Artwork.swift in Sources */,
 				A30000000000000000000C10 /* MediaLibrary.swift in Sources */,
-				A30000000000000000000C30 /* AlbumDetails.swift in Sources */,
+				A30000000000000000000C33 /* AlbumDetails.swift in Sources */,
 				A10000000000000000000003 /* Database.swift in Sources */,
 				A10000000000000000000004 /* LibraryStore.swift in Sources */,
 				A10000000000000000000005 /* KeychainStore.swift in Sources */,
