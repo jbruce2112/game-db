@@ -376,7 +376,9 @@ func priceBuckets(in []match) prices {
 	return p
 }
 
-// marketPrice is the median without outliers, or nil for too few listings.
+// marketPrice is the lower quartile of the listings that aren't outliers, or nil
+// for too few. Asking prices run above what copies sell for, so the cheaper end
+// is closer to the market than the middle.
 func marketPrice(cents []int) *int {
 	mid := medianPtr(cents)
 	if mid == nil {
@@ -391,7 +393,7 @@ func marketPrice(cents []int) *int {
 	if len(kept) < minListings {
 		return nil
 	}
-	return medianPtr(kept)
+	return lowerQuartilePtr(kept)
 }
 
 func phrases(list ...string) []string {
