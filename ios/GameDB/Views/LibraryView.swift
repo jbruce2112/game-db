@@ -17,7 +17,7 @@ struct LibraryView: View {
             PlatformSidebar {
                 compactColumn = .detail
             }
-                .navigationTitle("Platforms")
+                .navigationTitle(store.library.formatsLabel)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { showSettings = true } label: {
@@ -35,7 +35,7 @@ struct LibraryView: View {
                         .accessibilityLabel("Statistics")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Game Library") { compactColumn = .detail }
+                        Button(store.library.title) { compactColumn = .detail }
                     }
                 }
         } detail: {
@@ -46,7 +46,13 @@ struct LibraryView: View {
         .sheet(item: $csvShare) { share in
             ShareSheet(items: [share.url])
         }
-        .sheet(isPresented: $showAdd) { AddGameView() }
+        .sheet(isPresented: $showAdd) {
+            if store.library == .game {
+                AddGameView()
+            } else {
+                AddItemView(library: store.library)
+            }
+        }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showPriceCheck) { PriceCheckView() }
     }
@@ -54,8 +60,11 @@ struct LibraryView: View {
     private var libraryStack: some View {
         NavigationStack {
             let shown = store.filtered
-            Group {
+            VStack(spacing: 0) {
                 if shown.isEmpty {
+                    LibrarySwitcher()
+                        .padding(.horizontal)
+                        .padding(.top, 8)
                     ContentUnavailableView(
                         emptyTitle,
                         systemImage: "square.stack",
@@ -64,6 +73,9 @@ struct LibraryView: View {
                     .padding(.bottom, 88)
                 } else {
                     ScrollView {
+                        LibrarySwitcher()
+                            .padding(.horizontal)
+                            .padding(.top, 8)
                         if let cents = store.valueCents(of: shown) {
                             Text("Shelf \(PriceQuote.usd(cents))")
                                 .font(.subheadline)
@@ -103,7 +115,7 @@ struct LibraryView: View {
                     .refreshable { await store.runSync() }
                 }
             }
-            .navigationTitle(store.platformFilter.isEmpty ? "Game Library" : store.platformFilter)
+            .navigationTitle(store.platformFilter.isEmpty ? store.library.title : store.platformFilter)
             .navigationDestination(for: LibraryItem.self) { item in
                 GameDetailView(itemID: item.id)
             }
@@ -122,19 +134,21 @@ struct LibraryView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Section("Cover art") {
-                            Button {
-                                store.coverArt = .poster
-                            } label: {
-                                Label("IGDB posters", systemImage: store.coverArt == .poster ? "checkmark" : "photo")
+                        if store.library == .game {
+                            Section("Cover art") {
+                                Button {
+                                    store.coverArt = .poster
+                                } label: {
+                                    Label("IGDB posters", systemImage: store.coverArt == .poster ? "checkmark" : "photo")
+                                }
+                                Button {
+                                    store.coverArt = .box
+                                } label: {
+                                    Label("Platform boxes", systemImage: store.coverArt == .box ? "checkmark" : "shippingbox")
+                                }
                             }
-                            Button {
-                                store.coverArt = .box
-                            } label: {
-                                Label("Platform boxes", systemImage: store.coverArt == .box ? "checkmark" : "shippingbox")
-                            }
+                            Button("Price check", systemImage: "dollarsign.circle") { showPriceCheck = true }
                         }
-                        Button("Price check", systemImage: "dollarsign.circle") { showPriceCheck = true }
                         Button("Statistics", systemImage: "chart.bar") { showStats = true }
                         Section("Sort") {
                             Button {
@@ -149,8 +163,7 @@ struct LibraryView: View {
                             }
                         }
                         Button("Export CSV", systemImage: "square.and.arrow.up") {
-                            let active = store.items.filter { ($0.deletedAt ?? "").isEmpty }
-                            if let url = try? LibraryCSV.fileURL(from: active) {
+                            if let url = try? LibraryCSV.fileURL(from: store.shelf, library: store.library) {
                                 csvShare = CSVShare(url: url)
                             }
                         }
@@ -166,7 +179,7 @@ struct LibraryView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Add game")
+                    .accessibilityLabel("Add \(store.library.item)")
                 }
             }
             .overlay(alignment: .bottom) {
@@ -174,7 +187,7 @@ struct LibraryView: View {
                     .padding(.bottom, 10)
             }
             .confirmationDialog(
-                "Delete \(pendingDelete?.title ?? "this game")?",
+                "Delete \(pendingDelete?.title ?? "this \(store.library.item)")?",
                 isPresented: Binding(
                     get: { pendingDelete != nil },
                     set: { if !$0 { pendingDelete = nil } }
@@ -194,7 +207,7 @@ struct LibraryView: View {
 
     private var emptyTitle: String {
         if !store.query.isEmpty || !store.platformFilter.isEmpty {
-            return "No matching games"
+            return "No matching \(store.library.items)"
         }
         return "Nothing on the shelf yet"
     }
@@ -203,7 +216,7 @@ struct LibraryView: View {
         if !store.query.isEmpty || !store.platformFilter.isEmpty {
             return "Try a different title or clear the filter."
         }
-        return "Add a game, even while offline."
+        return "Add \(store.library.itemWithArticle), even while offline."
     }
 }
 
@@ -296,7 +309,7 @@ private struct PlatformSidebar: View {
 
     var body: some View {
         List {
-            platformRow(label: "All games", count: store.shelfCount, id: "")
+            platformRow(label: "All \(store.library.items)", count: store.shelfCount, id: "")
             ForEach(store.platformCounts, id: \.name) { row in
                 platformRow(label: row.name, count: row.count, id: row.name)
             }

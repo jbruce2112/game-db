@@ -62,8 +62,8 @@ final class APIClient {
         return try JSONDecoder().decode(MeResponse.self, from: data)
     }
 
-    func importCSV(_ data: Data) async throws -> Int {
-        var req = try request(path: "/v1/library/import", method: "POST")
+    func importCSV(_ data: Data, library: MediaLibrary) async throws -> Int {
+        var req = try request(url: try url("/v1/library/import", kind: library.rawValue), method: "POST")
         req.setValue("text/csv", forHTTPHeaderField: "Content-Type")
         req.httpBody = data
         let (body, resp) = try await session.data(for: req)
@@ -71,17 +71,17 @@ final class APIClient {
         return try JSONDecoder().decode(ImportResponse.self, from: body).imported
     }
 
-    func libraryItems() async throws -> [LibraryItem] {
-        let (data, resp) = try await session.data(for: try request(path: "/v1/library", method: "GET"))
+    func libraryItems(kind: String) async throws -> [LibraryItem] {
+        let (data, resp) = try await session.data(for: try request(url: try url("/v1/library", kind: kind), method: "GET"))
         try throwIfNeeded(resp, data: data)
         return try JSONDecoder().decode(LibraryEnvelope.self, from: data).items
     }
 
-    func sync(cursor: Int64, changes: [LibraryItem]) async throws -> SyncResponse {
-        struct Body: Codable { var cursor: Int64; var changes: [LibraryItem]; var kinds = LibraryItem.kinds }
+    func sync(cursor: Int64, changes: [LibraryItem], kinds: [String]) async throws -> SyncResponse {
+        struct Body: Codable { var cursor: Int64; var changes: [LibraryItem]; var kinds: [String] }
         var req = try request(path: "/v1/sync", method: "POST")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONEncoder().encode(Body(cursor: cursor, changes: changes))
+        req.httpBody = try JSONEncoder().encode(Body(cursor: cursor, changes: changes, kinds: kinds))
         let (data, resp) = try await session.data(for: req)
         try throwIfNeeded(resp, data: data)
         return try JSONDecoder().decode(SyncResponse.self, from: data)
@@ -229,6 +229,10 @@ final class APIClient {
         return baseURL.appending(path: trimmed)
     }
 
+    private func url(_ path: String, kind: String) throws -> URL {
+        try url(path).appending(queryItems: [URLQueryItem(name: "kind", value: kind)])
+    }
+
     private func throwIfNeeded(_ resp: URLResponse, data: Data) throws {
         guard let http = resp as? HTTPURLResponse else { return }
         if http.statusCode == 401 { throw APIError.unauthorized }
@@ -245,6 +249,9 @@ struct MeResponse: Decodable {
     var igdbConfigured: Bool
     var pricechartingConfigured: Bool
     var boxArtConfigured: Bool
+    /// The libraries both this app and the server know. Older servers list none
+    /// and would save an album as a game.
+    var kinds: [String]
     enum CodingKeys: String, CodingKey {
         case igdbConfigured = "igdb_configured"
         case pricechartingConfigured = "pricecharting_configured"
@@ -252,6 +259,7 @@ struct MeResponse: Decodable {
         case ebayConfigured = "ebay_configured"
         case tgdbConfigured = "tgdb_configured"
         case boxArtConfigured = "box_art_configured"
+        case kinds
     }
 
     init(from decoder: Decoder) throws {
@@ -264,6 +272,8 @@ struct MeResponse: Decodable {
         // Servers from before LaunchBox art only report TheGamesDB.
         let tgdb = try c.decodeIfPresent(Bool.self, forKey: .tgdbConfigured) ?? false
         boxArtConfigured = try c.decodeIfPresent(Bool.self, forKey: .boxArtConfigured) ?? tgdb
+        let known = try c.decodeIfPresent([String].self, forKey: .kinds) ?? []
+        kinds = MediaLibrary.allCases.filter { $0 == .game || known.contains($0.rawValue) }.map(\.rawValue)
     }
 }
 private struct SearchEnvelope: Codable { var games: [SearchGame] }

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, formatUSD, valueCents } from "../api";
+import { type LibraryInfo, capitalized } from "../libraries";
 import { unifyPlatforms } from "../versions";
 import type { LibraryItem } from "../types";
 
@@ -21,10 +22,12 @@ const completenessLabels: Record<string, string> = {
   unknown: "Unknown",
 };
 
-export default function Stats() {
+export default function Stats({ lib: info }: { lib: LibraryInfo }) {
+  const isGames = info.kind === "game";
+  const format = info.format.toLowerCase();
   const lib = useQuery({
-    queryKey: ["library", "title"],
-    queryFn: () => api.library({ sort: "title" }),
+    queryKey: ["library", info.kind, "title"],
+    queryFn: () => api.library({ kind: info.kind, sort: "title" }),
   });
   const items = useMemo(() => unifyPlatforms(lib.data?.items ?? []), [lib.data]);
   const stats = useMemo(() => buildStats(items), [items]);
@@ -43,7 +46,7 @@ export default function Stats() {
   async function clearCache() {
     if (
       !confirm(
-        "Clear cached covers, eBay prices, and lookup data? Games, dates, notes, and your own prices are kept. Covers and prices will download again.",
+        "Clear cached covers, eBay prices, and lookup data? Everything on your shelves, with its dates, notes, and your own prices and pictures, is kept. Covers and prices will download again.",
       )
     ) {
       return;
@@ -66,12 +69,12 @@ export default function Stats() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
-      <Link to="/" className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← Game Library
+      <Link to={info.path} className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
+        ← {info.name}
       </Link>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">Statistics</h1>
       <p className="mt-1 text-sm text-[#9aa3b2]">
-        {lib.isLoading ? "Loading…" : `${stats.total} game${stats.total === 1 ? "" : "s"} on the shelf`}
+        {lib.isLoading ? "Loading…" : `${stats.total} ${stats.total === 1 ? info.item : info.items} on the shelf`}
       </p>
 
       {lib.isError && <p className="mt-10 text-red-400">Could not load library.</p>}
@@ -83,8 +86,8 @@ export default function Stats() {
       {stats.total > 0 && (
         <div className="mt-8 space-y-10">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Hero label="Games" value={stats.total} />
-            <Hero label="Platforms" value={stats.platforms.length} />
+            <Hero label={capitalized(info.items)} value={stats.total} />
+            <Hero label={info.formats} value={stats.platforms.length} />
             <Hero label="With cover" value={pct(stats.withCover, stats.total)} />
             <Hero label="With barcode" value={pct(stats.withBarcode, stats.total)} />
           </div>
@@ -92,7 +95,8 @@ export default function Stats() {
           <YearSection
             title="Added by year"
             footer="Copies added in each year. Empty years are shown as zero."
-            filterLabel="Filter added-by-year chart by platform"
+            filterLabel={`Filter added-by-year chart by ${format}`}
+            allLabel={`All ${info.formats.toLowerCase()}`}
             platforms={stats.platforms.map((p) => p.name)}
             platform={yearPlatform}
             onPlatform={setYearPlatform}
@@ -101,7 +105,8 @@ export default function Stats() {
           <YearSection
             title="Shelf size"
             footer="Running total of copies on the shelf by the end of each year."
-            filterLabel="Filter shelf-size chart by platform"
+            filterLabel={`Filter shelf-size chart by ${format}`}
+            allLabel={`All ${info.formats.toLowerCase()}`}
             platforms={stats.platforms.map((p) => p.name)}
             platform={cumulativePlatform}
             onPlatform={setCumulativePlatform}
@@ -112,7 +117,7 @@ export default function Stats() {
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Hero label="Shelf value" value={formatUSD(stats.shelfCents) ?? "—"} />
-                <Hero label="Median asking" value={formatUSD(stats.medianCents) ?? "—"} />
+                <Hero label={isGames ? "Median asking" : "Median"} value={formatUSD(stats.medianCents) ?? "—"} />
                 <Hero label="Priced" value={pct(stats.priced, stats.total)} />
                 <Hero
                   label={stats.highest ? `Highest · ${stats.highest.title}` : "Highest"}
@@ -120,16 +125,18 @@ export default function Stats() {
                 />
               </div>
               <p className="text-xs text-[#9aa3b2]">
-                Your own prices where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB quote when present.
+                {isGames
+                  ? "Your own prices where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB quote when present."
+                  : "From the prices you entered."}
               </p>
-              <MoneySection title="Value by platform" rows={stats.valueByPlatform} totalCents={stats.shelfCents} />
+              <MoneySection title={`Value by ${format}`} rows={stats.valueByPlatform} totalCents={stats.shelfCents} />
               <Ranked title="Most expensive" rows={stats.mostExpensive} />
             </>
           )}
 
-          <Section title="Platforms" rows={stats.platforms} total={stats.total} />
+          <Section title={info.formats} rows={stats.platforms} total={stats.total} />
           <Section title="Region" rows={stats.regions} total={stats.total} />
-          <Section title="Completeness" rows={stats.completeness} total={stats.total} />
+          {isGames && <Section title="Completeness" rows={stats.completeness} total={stats.total} />}
         </div>
       )}
 
@@ -203,6 +210,7 @@ function YearSection({
   title,
   footer,
   filterLabel,
+  allLabel,
   platforms,
   platform,
   onPlatform,
@@ -211,6 +219,7 @@ function YearSection({
   title: string;
   footer: string;
   filterLabel: string;
+  allLabel: string;
   platforms: string[];
   platform: string;
   onPlatform: (value: string) => void;
@@ -226,7 +235,7 @@ function YearSection({
           className="rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-1.5 text-sm"
           aria-label={filterLabel}
         >
-          <option value="">All platforms</option>
+          <option value="">{allLabel}</option>
           {platforms.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -372,7 +381,7 @@ function Ranked({
       <ol className="mt-3 divide-y divide-[#2a2e38] overflow-hidden rounded-xl border border-[#2a2e38]">
         {rows.map((row, i) => (
           <li key={row.id}>
-            <Link to={`/game/${row.id}`} className="flex items-baseline gap-3 px-3 py-2 hover:bg-[#16181f]">
+            <Link to={`/item/${row.id}`} className="flex items-baseline gap-3 px-3 py-2 hover:bg-[#16181f]">
               <span className="w-5 shrink-0 tabular-nums text-xs text-[#9aa3b2]">{i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{row.title}</span>

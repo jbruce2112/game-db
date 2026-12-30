@@ -1,6 +1,6 @@
 # game-db
 
-Self-hosted catalog for a **physical** video game collection. A Go server is the source of truth and hosts the web UI. The iOS app works fully offline and syncs when the server is reachable.
+Media Library: a self-hosted catalog for **physical** games, music and movies. A Go server is the source of truth and hosts the web UI. The iOS app works fully offline and syncs when the server is reachable.
 
 Game metadata and poster art come from [IGDB](https://www.igdb.com/). Physical box fronts for each copy's region come from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com/) (no key needed). Where that has no good scan, the server uses the shop pictures [UPCitemdb](https://www.upcitemdb.com/) lists for the copy's barcode, and [TheGamesDB](https://thegamesdb.net/) as an optional last source.
 
@@ -95,8 +95,8 @@ docker compose up -d
 ```
 
 - The current library is saved first, as `before-restore-…`. Restore that name to undo. The last 3 of these are kept.
-- The library goes back to that day on the server and, at its next sync, on the phone. Games added since then are removed, but edits the phone hasn't synced yet are kept.
-- If the database is missing or damaged, the backup is put in its place and a damaged file is set aside. The phone then uploads the games it has that the backup doesn't.
+- The library goes back to that day on the server and, at its next sync, on the phone. Items added since then are removed, but edits the phone hasn't synced yet are kept.
+- If the database is missing or damaged, the backup is put in its place and a damaged file is set aside. The phone then uploads the items it has that the backup doesn't.
 - On a new machine, copy the backups into `./data/backups` and run the same commands. Then sign in again on each device, because sign-ins aren't kept in backups.
 
 ## Local development
@@ -133,6 +133,14 @@ Scan a box UPC/EAN to add a game.
 The server looks the code up in a product catalog (upcitemdb, then Open Products Facts), caches the result, then searches IGDB with a cleaned title. These catalogs often miss Japanese and other Asian releases, so add those by title. The barcode is stored on the copy and included in CSV export/import. There is no official IGDB barcode field, so a miss still lets you add the title by hand with the code attached.
 
 **Barcode fixes** on the web library page does this for games you already have. Press Start and the server looks up about 80 barcodes a day (the free catalog's limit, with some left for scanning), then suggests editions and regions for you to approve and flags barcodes that seem to belong to another game. It also suggests a better title for games saved under a shop's name for them, and one spelling for platforms that are spelled two ways. Nothing changes until you approve it.
+
+## Games, music and movies
+
+The switcher at the top of the library changes between Games, Music and Movies. Each has its own shelf, statistics, and CSV export and import.
+
+Albums and movies are typed in by hand for now: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price. Searching a catalog by title or barcode only works for games so far.
+
+Update the server before the iPhone app. Until then the app hides Music and Movies.
 
 ## Versions of a game
 

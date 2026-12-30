@@ -1,4 +1,4 @@
-import type { Artwork, BarcodeReview, BarcodeSearch, BarcodeSuggestion, GameVersions, LibraryItem, Platform, PriceCheck, SearchGame } from "./types";
+import type { Artwork, BarcodeReview, BarcodeSearch, BarcodeSuggestion, GameVersions, Kind, LibraryItem, Platform, PriceCheck, SearchGame } from "./types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -38,13 +38,9 @@ export const api = {
       body: JSON.stringify({ password }),
     }),
   logout: () => req<void>("/v1/auth/logout", { method: "POST" }),
-  library: (params?: { q?: string; platform?: string; sort?: string }) => {
-    const qs = new URLSearchParams();
-    if (params?.q) qs.set("q", params.q);
-    if (params?.platform) qs.set("platform", params.platform);
-    if (params?.sort) qs.set("sort", params.sort);
-    const s = qs.toString();
-    return req<{ items: LibraryItem[]; covers_pending?: number; boxes_pending?: number; prices_pending?: number }>(`/v1/library${s ? `?${s}` : ""}`);
+  library: (params: { kind: Kind; sort: string }) => {
+    const s = new URLSearchParams(params).toString();
+    return req<{ items: LibraryItem[]; covers_pending?: number; boxes_pending?: number; prices_pending?: number }>(`/v1/library?${s}`);
   },
   get: (id: string) => req<LibraryItem>(`/v1/library/${id}`),
   /** With check_owned, fails with `owned` when the library already has such a copy. */
@@ -66,8 +62,8 @@ export const api = {
     }),
   resetArtwork: (id: string) => req<LibraryItem>(`/v1/library/${id}/artwork`, { method: "DELETE" }),
   platforms: () => req<{ platforms: Platform[] }>("/v1/platforms"),
-  importCSV: async (file: File) => {
-    const res = await fetch("/v1/library/import", {
+  importCSV: async (kind: Kind, file: File) => {
+    const res = await fetch(`/v1/library/import?kind=${kind}`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "text/csv" },
@@ -80,13 +76,12 @@ export const api = {
     }
     return data as { imported: number };
   },
-  exportCSV: async (params?: { q?: string; platform?: string; sort?: string }) => {
-    const qs = new URLSearchParams();
-    if (params?.q) qs.set("q", params.q);
-    if (params?.platform) qs.set("platform", params.platform);
-    if (params?.sort) qs.set("sort", params.sort);
-    const s = qs.toString();
-    const res = await fetch(`/v1/library.csv${s ? `?${s}` : ""}`, { credentials: "include" });
+  exportCSV: async (params: { kind: Kind; q?: string; platform?: string; sort?: string }) => {
+    const qs = new URLSearchParams({ kind: params.kind });
+    if (params.q) qs.set("q", params.q);
+    if (params.platform) qs.set("platform", params.platform);
+    if (params.sort) qs.set("sort", params.sort);
+    const res = await fetch(`/v1/library.csv?${qs}`, { credentials: "include" });
     if (!res.ok) {
       throw new Error("Export failed");
     }

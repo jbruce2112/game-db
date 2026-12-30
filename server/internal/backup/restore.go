@@ -16,7 +16,7 @@ import (
 )
 
 type Restored struct {
-	Games   int
+	Items   int    // in all libraries
 	Saved   string // the backup made of what was replaced
 	Damaged string // where an unreadable database was moved
 }
@@ -86,7 +86,7 @@ func Restore(ctx context.Context, dataDir, name string) (Restored, error) {
 			return res, err
 		}
 	}
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM library_items WHERE deleted_at IS NULL`).Scan(&res.Games); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM library_items WHERE deleted_at IS NULL`).Scan(&res.Items); err != nil {
 		return res, err
 	}
 	// Leaves one complete file, with no log next to it.

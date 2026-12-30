@@ -6,7 +6,7 @@ struct CoverView: View {
     @Environment(LibraryStore.self) private var store
     @State private var image: UIImage?
 
-    private var boxMode: Bool { store.coverArt == .box }
+    private var boxMode: Bool { store.coverArt == .box || item.library != .game }
 
     var body: some View {
         Group {
@@ -27,7 +27,7 @@ struct CoverView: View {
                         .multilineTextAlignment(.center)
                         .padding(6)
                 }
-                .aspectRatio(3 / 4, contentMode: .fit)
+                .aspectRatio(item.library.coverRatio, contentMode: .fit)
             }
         }
         .clipped()

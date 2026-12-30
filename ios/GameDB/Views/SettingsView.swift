@@ -30,13 +30,13 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Section("Library") {
+                Section(store.library.title) {
                     Button("Import CSV") { showImporter = true }
-                    Text("Replaces the entire library. If a server is connected, it is wiped too.")
+                    Text("Replaces all your \(store.library.items), also on a connected server. Your other libraries stay as they are.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Section("Cover art") {
+                Section("Game cover art") {
                     Picker("Artwork", selection: Binding(
                         get: { store.coverArt },
                         set: { store.coverArt = $0 }
@@ -99,11 +99,11 @@ struct SettingsView: View {
                 }
             }
             .confirmationDialog(
-                "Replace entire library with this CSV?",
+                "Replace all your \(store.library.items) with this CSV?",
                 isPresented: $confirmImport,
                 titleVisibility: .visible
             ) {
-                Button("Replace library", role: .destructive) {
+                Button("Replace \(store.library.items)", role: .destructive) {
                     if let pendingCSV {
                         Task { await store.importCSV(pendingCSV) }
                     }

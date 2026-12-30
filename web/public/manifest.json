@@ -1,8 +1,8 @@
 {
   "id": "/game-library",
-  "name": "Game Library",
-  "short_name": "Game Library",
-  "description": "Physical video game collection",
+  "name": "Media Library",
+  "short_name": "Media Library",
+  "description": "Physical games, music and movies",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

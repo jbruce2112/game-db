@@ -23,7 +23,7 @@ struct ArtworkPickerView: View {
                         Label("Use a photo", systemImage: "photo.on.rectangle")
                     }
                     if choices?.chosen == true {
-                        Button("Use automatic art") {
+                        Button(item.library == .game ? "Use automatic art" : "Remove the picture") {
                             save { try await store.resetArtwork(for: item) }
                         }
                     }
@@ -34,7 +34,7 @@ struct ArtworkPickerView: View {
                         if choices.building {
                             Text("The server is downloading the box art list for the first time. Try again in a few minutes.")
                                 .foregroundStyle(.secondary)
-                        } else if choices.options.isEmpty {
+                        } else if choices.options.isEmpty, item.library == .game {
                             Text("Nothing found for this title on \(item.platform). Try a shorter title, or use a photo.")
                                 .foregroundStyle(.secondary)
                         }
@@ -49,9 +49,10 @@ struct ArtworkPickerView: View {
                 .disabled(saving)
             }
             .overlay { if saving { ProgressView().controlSize(.large) } }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: item.title)
-            .onSubmit(of: .search) { Task { await load() } }
-            .navigationTitle("Change artwork")
+            .modifier(ArtworkSearch(enabled: item.library == .game, query: $query, prompt: item.title) {
+                Task { await load() }
+            })
+            .navigationTitle(item.library == .game ? "Change artwork" : "Change picture")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -132,6 +133,24 @@ struct ArtworkPickerView: View {
             UIColor.white.setFill()
             context.fill(CGRect(origin: .zero, size: size))
             image.draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
+}
+
+/// The search field, only for games: there is nothing to search for the others yet.
+private struct ArtworkSearch: ViewModifier {
+    var enabled: Bool
+    @Binding var query: String
+    var prompt: String
+    var submit: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+                .onSubmit(of: .search, submit)
+        } else {
+            content
         }
     }
 }

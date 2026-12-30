@@ -70,8 +70,8 @@ func List(dataDir string) ([]Backup, error) {
 	return out, nil
 }
 
-// Games counts the games in a backup.
-func (b Backup) Games() (int, error) {
+// Items counts what is in a backup, in all libraries.
+func (b Backup) Items() (int, error) {
 	db, err := openReadOnly(b.path)
 	if err != nil {
 		return 0, err
