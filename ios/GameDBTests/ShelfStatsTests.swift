@@ -1,6 +1,9 @@
 import XCTest
 @testable import GameDB
 
+// Xcode's DeveloperToolsSupport also has a LibraryItem.
+private typealias LibraryItem = GameDB.LibraryItem
+
 final class ShelfStatsTests: XCTestCase {
     func testCountsLiveItemsByPlatformRegionAndCompleteness() {
         var us = LibraryItem.newLocal(title: "Sunshine", platform: "GameCube", region: "us", completeness: "cib", notes: "")
