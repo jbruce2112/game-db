@@ -19,6 +19,11 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
     var barcode: String?
     /// Entered by hand; replaces the market price.
     var manualPriceCents: Int?
+    /// Where an album was looked up, and its id there.
+    var catalog: String? = nil
+    var catalogId: String? = nil
+    /// What only this kind of item has, as JSON. See `AlbumDetails`.
+    var details: String? = nil
     var createdAt: String
     var updatedAt: String
     var deletedAt: String?
@@ -54,6 +59,16 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
 
     var library: MediaLibrary { MediaLibrary(rawValue: kind) ?? .game }
 
+    /// Changes some details and leaves the others. Empty text removes one.
+    mutating func setDetails(_ changes: [String: String]) {
+        var all: [String: JSONValue] = [:]
+        if case .object(let old) = JSONValue(text: details) { all = old }
+        for (key, value) in changes {
+            all[key] = value.isEmpty ? nil : .string(value)
+        }
+        details = all.isEmpty ? nil : JSONValue.object(all).text
+    }
+
     static func now() -> String {
         RFC3339.string(Date())
     }
@@ -88,8 +103,18 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
         guard kind == other.kind else { return false }
         if let code = barcode, !code.isEmpty, Self.barcodeKey(code) == Self.barcodeKey(other.barcode ?? "") { return true }
         let sameGame = Self.nameKey(title) == Self.nameKey(other.title) || (igdbGameId != nil && igdbGameId == other.igdbGameId)
-        return sameGame
-            && Self.nameKey(platform) == Self.nameKey(other.platform)
+        guard sameGame else { return false }
+        if library == .music {
+            // Two pressings are different things to own, and so are albums of one
+            // name by different artists.
+            if let catalogId, let id = other.catalogId {
+                guard catalogId == id else { return false }
+            } else {
+                let artists = [self, other].map { Self.nameKey(AlbumDetails(json: $0.details).artist ?? "") }
+                guard artists.contains("") || artists[0] == artists[1] else { return false }
+            }
+        }
+        return Self.nameKey(platform) == Self.nameKey(other.platform)
             && Self.nameKey(edition ?? "") == Self.nameKey(other.edition ?? "")
             && (region == nil || other.region == nil || region == other.region)
     }
@@ -104,7 +129,8 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
     }
 
     var copyLabel: String {
-        [title, platform, edition ?? "Standard", region.map(Self.regionName)].compactMap { $0 }.joined(separator: " · ")
+        [title, library == .music ? AlbumDetails(json: details).artist : nil, platform, edition ?? "Standard", region.map(Self.regionName)]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
     func priceCents(quote: PriceQuote?) -> Int? {
@@ -124,7 +150,8 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
 
 extension LibraryItem: Codable {
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, platform, region, edition, completeness, notes
+        case id, kind, title, platform, region, edition, completeness, notes, catalog, details
+        case catalogId = "catalog_id"
         case igdbPlatformId = "igdb_platform_id"
         case igdbGameId = "igdb_game_id"
         case coverId = "cover_id"
@@ -158,6 +185,9 @@ extension LibraryItem: Codable {
             barcode = nil
         }
         manualPriceCents = try c.decodeIfPresent(Int.self, forKey: .manualPriceCents)
+        catalog = try c.decodeIfPresent(String.self, forKey: .catalog)
+        catalogId = try c.decodeIfPresent(String.self, forKey: .catalogId)
+        details = try c.decodeIfPresent(JSONValue.self, forKey: .details)?.text
         createdAt = try c.decode(String.self, forKey: .createdAt)
         updatedAt = try c.decode(String.self, forKey: .updatedAt)
         if let deleted = try c.decodeIfPresent(String.self, forKey: .deletedAt), !deleted.isEmpty {
@@ -199,6 +229,10 @@ extension LibraryItem: Codable {
         } else {
             try c.encodeNil(forKey: .manualPriceCents)
         }
+        // The server keeps its own when these are missing.
+        try c.encodeIfPresent(catalog, forKey: .catalog)
+        try c.encodeIfPresent(catalogId, forKey: .catalogId)
+        try c.encodeIfPresent(JSONValue(text: details), forKey: .details)
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(updatedAt, forKey: .updatedAt)
         try c.encodeIfPresent(deletedAt, forKey: .deletedAt)
@@ -229,6 +263,9 @@ extension LibraryItem: FetchableRecord, PersistableRecord {
         boxCoverId = row["box_cover_id"]
         barcode = row["barcode"]
         manualPriceCents = row["manual_price_cents"]
+        catalog = row["catalog"]
+        catalogId = row["catalog_id"]
+        details = row["details"]
         createdAt = row["created_at"]
         updatedAt = row["updated_at"]
         deletedAt = row["deleted_at"]
@@ -253,6 +290,9 @@ extension LibraryItem: FetchableRecord, PersistableRecord {
         container["box_cover_id"] = boxCoverId
         container["barcode"] = barcode
         container["manual_price_cents"] = manualPriceCents
+        container["catalog"] = catalog
+        container["catalog_id"] = catalogId
+        container["details"] = details
         container["created_at"] = createdAt
         container["updated_at"] = updatedAt
         container["deleted_at"] = deletedAt

@@ -49,6 +49,8 @@ struct LibraryView: View {
         .sheet(isPresented: $showAdd) {
             if store.library == .game {
                 AddGameView()
+            } else if store.library == .music, store.isPaired, store.albumSearch {
+                AddAlbumView()
             } else {
                 AddItemView(library: store.library)
             }
@@ -89,6 +91,7 @@ struct LibraryView: View {
                                 NavigationLink(value: item) {
                                     GameGridCell(
                                         item: item,
+                                        artist: store.album(of: item).artist,
                                         version: item.versionLabel(showRegion: store.multipleVersions.contains(item.gameKey)),
                                         price: item.priceCents(quote: store.quotes[item.id]).map(PriceQuote.usd)
                                     )
@@ -151,15 +154,22 @@ struct LibraryView: View {
                         }
                         Button("Statistics", systemImage: "chart.bar") { showStats = true }
                         Section("Sort") {
-                            Button {
-                                store.sort = "title"
-                            } label: {
-                                Label("Title", systemImage: store.sort == "title" ? "checkmark" : "textformat")
+                            if store.library == .music {
+                                Button {
+                                    store.order = "artist"
+                                } label: {
+                                    Label("Artist", systemImage: store.order == "artist" ? "checkmark" : "music.mic")
+                                }
                             }
                             Button {
-                                store.sort = "added"
+                                store.order = "title"
                             } label: {
-                                Label("Date added", systemImage: store.sort == "added" ? "checkmark" : "calendar")
+                                Label("Title", systemImage: store.order == "title" ? "checkmark" : "textformat")
+                            }
+                            Button {
+                                store.order = "added"
+                            } label: {
+                                Label("Date added", systemImage: store.order == "added" ? "checkmark" : "calendar")
                             }
                         }
                         Button("Export CSV", systemImage: "square.and.arrow.up") {
@@ -222,6 +232,7 @@ struct LibraryView: View {
 
 private struct GameGridCell: View {
     var item: LibraryItem
+    var artist: String?
     var version: String
     var price: String?
 
@@ -233,6 +244,12 @@ private struct GameGridCell: View {
                 .font(.caption)
                 .foregroundStyle(.primary)
                 .lineLimit(2)
+            if let artist {
+                Text(artist)
+                    .font(.caption2)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+            }
             if !version.isEmpty {
                 Text(version)
                     .font(.caption2)

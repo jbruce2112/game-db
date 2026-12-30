@@ -12,7 +12,11 @@ struct AddItemView: View {
     @State private var format = ""
     @State private var region = "us"
     @State private var edition = ""
-    @State private var barcode = ""
+    @State private var barcode: String
+    @State private var artist = ""
+    @State private var released = ""
+    @State private var label = ""
+    @State private var catalogNumber = ""
     @State private var notes = ""
     @State private var addedCount = 0
     @State private var lastAdded = ""
@@ -21,9 +25,14 @@ struct AddItemView: View {
     @State private var ownedCopies: [LibraryItem] = []
     @State private var askingAboutOwned = false
 
+    init(library: MediaLibrary, barcode: String = "") {
+        self.library = library
+        _barcode = State(initialValue: barcode)
+    }
+
     private var draft: LibraryItem {
         let code = barcode.filter(\.isNumber)
-        return LibraryItem.newLocal(
+        var item = LibraryItem.newLocal(
             title: title.trimmingCharacters(in: .whitespaces),
             platform: format.trimmingCharacters(in: .whitespaces),
             region: region.isEmpty ? nil : region,
@@ -33,6 +42,12 @@ struct AddItemView: View {
             edition: edition,
             library: library
         )
+        if library == .music {
+            item.setDetails([
+                "artist": artist, "released": released, "label": label, "catalog_number": catalogNumber,
+            ].mapValues { $0.trimmingCharacters(in: .whitespaces) })
+        }
+        return item
     }
 
     var body: some View {
@@ -51,9 +66,15 @@ struct AddItemView: View {
                 }
                 Section {
                     TextField("Title", text: $title)
+                    if library == .music { TextField("Artist", text: $artist) }
                     FormatField(format: $format, library: library)
                     EditionFields(edition: $edition, versions: .constant(nil), library: library)
                     RegionPicker(region: $region)
+                    if library == .music {
+                        TextField("Released, such as 1977", text: $released)
+                        TextField("Label", text: $label)
+                        TextField("Catalog number", text: $catalogNumber)
+                    }
                     HStack {
                         TextField("Barcode", text: $barcode)
                             .keyboardType(.numberPad)
@@ -124,6 +145,10 @@ struct AddItemView: View {
         title = ""
         edition = ""
         barcode = ""
+        artist = ""
+        released = ""
+        label = ""
+        catalogNumber = ""
         notes = ""
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }

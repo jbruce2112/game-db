@@ -89,7 +89,7 @@ One row per physical copy. Duplicates allowed (two copies of the same title). A 
 | `manual_price_cents` | Nullable price entered by hand; replaces the market price |
 | `kind` | Which library the item is in: `game` / `music` / `movie`. Fixed when the item is added |
 | `catalog` / `catalog_id` | Where an item other than a game was looked up, and its id there. Games use the `igdb_*` columns |
-| `details` | JSON object of what only one kind has, such as tracks. Not on the iPhone yet, like `catalog` |
+| `details` | JSON object of what only one kind has, such as tracks |
 | `created_at` / `updated_at` | UTC RFC3339 |
 | `deleted_at` | Tombstone; rows are hidden, not hard-deleted |
 | `dirty` | Client-only: needs push |
@@ -137,6 +137,7 @@ An album is added by its barcode, its catalog number, or words from the artist a
 - `catalog_lookups` records finished lookups. An album whose tracks or cover are missing there is asked for again after 30 days.
 - MusicBrainz allows one request a second and is often busy, so requests share one queue and are repeated for up to 16 seconds. `MUSICBRAINZ_CONTACT` is the address it asks for.
 - Its data is public domain (CC0), so it can be stored. Discogs isn't used: its API terms forbid showing anything more than six hours old, which a library that works offline can't follow. Its monthly downloads are a possible later source for pressings that MusicBrainz lacks.
+- The iPhone looks albums up through the server, keeps `details` as JSON text so that fields it doesn't know survive an edit, and syncs again 6 and 26 seconds after adding one to get its tracks and cover. Without a server that has `album_search`, albums are typed in.
 - Two pressings of an album count as different things to own. Without a pressing, albums are the same when title, artist, format, edition, and region are.
 
 ### Barcode fixes

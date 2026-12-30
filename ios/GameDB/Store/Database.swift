@@ -99,6 +99,11 @@ enum AppDatabase {
         migrator.registerMigration("v8-kind") { db in
             try db.execute(sql: "ALTER TABLE library_items ADD COLUMN kind TEXT NOT NULL DEFAULT 'game'")
         }
+        migrator.registerMigration("v9-details") { db in
+            for column in ["catalog", "catalog_id", "details"] {
+                try db.execute(sql: "ALTER TABLE library_items ADD COLUMN \(column) TEXT")
+            }
+        }
         return migrator
     }
 }

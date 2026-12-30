@@ -6,10 +6,14 @@ enum LibraryCSV {
         "igdb_game_id", "igdb_platform_id", "barcode", "created_at", "updated_at", "manual_price", "edition",
     ]
 
+    /// These follow in a CSV of albums. The server gets the rest from the catalog.
+    static let musicHeader = ["artist", "label", "catalog_number", "released", "catalog", "catalog_id"]
+
     static func string(from items: [LibraryItem]) -> String {
-        var lines = [header.map(escape).joined(separator: ",")]
+        let isMusic = items.first?.library == .music
+        var lines = [(isMusic ? header + musicHeader : header).map(escape).joined(separator: ",")]
         for it in items {
-            let row = [
+            var row = [
                 it.id,
                 it.title,
                 it.platform,
@@ -24,6 +28,10 @@ enum LibraryCSV {
                 it.manualPriceCents.map { String(format: "%d.%02d", $0 / 100, $0 % 100) } ?? "",
                 it.edition ?? "",
             ]
+            if isMusic {
+                let d = AlbumDetails(json: it.details)
+                row += [d.artist, d.label, d.catalogNumber, d.released, it.catalog, it.catalogId].map { $0 ?? "" }
+            }
             lines.append(row.map(escape).joined(separator: ","))
         }
         return "\u{FEFF}" + lines.joined(separator: "\r\n") + "\r\n"
@@ -83,7 +91,7 @@ enum LibraryCSV {
             let created = RFC3339.date(createdRaw).map(RFC3339.string) ?? (createdRaw.isEmpty ? now : createdRaw)
             let updatedRaw = get(row, "updated_at")
             let updated = RFC3339.date(updatedRaw).map(RFC3339.string) ?? (updatedRaw.isEmpty ? created : updatedRaw)
-            items.append(LibraryItem(
+            var item = LibraryItem(
                 id: id,
                 kind: library.rawValue,
                 title: title,
@@ -113,7 +121,15 @@ enum LibraryCSV {
                 syncSeq: 0,
                 dirty: true,
                 value: nil
-            ))
+            )
+            if library == .music {
+                item.setDetails(Dictionary(uniqueKeysWithValues: musicHeader.prefix(4).map { ($0, get(row, $0)) }))
+                if !get(row, "catalog").isEmpty, !get(row, "catalog_id").isEmpty {
+                    item.catalog = get(row, "catalog")
+                    item.catalogId = get(row, "catalog_id")
+                }
+            }
+            items.append(item)
         }
         if items.isEmpty { throw CSVError.empty }
         return items
