@@ -105,6 +105,17 @@ final class APIClient {
         return try JSONDecoder().decode(SearchEnvelope.self, from: data).games
     }
 
+    /// Pressings by barcode, catalog number, or artist and album.
+    func searchAlbums(_ text: String, format: String) async throws -> AlbumSearch {
+        var comps = URLComponents(url: try url("/v1/search/albums"), resolvingAgainstBaseURL: false)!
+        comps.queryItems = [URLQueryItem(name: "q", value: text), URLQueryItem(name: "format", value: format)]
+        let (data, resp) = try await session.data(for: try request(url: comps.url!, method: "GET"))
+        try throwIfNeeded(resp, data: data)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(AlbumSearch.self, from: data)
+    }
+
     func versions(gameId: Int64, platformId: Int64?) async throws -> GameVersions {
         var comps = URLComponents(url: try url("/v1/games/\(gameId)/versions"), resolvingAgainstBaseURL: false)!
         if let platformId {
@@ -249,6 +260,7 @@ struct MeResponse: Decodable {
     var igdbConfigured: Bool
     var pricechartingConfigured: Bool
     var boxArtConfigured: Bool
+    var albumSearch: Bool
     /// The libraries both this app and the server know. Older servers list none
     /// and would save an album as a game.
     var kinds: [String]
@@ -259,6 +271,7 @@ struct MeResponse: Decodable {
         case ebayConfigured = "ebay_configured"
         case tgdbConfigured = "tgdb_configured"
         case boxArtConfigured = "box_art_configured"
+        case albumSearch = "album_search"
         case kinds
     }
 
@@ -272,6 +285,7 @@ struct MeResponse: Decodable {
         // Servers from before LaunchBox art only report TheGamesDB.
         let tgdb = try c.decodeIfPresent(Bool.self, forKey: .tgdbConfigured) ?? false
         boxArtConfigured = try c.decodeIfPresent(Bool.self, forKey: .boxArtConfigured) ?? tgdb
+        albumSearch = try c.decodeIfPresent(Bool.self, forKey: .albumSearch) ?? false
         let known = try c.decodeIfPresent([String].self, forKey: .kinds) ?? []
         kinds = MediaLibrary.allCases.filter { $0 == .game || known.contains($0.rawValue) }.map(\.rawValue)
     }

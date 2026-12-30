@@ -23,6 +23,15 @@ final class LibraryStore {
     var sort: String = LibraryStore.loadSort() {
         didSet { UserDefaults.standard.set(sort, forKey: "librarySort") }
     }
+    /// Albums have an order of their own, by artist until another is picked.
+    private var musicSort: String = UserDefaults.standard.string(forKey: "librarySort.music") ?? "artist" {
+        didSet { UserDefaults.standard.set(musicSort, forKey: "librarySort.music") }
+    }
+    /// The order of the library on screen: "artist" (albums only), "title", or "added".
+    var order: String {
+        get { library == .music ? musicSort : sort }
+        set { if library == .music { musicSort = newValue } else { sort = newValue } }
+    }
     var serverURL: String = UserDefaults.standard.string(forKey: "serverURL") ?? ""
     var lastSync: Date? = UserDefaults.standard.object(forKey: "lastSync") as? Date
     var online: Bool = false
@@ -30,6 +39,8 @@ final class LibraryStore {
     var igdbConfigured: Bool = false
     var pricechartingConfigured: Bool = false
     var boxArtConfigured: Bool = false
+    /// The server can look albums up.
+    var albumSearch: Bool = false
     var coverArt: CoverArtStyle = CoverArtStyle(rawValue: UserDefaults.standard.string(forKey: "coverArt") ?? "") ?? .box {
         didSet { UserDefaults.standard.set(coverArt.rawValue, forKey: "coverArt") }
     }
@@ -38,6 +49,9 @@ final class LibraryStore {
     private(set) var multipleVersions: Set<String> = []
     var errorMessage: String?
 
+    /// The details of each album, read once per change.
+    @ObservationIgnored private var albums: [String: (json: String, album: AlbumDetails)] = [:]
+    @ObservationIgnored private var lookupSync: Task<Void, Never>?
     @ObservationIgnored private var db: DatabaseQueue!
     @ObservationIgnored let api = APIClient()
     @ObservationIgnored let sync = SyncService()
@@ -49,21 +63,34 @@ final class LibraryStore {
     var filtered: [LibraryItem] {
         var list = shelf
         if !query.isEmpty {
-            list = list.filter { "\($0.title) \($0.edition ?? "")".localizedCaseInsensitiveContains(query) }
+            list = list.filter {
+                "\($0.title) \($0.edition ?? "")\n\(album(of: $0).searchText)".localizedCaseInsensitiveContains(query)
+            }
         }
         if !platformFilter.isEmpty {
             list = list.filter { $0.platform == platformFilter }
         }
-        if sort == "added" {
+        if order == "added" {
             list.sort { $0.createdAt > $1.createdAt }
         } else {
+            let byArtist = order == "artist"
             list.sort {
+                if byArtist, let before = album(of: $0).isBefore(album(of: $1)) { return before }
                 let order = $0.title.localizedCaseInsensitiveCompare($1.title)
                 if order != .orderedSame { return order == .orderedAscending }
                 return ($0.platform, $0.edition ?? "", $0.region ?? "", $0.id) < ($1.platform, $1.edition ?? "", $1.region ?? "", $1.id)
             }
         }
         return list
+    }
+
+    /// Empty for anything but an album.
+    func album(of item: LibraryItem) -> AlbumDetails {
+        guard item.library == .music, let json = item.details else { return AlbumDetails() }
+        if let known = albums[item.id], known.json == json { return known.album }
+        let album = AlbumDetails(json: json)
+        albums[item.id] = (json, album)
+        return album
     }
 
     var platforms: [String] {
@@ -277,6 +304,7 @@ final class LibraryStore {
         igdbConfigured = false
         pricechartingConfigured = false
         boxArtConfigured = false
+        albumSearch = false
         setServerKinds([MediaLibrary.game.rawValue])
         syncMessage = "Local only"
     }
@@ -300,6 +328,19 @@ final class LibraryStore {
         await task.value
     }
 
+    /// Syncs again once the server has had time to get the tracks and cover of an
+    /// album just added.
+    func syncAfterLookup() {
+        lookupSync?.cancel()
+        lookupSync = Task {
+            for seconds in [6, 20] {
+                try? await Task.sleep(for: .seconds(seconds))
+                if Task.isCancelled { return }
+                await runSync()
+            }
+        }
+    }
+
     /// For opening the app, where startup may already be syncing.
     func syncIfIdle() async {
         if syncTask == nil { await runSync() }
@@ -312,6 +353,7 @@ final class LibraryStore {
             igdbConfigured = result.igdbConfigured
             pricechartingConfigured = result.pricechartingConfigured
             boxArtConfigured = result.boxArtConfigured
+            albumSearch = result.albumSearch
             setServerKinds(result.kinds)
             online = true
             lastSync = Date()

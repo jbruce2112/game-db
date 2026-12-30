@@ -16,6 +16,10 @@ struct GameDetailView: View {
     @State private var notes = ""
     @State private var barcode = ""
     @State private var price = ""
+    @State private var artist = ""
+    @State private var released = ""
+    @State private var label = ""
+    @State private var catalogNumber = ""
 
     private var item: LibraryItem? {
         store.items.first(where: { $0.id == itemID && ($0.deletedAt ?? "").isEmpty })
@@ -38,6 +42,7 @@ struct GameDetailView: View {
                 }
                 Section("Details") {
                     TextField("Title", text: $title)
+                    if item.library == .music { TextField("Artist", text: $artist) }
                     if item.library == .game {
                         TextField("Platform", text: $platform)
                     } else {
@@ -53,6 +58,11 @@ struct GameDetailView: View {
                             Text("New / sealed").tag("new")
                         }
                     }
+                    if item.library == .music {
+                        TextField("Released", text: $released)
+                        TextField("Label", text: $label)
+                        TextField("Catalog number", text: $catalogNumber)
+                    }
                     TextField("Barcode", text: $barcode)
                         .keyboardType(.numberPad)
                     TextField(item.library == .game ? "My price (blank uses market price)" : "My price", text: $price)
@@ -66,6 +76,7 @@ struct GameDetailView: View {
                         .lineLimit(3...6)
                     LabeledContent("Added to collection", value: RFC3339.addedLabel(item.createdAt))
                 }
+                if item.library == .music { AlbumTracks(item: item) }
                 if let quote = store.quotes[item.id] {
                     Section(quote.source == "ebay" ? "eBay asking" : "PriceCharting") {
                         LabeledContent("Match", value: quote.productName)
@@ -126,6 +137,11 @@ struct GameDetailView: View {
         completeness = item.completeness
         notes = item.notes
         barcode = item.barcode ?? ""
+        let album = store.album(of: item)
+        artist = album.artist ?? ""
+        released = album.released ?? ""
+        label = album.label ?? ""
+        catalogNumber = album.catalogNumber ?? ""
         price = item.manualPriceCents.map { String(format: "%d.%02d", $0 / 100, $0 % 100) } ?? ""
     }
 
@@ -144,6 +160,20 @@ struct GameDetailView: View {
         let code = barcode.filter(\.isNumber)
         next.barcode = code.isEmpty ? nil : code
         next.manualPriceCents = PriceQuote.parseUSD(price)
+        if item.library == .music {
+            let album = store.album(of: item)
+            var changes: [String: String] = [:]
+            for (key, value, old) in [
+                ("artist", artist, album.artist), ("released", released, album.released),
+                ("label", label, album.label), ("catalog_number", catalogNumber, album.catalogNumber),
+            ] {
+                let text = value.trimmingCharacters(in: .whitespaces)
+                if text != old ?? "" { changes[key] = text }
+            }
+            // The name to sort under belonged to the old artist.
+            if changes["artist"] != nil { changes["artist_sort"] = "" }
+            if !changes.isEmpty { next.setDetails(changes) }
+        }
         try? store.upsert(next)
         dismiss()
     }

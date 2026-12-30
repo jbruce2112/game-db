@@ -5,6 +5,7 @@ struct SyncResult {
     var igdbConfigured: Bool
     var pricechartingConfigured: Bool
     var boxArtConfigured: Bool
+    var albumSearch: Bool
     var kinds: [String]
     /// The server's current library, with prices.
     var library: [LibraryItem]
@@ -22,6 +23,7 @@ final class SyncService {
             igdbConfigured: me.igdbConfigured,
             pricechartingConfigured: me.pricechartingConfigured,
             boxArtConfigured: me.boxArtConfigured,
+            albumSearch: me.albumSearch,
             kinds: me.kinds,
             library: pass.library
         )
