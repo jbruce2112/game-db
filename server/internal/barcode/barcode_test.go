@@ -260,3 +260,25 @@ func TestBetterTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestConsoleSpellingsInShopTitles(t *testing.T) {
+	const zelda = "The Legend of Zelda: Ocarina of Time"
+	for _, product := range []string{
+		"The Legend of Zelda: Ocarina of Time - Nintendo Switch 2",
+		"The Legend of Zelda™: Ocarina of Time - Nintendo Switch™ 2",
+		"The Legend of Zelda&trade;: Ocarina of Time &#8211; Nintendo Switch&trade; 2",
+		"Nintendo? The Legend of Zelda: Ocarina of Time - Nintendo Switch 2",
+		"The Legend of Zelda: Ocarina of Time Nintendo Switch2",
+		"The Legend of Zelda: Ocarina of Time (NSW2)",
+	} {
+		if got := SearchQuery(product); got != zelda {
+			t.Errorf("query for %q = %q", product, got)
+		}
+		if got := PlatformHint(product); got != "nintendo switch 2" {
+			t.Errorf("hint for %q = %q", product, got)
+		}
+	}
+	if got := PlatformHint("Mario Kart 8 Deluxe - Nintendo Switch™"); got != "nintendo switch" {
+		t.Errorf("Switch hint = %q", got)
+	}
+}

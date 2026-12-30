@@ -1,6 +1,8 @@
 package barcode
 
 import (
+	"html"
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -168,9 +170,19 @@ var editionPhrases = []string{
 	" remaster",
 }
 
+var tradeMarks = strings.NewReplacer("™", "", "®", "", "©", "", "℠", "", "(TM)", "", "(tm)", "", "(R)", "", "\u00a0", " ")
+
+var switch2 = regexp.MustCompile(`(?i)\b(nintendo )?(switch2|nsw2)\b`)
+
+// plainTitle drops trademark signs and HTML escapes. Left in, they hide the
+// console: "Nintendo Switch™ 2" would read as a Switch game with "2" in its name.
+func plainTitle(product string) string {
+	return switch2.ReplaceAllString(tradeMarks.Replace(html.UnescapeString(product)), "Nintendo Switch 2")
+}
+
 // SearchQuery turns a retail product title into something IGDB can search.
 func SearchQuery(product string) string {
-	s := strings.TrimSpace(product)
+	s := strings.TrimSpace(plainTitle(product))
 	if s == "" {
 		return ""
 	}
@@ -181,7 +193,7 @@ func SearchQuery(product string) string {
 	s = StripPublisher(s)
 	var kept []string
 	for _, f := range strings.Fields(s) {
-		t := strings.Trim(f, ".,;:|-–")
+		t := strings.Trim(f, ".,;:|-–—")
 		if t == "" || isBarcodeToken(t) || isNoiseToken(t) {
 			continue
 		}
@@ -380,7 +392,7 @@ func removeWordPhrases(s string, phrases []string) string {
 			}
 			ok := true
 			for k := 0; k < n; k++ {
-				if !strings.EqualFold(strings.Trim(words[i+k], ".,;:|-"), p[k]) {
+				if !strings.EqualFold(strings.Trim(words[i+k], ".,;:|-–—?"), p[k]) {
 					ok = false
 					break
 				}
@@ -585,8 +597,18 @@ func max(a, b int) int {
 	return b
 }
 
+// Fits reports whether an IGDB title can be the game that query names: it has
+// nearly all of the query's words and isn't another entry of the series.
+func Fits(name, query string) bool {
+	if CompactName(name) == CompactName(query) {
+		return true
+	}
+	return TokenCoverage(query, name) >= 0.8 && !OtherEntry(name, query)
+}
+
 // PlatformHint is a console name pulled from the product title, if any.
 func PlatformHint(product string) string {
+	product = plainTitle(product)
 	lower := strings.ToLower(product)
 	for _, p := range platformHints {
 		if strings.Contains(lower, p) {
