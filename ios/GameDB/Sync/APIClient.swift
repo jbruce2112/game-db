@@ -115,12 +115,13 @@ final class APIClient {
         return try JSONDecoder().decode(GameVersions.self, from: data)
     }
 
-    func checkPrice(title: String, platform: String, barcode: String?) async throws -> PriceCheckResult {
+    func checkPrice(title: String, platform: String, barcode: String?, edition: String? = nil) async throws -> PriceCheckResult {
         var comps = URLComponents(url: try url("/v1/prices/check"), resolvingAgainstBaseURL: false)!
         var items: [URLQueryItem] = []
         if !title.isEmpty { items.append(URLQueryItem(name: "title", value: title)) }
         if !platform.isEmpty { items.append(URLQueryItem(name: "platform", value: platform)) }
         if let barcode, !barcode.isEmpty { items.append(URLQueryItem(name: "barcode", value: barcode)) }
+        if let edition, !edition.isEmpty { items.append(URLQueryItem(name: "edition", value: edition)) }
         comps.queryItems = items
         let req = try request(url: comps.url!, method: "GET")
         let (data, resp) = try await session.data(for: req)

@@ -194,7 +194,7 @@ struct RegionPicker: View {
     var body: some View {
         Picker("Region", selection: $region) {
             Text("—").tag("")
-            ForEach(["us", "eu", "jp", "au", "other"], id: \.self) { code in
+            ForEach(LibraryItem.regions, id: \.self) { code in
                 Text(LibraryItem.regionName(code)).tag(code)
             }
         }

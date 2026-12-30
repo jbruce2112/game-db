@@ -69,6 +69,8 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
         [edition, showRegion ? region.map(Self.regionName) : nil].compactMap { $0 }.joined(separator: " · ")
     }
 
+    static let regions = ["us", "eu", "jp", "au", "other"]
+
     static func regionName(_ code: String) -> String {
         switch code {
         case "eu": "EU / UK"
@@ -299,6 +301,7 @@ struct BarcodeSearch: Codable {
     var platformHint: String?
     var platform: String?
     var edition: String?
+    var region: String?
     var lookupError: String?
     var games: [SearchGame]
     var owned: [OwnedCopy]
@@ -307,7 +310,7 @@ struct BarcodeSearch: Codable {
         case barcode, query, source, games, owned
         case productTitle = "product_title"
         case platformHint = "platform_hint"
-        case platform, edition
+        case platform, edition, region
         case lookupError = "lookup_error"
     }
 
@@ -320,9 +323,15 @@ struct BarcodeSearch: Codable {
         platformHint = try c.decodeIfPresent(String.self, forKey: .platformHint)
         platform = try c.decodeIfPresent(String.self, forKey: .platform)
         edition = try c.decodeIfPresent(String.self, forKey: .edition)
+        region = try c.decodeIfPresent(String.self, forKey: .region)
         lookupError = try c.decodeIfPresent(String.self, forKey: .lookupError)
         games = try c.decodeIfPresent([SearchGame].self, forKey: .games) ?? []
         owned = try c.decodeIfPresent([OwnedCopy].self, forKey: .owned) ?? []
+    }
+
+    /// The region a new copy starts with: US when the barcode doesn't tell.
+    var startingRegion: String {
+        region.flatMap { LibraryItem.regions.contains($0) ? $0 : nil } ?? "us"
     }
 }
 
