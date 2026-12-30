@@ -2,6 +2,9 @@ import GRDB
 import XCTest
 @testable import GameDB
 
+// Xcode's DeveloperToolsSupport also has a LibraryItem.
+private typealias LibraryItem = GameDB.LibraryItem
+
 final class AlbumTests: XCTestCase {
     private func album(_ title: String, artist: String, pressing: String? = nil) -> LibraryItem {
         var item = LibraryItem.newLocal(title: title, platform: "Vinyl", region: nil, completeness: "unknown", notes: "", library: .music)
