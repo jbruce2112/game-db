@@ -75,7 +75,7 @@ func LibraryCSV(kind string, items []model.Item) ([]byte, error) {
 func Filename(kind string, now time.Time) string {
 	name := map[string]string{model.KindMusic: "music", model.KindMovie: "movies"}[kind]
 	if name == "" {
-		name = "game-db"
+		name = "games"
 	}
 	return fmt.Sprintf("%s-%s.csv", name, now.UTC().Format("2006-01-02"))
 }

@@ -1,4 +1,4 @@
--- Canonical SQLite schema for the game-db server.
+-- Canonical SQLite schema for the Media Library server.
 -- iOS GRDB mirrors library_items plus client-only columns (dirty, meta).
 
 CREATE TABLE IF NOT EXISTS library_items (

@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: game-db API
+  title: Media Library API
   version: 0.1.0
   description: Self-hosted library of physical games, music and movies. Auth is a single shared password.
 servers:

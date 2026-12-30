@@ -88,7 +88,7 @@ export const api = {
     const blob = await res.blob();
     const disp = res.headers.get("Content-Disposition") || "";
     const match = /filename="([^"]+)"/.exec(disp);
-    const name = match?.[1] || "game-db.csv";
+    const name = match?.[1] || "games.csv";
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

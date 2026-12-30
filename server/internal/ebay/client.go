@@ -201,7 +201,7 @@ func (c *Client) search(ctx context.Context, q, gtin string) ([]listing, error) 
 		mkt = defaultMkt
 	}
 	req.Header.Set("X-EBAY-C-MARKETPLACE-ID", mkt)
-	req.Header.Set("User-Agent", "game-db/0.1 (self-hosted library)")
+	req.Header.Set("User-Agent", "media-library/0.1 (self-hosted library)")
 	res, err := c.HTTP.Do(req)
 	if err != nil {
 		return nil, err
