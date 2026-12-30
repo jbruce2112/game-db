@@ -35,7 +35,7 @@ const (
 
 // pricingRules changes when listings are matched or averaged differently, so
 // quotes made under the old rules are fetched again.
-const pricingRules = "v2"
+const pricingRules = "v3"
 
 func QuoteKey(item model.Item) string {
 	barcode := ""

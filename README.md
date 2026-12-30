@@ -179,7 +179,7 @@ The process still prefers real environment variables over the file. Docker Compo
 
 ### How eBay prices work
 
-Prices are the median of current Buy It Now asking prices, not sold prices, so they tend to run above PriceCharting. A listing counts only when its title matches the game, platform, edition, and region of your copy; lots, reproductions, graded, and broken copies are skipped. Listings that don't state a condition count as loose, and only when fewer than three say so themselves. Each seller counts once per condition. Outliers are dropped, and a condition with fewer than three remaining listings shows "not enough data".
+Prices come from current Buy It Now asking prices, not sold prices. Each is the lower quartile (a quarter of the way up from the cheapest), because the middle asking price runs well above PriceCharting. A listing counts only when its title matches the game, platform, edition, and region of your copy; lots, reproductions, graded, and broken copies are skipped. Listings that don't state a condition count as loose, and only when fewer than three say so themselves. Each seller counts once per condition. Outliers are dropped, and a condition with fewer than three remaining listings shows "not enough data".
 
 To price a special edition or budget reprint, fill in Edition ("Collector's Edition", "Greatest Hits") or add the barcode. "My price" on a game overrides the market price.
 
