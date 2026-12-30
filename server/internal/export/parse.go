@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -100,6 +101,18 @@ func ParseLibraryCSV(data []byte) ([]model.Item, error) {
 			ManualPriceCents: parseDollars(getNamed(rec, "manual_price")),
 			CreatedAt:        created,
 			UpdatedAt:        updated,
+		}
+		found := map[string]string{}
+		for _, key := range []string{"artist", "label", "catalog_number", "released"} {
+			if v := getNamed(rec, key); v != "" {
+				found[key] = v
+			}
+		}
+		if len(found) > 0 {
+			item.Details, _ = json.Marshal(found)
+		}
+		if catalog, id := getNamed(rec, "catalog"), getNamed(rec, "catalog_id"); catalog != "" && id != "" {
+			item.Catalog, item.CatalogID = &catalog, &id
 		}
 		items = append(items, item)
 	}

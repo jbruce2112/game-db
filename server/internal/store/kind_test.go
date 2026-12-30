@@ -156,3 +156,54 @@ func TestGameLookupsIgnoreOtherLibraries(t *testing.T) {
 		t.Errorf("%v %v %v %v %v", byCode, byGame, names, games, music)
 	}
 }
+
+// An edit made on a device before the tracks reached it must not remove them.
+func TestSyncKeepsTracks(t *testing.T) {
+	s, ctx := testStore(t), context.Background()
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	a := album(now)
+	if _, err := s.Sync(ctx, 0, []model.Item{a}, now); err != nil {
+		t.Fatal(err)
+	}
+	found := model.AlbumDetails{Artist: "Other", Label: "Virgin", Discs: []model.AlbumDisc{{Tracks: []model.AlbumTrack{{Number: "1", Title: "One More Time"}}}}}
+	if ok, err := s.FillAlbum(ctx, albumID, "other", found); ok || err != nil {
+		t.Fatalf("%v %v", ok, err)
+	}
+	if ok, err := s.FillAlbum(ctx, albumID, "b1", found); !ok || err != nil {
+		t.Fatalf("%v %v", ok, err)
+	}
+	a.UpdatedAt, a.Notes = now.Add(time.Minute), "edited"
+	if _, err := s.Sync(ctx, 0, []model.Item{a}, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Get(ctx, albumID)
+	if d := got.Album(); err != nil || got.Notes != "edited" || d.Artist != "Daft Punk" || len(d.Discs) != 1 {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestAlbumsSortByArtistThenYear(t *testing.T) {
+	s, ctx := testStore(t), context.Background()
+	now := time.Now()
+	for i, d := range []string{
+		`{"artist":"Zappa"}`, `{"artist":"David Bowie","artist_sort":"Bowie, David","released":"2015","first_released":"1977"}`,
+		`{"artist":"David Bowie","artist_sort":"Bowie, David","released":"1972"}`, ``,
+	} {
+		it := album(now)
+		it.ID, it.Title, it.Details = albumID[:35]+string(rune('0'+i)), string(rune('a'+i)), json.RawMessage(d)
+		if _, err := s.Insert(ctx, it); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, err := s.List(ctx, ListFilter{Kind: "music", Sort: "artist"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	order := ""
+	for _, it := range items {
+		order += it.Title
+	}
+	if order != "cbad" {
+		t.Error(order)
+	}
+}

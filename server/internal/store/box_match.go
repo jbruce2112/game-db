@@ -181,7 +181,10 @@ func keepStoredTx(ctx context.Context, tx *sql.Tx, kind string, item *model.Item
 	if existing.Kind != kind {
 		return fmt.Errorf("%q has the id %s, which is %w", item.Title, item.ID, ErrOtherLibrary)
 	}
-	item.Catalog, item.CatalogID, item.Details = existing.Catalog, existing.CatalogID, existing.Details
+	if item.CatalogID == nil {
+		item.Catalog, item.CatalogID = existing.Catalog, existing.CatalogID
+	}
+	item.Details = model.MergeDetails(existing.Details, item.Details)
 	chosen, err := coverChosenTx(ctx, tx, item.ID)
 	if err != nil || !chosen {
 		return err

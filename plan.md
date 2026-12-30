@@ -122,10 +122,22 @@ IGDB has one poster per game, so it can't show which release a copy is. Box fron
 The apps are called Media Library and have a switcher for Games, Music and Movies. All share one table, sync, and backup.
 
 - Each has its own shelf, format sidebar, search, statistics, and CSV export and import. Import replaces only the library on screen.
-- Albums and movies are added by hand for now, with a picture uploaded from the item's page. Catalog search, artists, tracks, and other details are later phases; IGDB, box art, eBay prices, price check, and barcode fixes are for games only.
+- Albums are looked up in a catalog (see "Albums"). Movies are added by hand for now, with a picture uploaded from the item's page. IGDB, box art, eBay prices, price check, and barcode fixes are for games only.
 - The check for copies already owned looks only within a library, so a soundtrack is never taken for its game.
 - The iPhone app hides Music and Movies while its server doesn't know them, unless something is already in them.
 - What differs between libraries is in `web/src/libraries.ts` and `ios/GameDB/Models/MediaLibrary.swift`.
+
+### Albums
+
+An album is added by its barcode, its catalog number, or words from the artist and title. MusicBrainz lists the pressings that match, US ones first for a barcode, and picking one adds it.
+
+- `catalog` is `musicbrainz` and `catalog_id` is the pressing's release id there. `details` holds the artist, release dates, country, label, catalog number, what is in the package, and the discs with their tracks (`model.AlbumDetails`).
+- The album is saved at once with what the search returned. The server then gets the tracks and the cover in the background, so many can be added in a row. The cover is the pressing's own from the Cover Art Archive, else the one for the album in general.
+- What was typed by hand is never replaced: a lookup only fills in empty details, and a picked or uploaded cover stays.
+- `catalog_lookups` records finished lookups. An album whose tracks or cover are missing there is asked for again after 30 days.
+- MusicBrainz allows one request a second and is often busy, so requests share one queue and are repeated for up to 16 seconds. `MUSICBRAINZ_CONTACT` is the address it asks for.
+- Its data is public domain (CC0), so it can be stored. Discogs isn't used: its API terms forbid showing anything more than six hours old, which a library that works offline can't follow. Its monthly downloads are a possible later source for pressings that MusicBrainz lacks.
+- Two pressings of an album count as different things to own. Without a pressing, albums are the same when title, artist, format, edition, and region are.
 
 ### Barcode fixes
 
@@ -194,6 +206,7 @@ All JSON, prefix `/v1`. OpenAPI file at repo root is the contract (`openapi.yaml
 | GET | `/v1/platforms` | Curated IGDB consoles/handhelds (+ PC) |
 | GET | `/v1/search/games?q=&platform=` | Proxied IGDB search |
 | GET | `/v1/games/{igdb_id}/versions?platform=` | Editions IGDB lists for a game, and the copies already owned |
+| GET | `/v1/search/albums?q=&format=` | Pressings of an album by barcode, catalog number, or artist and title |
 | GET | `/v1/search/barcode?q=` | UPC/EAN → product title + IGDB search |
 | GET | `/v1/barcode-review` | Suggested fixes from barcodes, and lookup progress |
 | PUT | `/v1/barcode-review` | Start or pause the background lookup |

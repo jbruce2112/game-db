@@ -25,11 +25,61 @@ export type LibraryItem = {
   barcode: string | null;
   /** Entered by hand; replaces the market price. */
   manual_price_cents: number | null;
+  /** Its id in the catalog it was picked from, for music and movies. */
+  catalog_id?: string | null;
+  /** What only its kind has. Only albums have any so far. */
+  details?: AlbumDetails | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
   sync_seq: number;
   value?: PriceValue | null;
+};
+
+export type AlbumDetails = {
+  artist?: string;
+  /** To sort under, such as "Bowie, David". */
+  artist_sort?: string;
+  /** A year, a month, or a day, such as "1977-02-04". */
+  released?: string;
+  first_released?: string;
+  country?: string;
+  label?: string;
+  catalog_number?: string;
+  /** What is in the package, such as `2 × 12" Vinyl`. */
+  media?: string;
+  /** Tells this pressing from others like it. */
+  pressing?: string;
+  discs?: { format?: string; title?: string; tracks: { number: string; title: string; seconds?: number; artist?: string }[] }[];
+};
+
+/** One pressing of an album in the catalog. */
+export type AlbumRelease = {
+  id: string;
+  title: string;
+  artist: string;
+  artist_sort: string;
+  date: string;
+  country: string;
+  label: string;
+  catalog_number: string;
+  barcode: string;
+  /** The library's name for it, such as "Vinyl". */
+  format: string;
+  media: string;
+  note: string;
+  tracks: number;
+  edition: string;
+  region: Region | "";
+  cover_url: string;
+  album_cover_url: string;
+};
+
+export type AlbumSearch = {
+  /** Set when the search was for a barcode. */
+  barcode: string;
+  releases: AlbumRelease[];
+  owned: OwnedCopy[];
 };
 
 export type Artwork = {
@@ -89,6 +139,8 @@ export type OwnedCopy = {
   platform: string;
   region?: Region;
   edition?: string;
+  artist?: string;
+  catalog_id?: string;
 };
 
 export type GameVersion = {

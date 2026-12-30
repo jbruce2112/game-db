@@ -205,6 +205,12 @@ func (h *Handler) deleteArtwork(w http.ResponseWriter, r *http.Request) {
 	}
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
+	// The catalog's cover was dropped for the one picked by hand.
+	if err := h.store.ForgetCatalogLookup(r.Context(), item.ID); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	h.KickAlbumFill()
 	h.writeItem(w, r, item)
 }
 

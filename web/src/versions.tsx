@@ -19,7 +19,7 @@ export function versionLabel(item: { edition?: string | null; region?: string | 
 }
 
 export function ownedLabel(o: OwnedCopy): string {
-  return [o.title, o.platform, versionLabel({ edition: o.edition || "Standard", region: o.region })].join(" · ");
+  return [o.title, o.artist, o.platform, versionLabel({ edition: o.edition || "Standard", region: o.region })].filter(Boolean).join(" · ");
 }
 
 /** Adds a copy, asking first when the library already has the same one. */
@@ -54,8 +54,8 @@ export function unifyPlatforms(items: LibraryItem[]): LibraryItem[] {
 }
 
 /** Identifies copies that differ only by version. */
-export function gameKey(item: { title: string; platform: string }): string {
-  return `${item.title.trim().toLowerCase()}|${item.platform.trim().toLowerCase()}`;
+export function gameKey(item: Pick<LibraryItem, "title" | "platform" | "details">): string {
+  return [item.title, item.platform, item.details?.artist ?? ""].map((s) => s.trim().toLowerCase()).join("|");
 }
 
 export function useVersions(igdbId: number | null | undefined, platformId?: number | null) {

@@ -1,4 +1,4 @@
-import type { Artwork, BarcodeReview, BarcodeSearch, BarcodeSuggestion, GameVersions, Kind, LibraryItem, Platform, PriceCheck, SearchGame } from "./types";
+import type { AlbumSearch, Artwork, BarcodeReview, BarcodeSearch, BarcodeSuggestion, GameVersions, Kind, LibraryItem, Platform, PriceCheck, SearchGame } from "./types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -101,6 +101,8 @@ export const api = {
     if (platform) qs.set("platform", String(platform));
     return req<{ games: SearchGame[] }>(`/v1/search/games?${qs}`);
   },
+  searchAlbums: (q: string, format: string) =>
+    req<AlbumSearch>(`/v1/search/albums?${new URLSearchParams({ q, format })}`),
   versions: (igdbId: number, platform?: number) =>
     req<GameVersions>(`/v1/games/${igdbId}/versions${platform ? `?platform=${platform}` : ""}`),
   searchBarcode: (q: string) =>

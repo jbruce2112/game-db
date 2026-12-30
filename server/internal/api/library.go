@@ -33,6 +33,11 @@ type writeBody struct {
 	Notes          *string `json:"notes"`
 	IGDBGameID     *int64  `json:"igdb_game_id"`
 	Barcode        *string `json:"barcode"`
+	// Catalog and CatalogID link a new item to where it was looked up.
+	Catalog   *string `json:"catalog"`
+	CatalogID *string `json:"catalog_id"`
+	// Details is added to what an item has; an empty value removes its key.
+	Details json.RawMessage `json:"details"`
 	// CheckOwned refuses to add a copy like one already in the library.
 	CheckOwned bool `json:"check_owned"`
 	// Absent leaves the price alone; null clears it.
@@ -73,10 +78,19 @@ func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
 	pricesPending := h.attachValues(r.Context(), items)
 	boxesPending := h.attachBoxCoverOnDemand(r.Context(), items)
 	coversPending := h.pendingCovers(r.Context(), items)
+	if kind == model.KindMusic && !h.albumCooldown.active() {
+		waiting, err := h.unfilled(r.Context(), items)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		coversPending = len(waiting)
+	}
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
 	h.KickBarcodeChecks()
+	h.KickAlbumFill()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items":          items,
 		"covers_pending": coversPending,
@@ -182,6 +196,8 @@ func (h *Handler) clearCache(w http.ResponseWriter, r *http.Request) {
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
+	h.albumCooldown.reset()
+	h.KickAlbumFill()
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -200,6 +216,12 @@ func (h *Handler) importLibraryCSV(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if kind != model.KindMusic {
+		// These columns mean something else in a list of games, if they are there.
+		for i := range items {
+			items[i].Catalog, items[i].CatalogID, items[i].Details = nil, nil, nil
+		}
+	}
 	if kind == model.KindGame {
 		h.assignImportPlatforms(r.Context(), items)
 	}
@@ -212,6 +234,7 @@ func (h *Handler) importLibraryCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
+	h.KickAlbumFill()
 	writeJSON(w, http.StatusOK, map[string]any{"imported": len(items)})
 }
 
@@ -264,7 +287,7 @@ func (h *Handler) exportLibraryCSV(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	raw, err := export.LibraryCSV(items)
+	raw, err := export.LibraryCSV(kind, items)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -368,6 +391,13 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 	if body.Edition != nil {
 		item.Edition = model.NormalizeEdition(*body.Edition)
 	}
+	if err := checkCatalog(&item, body.Catalog, body.CatalogID); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !mergeDetails(w, &item, body.Details) {
+		return
+	}
 	if item.IsGame() && body.IGDBPlatformID != nil {
 		item.IGDBPlatformID = body.IGDBPlatformID
 	}
@@ -432,6 +462,9 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 		h.fetchPriceSoon(out)
 		h.KickBoxCoverBackfill()
 	}
+	if out.CatalogID != nil {
+		h.KickAlbumFill()
+	}
 	h.decorateBoxCover(r.Context(), &out)
 	writeJSON(w, http.StatusCreated, out)
 }
@@ -444,12 +477,6 @@ func (h *Handler) sameCopies(ctx context.Context, item model.Item) ([]store.Owne
 	if err != nil {
 		return nil, err
 	}
-	text := func(s *string) string {
-		if s == nil {
-			return ""
-		}
-		return *s
-	}
 	code, console := itemBarcode(item), barcode.ConsoleKey(item.Platform)
 	out := []store.OwnedCopy{}
 	for _, it := range items {
@@ -457,12 +484,51 @@ func (h *Handler) sameCopies(ctx context.Context, item model.Item) ([]store.Owne
 			it.IGDBGameID != nil && item.IGDBGameID != nil && *it.IGDBGameID == *item.IGDBGameID
 		// A copy without a region may be the same one.
 		sameRegion := it.Region == nil || item.Region == nil || *it.Region == *item.Region
+		if item.Kind == model.KindMusic {
+			sameGame = sameGame && sameArtist(it, item)
+		}
 		if code != "" && itemBarcode(it) == code ||
 			sameGame && sameRegion && barcode.ConsoleKey(it.Platform) == console && barcode.SameSpelling(text(it.Edition), text(item.Edition)) {
-			out = append(out, store.OwnedCopy{ID: it.ID, Title: it.Title, Platform: it.Platform, Region: text(it.Region), Edition: text(it.Edition)})
+			out = append(out, ownedCopy(it))
 		}
 	}
 	return out, nil
+}
+
+func text(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func ownedCopy(it model.Item) store.OwnedCopy {
+	return store.OwnedCopy{ID: it.ID, Title: it.Title, Platform: it.Platform, Region: text(it.Region), Edition: text(it.Edition),
+		Artist: it.Album().Artist, CatalogID: text(it.CatalogID)}
+}
+
+// sameArtist tells apart albums of one name. Two pressings of the same album are
+// different things to own, unless one of them doesn't say which it is.
+func sameArtist(a, b model.Item) bool {
+	if a.CatalogID != nil && b.CatalogID != nil {
+		return *a.CatalogID == *b.CatalogID
+	}
+	x, y := a.Album().Artist, b.Album().Artist
+	return x == "" || y == "" || barcode.SameSpelling(x, y)
+}
+
+// mergeDetails puts a request's details into the item. It reports false, having
+// answered, when they are not an object.
+func mergeDetails(w http.ResponseWriter, item *model.Item, details json.RawMessage) bool {
+	if details == nil || item.IsGame() {
+		return true
+	}
+	if !isObject(details) {
+		writeErr(w, http.StatusBadRequest, "details must be an object")
+		return false
+	}
+	item.Details = model.MergeDetails(item.Details, details)
+	return true
 }
 
 // replyExisting answers a create for an id that is already stored. It reports
@@ -578,6 +644,9 @@ func (h *Handler) patchLibrary(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	}
+	if !mergeDetails(w, &item, body.Details) {
+		return
 	}
 	if body.IGDBPlatformID != nil {
 		item.IGDBPlatformID = body.IGDBPlatformID

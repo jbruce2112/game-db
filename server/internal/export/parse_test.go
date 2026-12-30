@@ -22,7 +22,7 @@ func TestParseRoundTrip(t *testing.T) {
 		CreatedAt:    time.Date(2026, 8, 24, 0, 0, 0, 0, time.UTC),
 		UpdatedAt:    time.Date(2026, 8, 24, 1, 0, 0, 0, time.UTC),
 	}}
-	raw, err := LibraryCSV(src)
+	raw, err := LibraryCSV("game", src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestParseBarcodeColumn(t *testing.T) {
 		CreatedAt:    time.Date(2026, 8, 24, 0, 0, 0, 0, time.UTC),
 		UpdatedAt:    time.Date(2026, 8, 24, 1, 0, 0, 0, time.UTC),
 	}}
-	raw, err := LibraryCSV(src)
+	raw, err := LibraryCSV("game", src)
 	if err != nil {
 		t.Fatal(err)
 	}

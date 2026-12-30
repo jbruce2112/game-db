@@ -6,6 +6,7 @@ import { CoverImage } from "../CoverImage";
 import { api, formatAdded, formatUSD, parseUSD } from "../api";
 import { libraries } from "../libraries";
 import { EditionInput, VersionPicker, regionNames, useVersions } from "../versions";
+import { TrackList } from "../TrackList";
 import type { Completeness, LibraryItem, Region } from "../types";
 
 export default function GameDetail() {
@@ -16,6 +17,12 @@ export default function GameDetail() {
     queryKey: ["game", id],
     queryFn: () => api.get(id!),
     enabled: !!id,
+    // Tracks and the cover arrive a few seconds after an album is added.
+    refetchInterval: (query) => {
+      const it = query.state.data;
+      const filling = it?.kind === "music" && it.catalog_id && !it.details?.discs;
+      return filling && Date.now() - Date.parse(it.created_at) < 120_000 ? 3000 : false;
+    },
   });
 
   const [title, setTitle] = useState("");
@@ -27,6 +34,7 @@ export default function GameDetail() {
   const [notes, setNotes] = useState("");
   const [barcode, setBarcode] = useState("");
   const [price, setPrice] = useState("");
+  const [album, setAlbum] = useState(noAlbum);
   const [changingArt, setChangingArt] = useState(false);
   const priceCents = parseUSD(price);
   // What the form was last filled from. Once something is typed, a late reload
@@ -51,6 +59,7 @@ export default function GameDetail() {
     setCompleteness(q.data.completeness);
     setNotes(q.data.notes);
     setBarcode(q.data.barcode ?? "");
+    setAlbum(albumFields(q.data));
     setPrice(q.data.manual_price_cents == null ? "" : (q.data.manual_price_cents / 100).toFixed(2));
   }, [q.data, touched]);
 
@@ -70,7 +79,8 @@ export default function GameDetail() {
       };
       const now = { title, platform, region, edition: edition.trim(), completeness, notes, barcode, manual_price_cents: priceCents };
       const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== before[k]));
-      return api.patch(id!, { ...changed, igdb_game_id: versionID() });
+      const details = loaded && changes(albumFields(loaded), album);
+      return api.patch(id!, { ...changed, details: details ?? undefined, igdb_game_id: versionID() });
     },
     onSuccess: async (updated) => {
       qc.setQueryData<LibraryItem>(["game", id], (old) => ({ ...updated, value: updated.value ?? old?.value }));
@@ -120,6 +130,11 @@ export default function GameDetail() {
           <Field label="Title">
             <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
           </Field>
+          {lib.kind === "music" && (
+            <Field label="Artist">
+              <input value={album.artist} onChange={(e) => setAlbum({ ...album, artist: e.target.value })} className={inputCls} />
+            </Field>
+          )}
           <Field label={lib.format}>
             <input value={platform} onChange={(e) => setPlatform(e.target.value)} className={inputCls} />
           </Field>
@@ -157,6 +172,23 @@ export default function GameDetail() {
                 <option value="new">New / sealed</option>
               </select>
             </Field>
+          )}
+          {lib.kind === "music" && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Released">
+                <input value={album.released} onChange={(e) => setAlbum({ ...album, released: e.target.value })} className={inputCls} />
+              </Field>
+              <Field label="Label">
+                <input value={album.label} onChange={(e) => setAlbum({ ...album, label: e.target.value })} className={inputCls} />
+              </Field>
+              <Field label="Catalog number">
+                <input
+                  value={album.catalog_number}
+                  onChange={(e) => setAlbum({ ...album, catalog_number: e.target.value })}
+                  className={inputCls}
+                />
+              </Field>
+            </div>
           )}
           <Field label="Barcode">
             <input value={barcode} onChange={(e) => setBarcode(e.target.value)} inputMode="numeric" className={inputCls} />
@@ -251,8 +283,31 @@ export default function GameDetail() {
         </form>
       </div>
       {changingArt && <ArtworkPicker item={q.data} onClose={() => setChangingArt(false)} />}
+      {lib.kind === "music" && <TrackList item={q.data} />}
     </div>
   );
+}
+
+const noAlbum = { artist: "", released: "", label: "", catalog_number: "" };
+
+/** The details of an album that can be edited here. */
+function albumFields({ details: d }: LibraryItem): typeof noAlbum {
+  return {
+    artist: d?.artist ?? "",
+    released: d?.released ?? "",
+    label: d?.label ?? "",
+    catalog_number: d?.catalog_number ?? "",
+  };
+}
+
+/** Only what was changed. A new artist also replaces the name to sort under. */
+function changes(before: typeof noAlbum, now: typeof noAlbum): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  for (const key of Object.keys(now) as (keyof typeof noAlbum)[]) {
+    if (now[key].trim() !== before[key]) out[key] = now[key].trim();
+  }
+  if (out.artist !== undefined) out.artist_sort = "";
+  return Object.keys(out).length ? out : null;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {

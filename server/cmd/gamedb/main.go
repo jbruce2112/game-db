@@ -59,6 +59,7 @@ func main() {
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
 	h.KickBarcodeChecks()
+	h.KickAlbumFill()
 	daily := backup.NewDaily(cfg.DataDir, log)
 	h.BackupStatus = daily.Status
 	go daily.Run(context.Background())
