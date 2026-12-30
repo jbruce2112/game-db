@@ -800,7 +800,7 @@ private struct ScanReviewSheet: View {
     }
 }
 
-private extension View {
+extension View {
     func ownedAlert(_ copies: [LibraryItem], isPresented: Binding<Bool>, add: @escaping () -> Void) -> some View {
         alert("You already have this", isPresented: isPresented) {
             Button("Add another copy", action: add)
