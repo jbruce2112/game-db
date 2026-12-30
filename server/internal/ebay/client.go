@@ -58,7 +58,7 @@ func New(clientID, secret, marketplace string) *Client {
 	}
 }
 
-// Quote holds median asking prices. A nil price means there were too few
+// Quote holds lower-quartile asking prices. A nil price means there were too few
 // matching listings to trust one.
 type Quote struct {
 	Name     string
@@ -277,6 +277,23 @@ func medianPtr(vals []int) *int {
 		v = cp[n/2]
 	} else {
 		v = (cp[n/2-1] + cp[n/2] + 1) / 2
+	}
+	return &v
+}
+
+// lowerQuartilePtr is the value a quarter of the way up the sorted list,
+// interpolated between its neighbors.
+func lowerQuartilePtr(vals []int) *int {
+	if len(vals) == 0 {
+		return nil
+	}
+	cp := append([]int(nil), vals...)
+	sort.Ints(cp)
+	at := len(cp) - 1
+	i, rem := at/4, at%4
+	v := cp[i]
+	if rem > 0 {
+		v += ((cp[i+1]-v)*rem + 2) / 4
 	}
 	return &v
 }

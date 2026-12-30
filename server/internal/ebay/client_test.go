@@ -86,8 +86,8 @@ func TestQuoteSortsNoisyListings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantPrice(t, "loose", q.Loose, 2100)
-	wantPrice(t, "cib", q.CIB, 5400)
+	wantPrice(t, "loose", q.Loose, 2000)
+	wantPrice(t, "cib", q.CIB, 5200)
 	wantPrice(t, "new", q.New, 0) // one sealed copy isn't enough
 }
 
@@ -106,7 +106,7 @@ func TestQuoteLearnsEditionFromBarcode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantPrice(t, "cib", q.CIB, 2200)
+	wantPrice(t, "cib", q.CIB, 2100)
 	if last := (*queries)[len(*queries)-1]; last != "q=Halo 3 Xbox 360 limited" {
 		t.Errorf("queries %v", *queries)
 	}
@@ -223,7 +223,7 @@ func TestEditionField(t *testing.T) {
 
 func TestMarketPrice(t *testing.T) {
 	wantPrice(t, "two", marketPrice([]int{1000, 1100}), 0)
-	wantPrice(t, "outliers", marketPrice([]int{100, 1000, 1100, 1200, 9900}), 1100)
+	wantPrice(t, "outliers", marketPrice([]int{100, 1000, 1100, 1200, 9900}), 1050)
 	wantPrice(t, "too few after outliers", marketPrice([]int{1000, 1100, 9900}), 0)
 }
 
@@ -234,7 +234,7 @@ func TestOneSellerCannotSetThePrice(t *testing.T) {
 	p := priceBuckets([]match{mk("a", 100000), mk("a", 100000), mk("a", 99900)})
 	wantPrice(t, "one seller", p.CIB, 0)
 	p = priceBuckets([]match{mk("a", 100000), mk("a", 100000), mk("a", 100000), mk("a", 100000), mk("b", 3500), mk("c", 3700), mk("d", 4000)})
-	wantPrice(t, "others", p.CIB, 3700)
+	wantPrice(t, "others", p.CIB, 3600)
 }
 
 func TestUnlabelledCountsAsLooseOnlyWhenNeeded(t *testing.T) {
@@ -245,9 +245,9 @@ func TestUnlabelledCountsAsLooseOnlyWhenNeeded(t *testing.T) {
 		return out
 	}
 	p := priceBuckets(append(mk(bucketLoose, 1000, 1100, 1200), mk(bucketUnlabelled, 2000, 2100, 2200)...))
-	wantPrice(t, "labelled", p.Loose, 1100)
+	wantPrice(t, "labelled", p.Loose, 1050)
 	p = priceBuckets(append(mk(bucketLoose, 1000), mk(bucketUnlabelled, 1500, 1600)...))
-	wantPrice(t, "fallback", p.Loose, 1500)
+	wantPrice(t, "fallback", p.Loose, 1250)
 }
 
 func TestMedianAveragesEvenCounts(t *testing.T) {
@@ -271,5 +271,24 @@ func TestParseUSDCents(t *testing.T) {
 	}
 	if _, ok := parseUSDCents("10.00", "EUR"); ok {
 		t.Fatal("eur")
+	}
+}
+
+func TestLowerQuartile(t *testing.T) {
+	for _, c := range []struct {
+		in   []int
+		want int
+	}{
+		{[]int{1900}, 1900},
+		{[]int{3000, 1000, 2000}, 1500},
+		{[]int{1000, 2000, 3000, 4000, 5000}, 2000},
+		{[]int{1000, 2000, 3000, 4000}, 1750},
+	} {
+		if got := lowerQuartilePtr(c.in); got == nil || *got != c.want {
+			t.Errorf("lowerQuartilePtr(%v) = %v, want %d", c.in, got, c.want)
+		}
+	}
+	if lowerQuartilePtr(nil) != nil {
+		t.Error("want nil for no prices")
 	}
 }
