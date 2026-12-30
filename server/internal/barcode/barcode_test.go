@@ -267,6 +267,7 @@ func TestConsoleSpellingsInShopTitles(t *testing.T) {
 		"The Legend of Zelda: Ocarina of Time - Nintendo Switch 2",
 		"The Legend of Zelda™: Ocarina of Time - Nintendo Switch™ 2",
 		"The Legend of Zelda&trade;: Ocarina of Time &#8211; Nintendo Switch&trade; 2",
+		"Nintendo™ The Legend of Zelda: Ocarina of Time - Nintendo Switch 2", // 045496906788
 		"Nintendo? The Legend of Zelda: Ocarina of Time - Nintendo Switch 2",
 		"The Legend of Zelda: Ocarina of Time Nintendo Switch2",
 		"The Legend of Zelda: Ocarina of Time (NSW2)",

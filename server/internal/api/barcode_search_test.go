@@ -114,3 +114,32 @@ func TestScanOffersTheGameWhenItsConsoleIsNotListed(t *testing.T) {
 		t.Fatalf("offered %v after %d searches", ids, n)
 	}
 }
+
+func TestScanOfOcarinaOfTime(t *testing.T) {
+	// What barcode 045496906788 returned. With "Nintendo™" in the search, IGDB
+	// only found names that contain "Nintendo".
+	ids, _ := scan(t, "Nintendo™ The Legend of Zelda: Ocarina of Time - Nintendo Switch 2", func(q string) string {
+		switch {
+		case strings.Contains(q, `search "Nintendo`):
+			return "[" + botwJSON + "]"
+		case strings.Contains(q, "Ocarina of Time"):
+			return "[" + oot64JSON + "," + ootJSON + "]"
+		}
+		return "[]"
+	})
+	if len(ids) != 2 || ids[0] != 3 {
+		t.Fatalf("offered %v", ids)
+	}
+}
+
+func TestScanWithUnknownPublisherInFront(t *testing.T) {
+	ids, n := scan(t, "Acme The Legend of Zelda: Ocarina of Time - Nintendo Switch 2", func(q string) string {
+		if strings.Contains(q, "Acme") {
+			return "[]"
+		}
+		return "[" + ootJSON + "]"
+	})
+	if len(ids) != 1 || ids[0] != 3 || n != 3 {
+		t.Fatalf("offered %v after %d searches", ids, n)
+	}
+}

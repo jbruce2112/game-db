@@ -309,6 +309,11 @@ func SearchQueries(product string) []string {
 		add(r)
 	}
 	words := strings.Fields(primary)
+	// The title may start with a publisher that isn't on the list. Try without the
+	// first word before shortening the end, which is what names the game.
+	if len(words) >= 4 {
+		add(strings.TrimLeft(strings.Join(words[1:], " "), " .,;:|-–"))
+	}
 	for n := len(words) - 1; n >= 3; n-- {
 		add(strings.Join(words[:n], " "))
 	}
