@@ -12,6 +12,7 @@ import (
 	"game-db/internal/artwork"
 	"game-db/internal/igdb"
 	"game-db/internal/model"
+	"game-db/internal/tmdb"
 )
 
 const (
@@ -54,6 +55,7 @@ func (h *Handler) listArtwork(w http.ResponseWriter, r *http.Request) {
 			PreviewURL: link,
 		})
 	}
+	options = append(options, h.filmPosters(item)...)
 	if h.launchbox != nil && item.IsGame() {
 		fronts, err := h.launchbox.Search(ctx, title, item.Platform, copyRegion(item), maxArtworkOptions)
 		if err != nil {
@@ -162,6 +164,11 @@ func (h *Handler) putArtwork(w http.ResponseWriter, r *http.Request) {
 				writeErr(w, http.StatusBadGateway, "could not download that picture")
 				return
 			}
+		case kind == "tmdb" && h.movies != nil && tmdb.ValidPoster(name):
+			if raw, err = h.movies.Poster(r.Context(), name); err != nil {
+				writeErr(w, http.StatusBadGateway, "could not download that picture")
+				return
+			}
 		case kind == "igdb" && h.igdb != nil && igdbImageID.MatchString(name):
 			if _, raw, err = h.igdb.DownloadCover(r.Context(), name); err != nil {
 				writeErr(w, http.StatusBadGateway, "could not download that picture")
@@ -211,6 +218,7 @@ func (h *Handler) deleteArtwork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.KickAlbumFill()
+	h.KickMovieFill()
 	h.writeItem(w, r, item)
 }
 

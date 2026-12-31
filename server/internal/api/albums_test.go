@@ -69,7 +69,7 @@ func TestAlbumLookup(t *testing.T) {
 	ctx := context.Background()
 	src := &fakeAlbums{picture: testPicture(t, 300, 300)}
 	f.h.albums = src
-	f.h.albumCooldown.start(time.Hour) // the test fills albums itself
+	f.h.albumFill.start(time.Hour) // the test fills albums itself
 	call := func(method, path, body string, want int) map[string]any {
 		t.Helper()
 		code, b := f.call(method, path, "application/json", []byte(body))
@@ -173,7 +173,7 @@ func TestAlbumCovers(t *testing.T) {
 	ctx := context.Background()
 	src := &fakeAlbums{}
 	f.h.albums = src
-	f.h.albumCooldown.start(time.Hour)
+	f.h.albumFill.start(time.Hour)
 	code, b := f.call("POST", "/v1/library", "application/json", []byte(
 		`{"kind":"music","title":"Rumours","platform":"Vinyl","catalog":"musicbrainz","catalog_id":"`+pressingUS+`"}`))
 	var added model.Item
@@ -212,7 +212,7 @@ func TestTracksArriveWithoutCovers(t *testing.T) {
 	f := newArtworkFixture(t)
 	src := &fakeAlbums{noCovers: true, picture: testPicture(t, 300, 300)}
 	f.h.albums = src
-	f.h.albumCooldown.start(time.Hour)
+	f.h.albumFill.start(time.Hour)
 	for _, id := range []string{pressingUS, pressingEU} {
 		if code, b := f.call("POST", "/v1/library", "application/json", []byte(
 			`{"kind":"music","title":"Rumours","platform":"Vinyl","catalog":"musicbrainz","catalog_id":"`+id+`"}`)); code != 201 {
@@ -240,7 +240,7 @@ func TestOneFailedCoverDoesNotHoldUpTheRest(t *testing.T) {
 	f := newArtworkFixture(t)
 	src := &fakeAlbums{picture: testPicture(t, 300, 300)}
 	f.h.albums = src
-	f.h.albumCooldown.start(time.Hour)
+	f.h.albumFill.start(time.Hour)
 	for _, last := range "012345" {
 		id := pressingUS[:35] + string(last)
 		if code, b := f.call("POST", "/v1/library", "application/json", []byte(

@@ -6,6 +6,7 @@ import { CoverImage } from "../CoverImage";
 import { api, formatAdded, formatUSD, parseUSD } from "../api";
 import { libraries } from "../libraries";
 import { EditionInput, VersionPicker, regionNames, useVersions } from "../versions";
+import { DiscRegionSelect, FilmList } from "../FilmList";
 import { TrackList } from "../TrackList";
 import type { Completeness, LibraryItem, Region } from "../types";
 
@@ -17,10 +18,10 @@ export default function GameDetail() {
     queryKey: ["game", id],
     queryFn: () => api.get(id!),
     enabled: !!id,
-    // Tracks and the cover arrive a few seconds after an album is added.
+    // Tracks, films and the cover arrive a few seconds after an item is added.
     refetchInterval: (query) => {
       const it = query.state.data;
-      const filling = it?.kind === "music" && it.catalog_id && !it.details?.discs;
+      const filling = it?.catalog_id && !(it.kind === "music" ? it.details?.discs : it.details?.films);
       return filling && Date.now() - Date.parse(it.created_at) < 120_000 ? 3000 : false;
     },
   });
@@ -108,6 +109,9 @@ export default function GameDetail() {
 
   const lib = libraries[q.data.kind];
   const isGame = lib.kind === "game";
+  const films = q.data.details?.films ?? [];
+  // Shown where nothing was typed.
+  const onlyFilm = films.length === 1 ? films[0] : undefined;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
@@ -187,6 +191,29 @@ export default function GameDetail() {
                   onChange={(e) => setAlbum({ ...album, catalog_number: e.target.value })}
                   className={inputCls}
                 />
+              </Field>
+            </div>
+          )}
+          {lib.kind === "movie" && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Released">
+                <input
+                  value={album.released}
+                  onChange={(e) => setAlbum({ ...album, released: e.target.value })}
+                  placeholder={onlyFilm?.released?.slice(0, 4)}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Director">
+                <input
+                  value={album.director}
+                  onChange={(e) => setAlbum({ ...album, director: e.target.value })}
+                  placeholder={onlyFilm?.director}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Disc region">
+                <DiscRegionSelect value={album.disc_region} onChange={(v) => setAlbum({ ...album, disc_region: v })} className={inputCls} />
               </Field>
             </div>
           )}
@@ -284,19 +311,22 @@ export default function GameDetail() {
       </div>
       {changingArt && <ArtworkPicker item={q.data} onClose={() => setChangingArt(false)} />}
       {lib.kind === "music" && <TrackList item={q.data} />}
+      {lib.kind === "movie" && <FilmList item={q.data} />}
     </div>
   );
 }
 
-const noAlbum = { artist: "", released: "", label: "", catalog_number: "" };
+const noAlbum = { artist: "", released: "", label: "", catalog_number: "", director: "", disc_region: "" };
 
-/** The details of an album that can be edited here. */
+/** The details of an album or movie that can be edited here. */
 function albumFields({ details: d }: LibraryItem): typeof noAlbum {
   return {
     artist: d?.artist ?? "",
     released: d?.released ?? "",
     label: d?.label ?? "",
     catalog_number: d?.catalog_number ?? "",
+    director: d?.director ?? "",
+    disc_region: d?.disc_region ?? "",
   };
 }
 

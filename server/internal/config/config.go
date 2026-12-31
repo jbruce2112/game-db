@@ -20,6 +20,7 @@ type Config struct {
 	TheGamesDBAPIKey   string
 	LaunchBoxEnabled   bool
 	MusicBrainzContact string
+	TMDBAPIKey         string
 }
 
 func FromEnv() (Config, error) {
@@ -37,6 +38,7 @@ func FromEnv() (Config, error) {
 		TheGamesDBAPIKey:   strings.TrimSpace(os.Getenv("THEGAMESDB_API_KEY")),
 		LaunchBoxEnabled:   truthy(getenv("LAUNCHBOX_ENABLED", "1")),
 		MusicBrainzContact: strings.TrimSpace(os.Getenv("MUSICBRAINZ_CONTACT")),
+		TMDBAPIKey:         strings.TrimSpace(os.Getenv("TMDB_API_KEY")),
 	}
 	if strings.TrimSpace(cfg.AppPassword) == "" {
 		return Config{}, fmt.Errorf("APP_PASSWORD is required")
@@ -58,6 +60,10 @@ func (c Config) EbayConfigured() bool {
 
 func (c Config) PricesConfigured() bool {
 	return c.EbayConfigured() || c.PriceChartingConfigured()
+}
+
+func (c Config) TMDBConfigured() bool {
+	return c.TMDBAPIKey != ""
 }
 
 func (c Config) TGDBConfigured() bool {

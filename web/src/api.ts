@@ -1,4 +1,4 @@
-import type { AlbumSearch, SuggestedAlbum, Artwork, BarcodeReview, BarcodeSearch, BarcodeSuggestion, GameVersions, Kind, LibraryItem, MissingRegion, Platform, PriceCheck, SearchGame } from "./types";
+import type { AlbumSearch, MovieParts, MovieSearch, SuggestedAlbum, Artwork, BarcodeReview, BarcodeSearch, BarcodeSuggestion, GameVersions, Kind, LibraryItem, MissingRegion, Platform, PriceCheck, SearchGame } from "./types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -31,6 +31,7 @@ export const api = {
       prices_configured?: boolean;
       tgdb_configured?: boolean;
       box_art_configured?: boolean;
+      tmdb_configured?: boolean;
     }>("/v1/auth/me"),
   login: (password: string) =>
     req<{ token: string }>("/v1/auth/login", {
@@ -109,6 +110,10 @@ export const api = {
     req<AlbumSearch>(`/v1/search/albums?${new URLSearchParams({ album, format })}`),
   suggestAlbums: (q: string, signal: AbortSignal) =>
     req<{ albums: SuggestedAlbum[] }>(`/v1/suggest/albums?${new URLSearchParams({ q })}`, { signal }),
+  /** Films, sets and shows by the barcode of a disc or by title. */
+  searchMovies: (q: string, signal?: AbortSignal) => req<MovieSearch>(`/v1/search/movies?${new URLSearchParams({ q })}`, { signal }),
+  /** The films of a set or the seasons of a show that searchMovies gave. */
+  movieParts: (id: string) => req<MovieParts>(`/v1/movies/parts?${new URLSearchParams({ id })}`),
   versions: (igdbId: number, platform?: number) =>
     req<GameVersions>(`/v1/games/${igdbId}/versions${platform ? `?platform=${platform}` : ""}`),
   searchBarcode: (q: string) =>

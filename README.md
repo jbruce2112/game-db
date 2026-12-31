@@ -12,6 +12,7 @@ cp .env.example .env
 # set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET (https://api-docs.igdb.com/#getting-started)
 # optional: EBAY_CLIENT_ID + EBAY_CLIENT_SECRET for asking prices (https://developer.ebay.com)
 # optional: THEGAMESDB_API_KEY for physical box fronts (https://thegamesdb.net/api.php)
+# optional: TMDB_API_KEY to look up movies (see "Setting up movie lookups")
 docker compose pull
 docker compose up -d
 ```
@@ -136,6 +137,10 @@ The server looks the code up in a product catalog (upcitemdb, then Open Products
 
 **Albums** are looked up in [MusicBrainz](https://musicbrainz.org/), with covers from the [Cover Art Archive](https://coverartarchive.org/); neither needs a key. Under Music, choose Add album and scan or type the barcode, or search by catalog number. For records without a barcode, start typing the artist or title and pick the album from the suggestions; choosing Vinyl first leaves out the other formats. Pick your pressing from the list to add it, and the field is ready for the next one. The track list and cover arrive a few seconds later. MusicBrainz asks for a contact address with each lookup, which you can set as `MUSICBRAINZ_CONTACT` in `.env`.
 
+**Movies and TV seasons** are looked up in [TMDB](https://www.themoviedb.org/), which needs a free key (see [Setting up movie lookups](#setting-up-movie-lookups)). Under Movies, choose Add movie and scan or type the barcode, or type the title. TMDB doesn't know barcodes, so the server looks up what shops call the disc, takes the format and edition from that, and searches TMDB for the rest. Check the film before picking it. For a box set or a TV show, tick the films or seasons in the box; "+ Box set" puts any films together. The details and a picture arrive a few seconds later: the shop's picture of the case where there is a good one, else the poster.
+
+Movie barcodes share the free catalog's 100 lookups a day with games. When they are used up, type the title; the barcode is still saved.
+
 **Barcode fixes** on the web library page does this for games you already have. Press Start and the server looks up about 80 barcodes a day (the free catalog's limit, with some left for scanning), then suggests editions and regions for you to approve and flags barcodes that seem to belong to another game. It also suggests a better title for games saved under a shop's name for them, and one spelling for platforms that are spelled two ways. Nothing changes until you approve it.
 
 **Missing regions** lists the games that have no region. It guesses one from the barcode's number where it can, and you can set the rest by hand, many at once. On the web it is a button on the library page while any are missing; on the iPhone it is under Stats, in the Region section. Tapping a region in the statistics shows its games.
@@ -144,9 +149,31 @@ The server looks the code up in a product catalog (upcitemdb, then Open Products
 
 The switcher at the top of the library changes between Games, Music and Movies. Each has its own shelf, statistics, and CSV export and import. On the iPhone, CSV files are under Settings, and Search looks through all three.
 
-Albums can also be typed in by hand, and movies always are for now: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price (under Edit on the iPhone). Movies can't be looked up in a catalog yet.
+Albums and movies can also be typed in by hand: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price (under Edit on the iPhone). The iPhone app can't look movies up yet.
 
 Update the server before the iPhone app. Until then the app hides Music and Movies.
+
+## Setting up movie lookups
+
+1. Make a free account at [themoviedb.org](https://www.themoviedb.org/signup).
+2. Open [Settings > API](https://www.themoviedb.org/settings/api) there and request a "Developer" key for personal use.
+3. In the folder with `docker-compose.yml` on the server, add the key to `.env` on a line of its own. The short "API Key" and the long "API Read Access Token" both work.
+
+   ```bash
+   TMDB_API_KEY=your-key-here
+   ```
+
+4. Apply it:
+
+   ```bash
+   docker compose pull && docker compose up -d
+   ```
+
+Add movie then no longer says that a key is missing. Keep the key out of git; `.env` is ignored already. For local development the key goes in `server/.env`.
+
+TMDB's data is kept for six months at most. The server fetches each movie again after five. If it can't, for example because the key was removed, it takes the film details and posters away and keeps what you entered; they come back once TMDB answers.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Versions of a game
 
@@ -180,6 +207,7 @@ The process still prefers real environment variables over the file. Docker Compo
 | `PRICECHARTING_TOKEN` | optional | | Paid PriceCharting token (used if eBay is unset) |
 | `LAUNCHBOX_ENABLED` | no | `1` | Box fronts by region. Downloads about 110 MB once a month and keeps a local index; `0` turns it off |
 | `THEGAMESDB_API_KEY` | no | | Free TheGamesDB key, used for US copies that LaunchBox has no front for |
+| `TMDB_API_KEY` | for movie lookups | | Free TMDB key. See [Setting up movie lookups](#setting-up-movie-lookups) |
 
 ### How eBay prices work
 

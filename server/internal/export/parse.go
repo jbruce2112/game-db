@@ -103,7 +103,7 @@ func ParseLibraryCSV(data []byte) ([]model.Item, error) {
 			UpdatedAt:        updated,
 		}
 		found := map[string]string{}
-		for _, key := range []string{"artist", "label", "catalog_number", "released"} {
+		for _, key := range []string{"artist", "label", "catalog_number", "released", "director", "disc_region"} {
 			if v := getNamed(rec, key); v != "" {
 				found[key] = v
 			}

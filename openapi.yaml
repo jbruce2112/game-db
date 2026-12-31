@@ -63,6 +63,8 @@ paths:
                     items: { type: string, enum: [game, music, movie] }
                   album_search: { type: boolean, description: Whether /v1/search/albums exists }
                   album_suggestions: { type: boolean, description: "Whether /v1/suggest/albums and the album parameter of /v1/search/albums exist" }
+                  movie_search: { type: boolean, description: Whether /v1/search/movies and /v1/movies/parts exist }
+                  tmdb_configured: { type: boolean, description: "Whether the server has a TMDB key, without which only barcodes get an answer from /v1/search/movies" }
                   igdb_configured: { type: boolean }
                   pricecharting_configured: { type: boolean }
                   tgdb_configured: { type: boolean }
@@ -539,6 +541,76 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/SuggestedAlbum" }
         "502": { description: MusicBrainz is busy or can't be reached }
+  /v1/search/movies:
+    get:
+      summary: Find films, sets of films, and TV shows in TMDB
+      description: >-
+        A barcode is first turned into the name shops give the disc, which uses up one of the day's lookups.
+        Don't search for one while it is typed.
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+          description: The barcode of a disc, or a title, which may end in a year or a season
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  barcode: { type: string, description: Empty when q wasn't one }
+                  product_title: { type: string, description: What shops call the barcode }
+                  title: { type: string, description: product_title without what shops add }
+                  format: { type: string, description: Such as Blu-ray. Empty when the listing doesn't say }
+                  edition: { type: string }
+                  region: { type: string }
+                  seasons: { type: array, items: { type: integer }, description: Seasons that the listing or q names }
+                  all_seasons: { type: boolean }
+                  lookup_error: { type: string, description: Why a barcode or its film couldn't be looked up }
+                  matches:
+                    type: array
+                    description: Likeliest first, at most 12
+                    items: { $ref: "#/components/schemas/MovieMatch" }
+                  owned:
+                    type: array
+                    items: { $ref: "#/components/schemas/OwnedCopy" }
+        "502": { description: "TMDB is busy, can't be reached, or doesn't accept the key" }
+        "503": { description: The server has no TMDB key }
+  /v1/movies/parts:
+    get:
+      summary: The films of a set or the seasons of a TV show
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      parameters:
+        - in: query
+          name: id
+          required: true
+          schema: { type: string }
+          description: The id of a match of kind set or tv
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prefix: { type: string, description: "With the numbers of the parts in the box, separated by commas, this is the catalog_id to save" }
+                  title: { type: string }
+                  parts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        number: { type: integer, description: The film's id or the season's number }
+                        title: { type: string }
+                        released: { type: string }
+                        episodes: { type: integer }
+                        poster_url: { type: string, description: May be empty }
+        "404": { description: Not in TMDB }
+        "502": { description: TMDB is busy or can't be reached }
+        "503": { description: The server has no TMDB key }
   /v1/search/barcode:
     get:
       summary: Resolve a UPC/EAN to IGDB search results
@@ -784,8 +856,8 @@ components:
         igdb_game_id: { type: integer }
         barcode: { type: string }
         manual_price_cents: { type: integer, nullable: true, minimum: 0 }
-        catalog: { type: string, enum: [musicbrainz], description: Where an album was looked up }
-        catalog_id: { type: string, description: The pressing's id there. Its tracks and cover are fetched in the background }
+        catalog: { type: string, enum: [musicbrainz, tmdb], description: Where an album or movie was looked up }
+        catalog_id: { type: string, description: "The pressing's id there, or for movies such as movie/603, movie/603,604 or tv/1396/1,2. The rest is fetched in the background" }
         details: { type: object, description: What only this kind of item has }
         check_owned: { type: boolean, description: Refuse a copy like one already in the library }
         created_at: { type: string, format: date-time }
@@ -835,6 +907,15 @@ components:
         region: { type: string }
         cover_url: { type: string, description: May not exist }
         album_cover_url: { type: string, description: The cover of the album in general. May not exist }
+    MovieMatch:
+      type: object
+      properties:
+        id: { type: string, description: "movie/603, collection/2344 or tv/1396. Only the first can be saved as catalog_id; get the parts of the others" }
+        kind: { type: string, enum: [movie, set, tv] }
+        title: { type: string }
+        released: { type: string, description: A day, or empty }
+        overview: { type: string }
+        poster_url: { type: string, description: May be empty }
     OwnedCopy:
       type: object
       properties:

@@ -13,6 +13,7 @@ import (
 	"game-db/internal/model"
 	"game-db/internal/musicbrainz"
 	"game-db/internal/store"
+	"game-db/internal/tmdb"
 )
 
 // albumSource is the catalog that albums are looked up in.
@@ -31,7 +32,6 @@ const (
 	albumSuggestTime = 9 * time.Second
 	albumFillTime    = time.Minute
 	albumCoverTime   = 100 * time.Second
-	albumCooldown    = time.Minute
 )
 
 type albumSearchResponse struct {
@@ -137,7 +137,9 @@ func checkCatalog(item *model.Item, catalog, id *string) error {
 	if catalog == nil || id == nil || *catalog == "" || item.IsGame() {
 		return nil
 	}
-	if item.Kind != model.KindMusic || *catalog != musicbrainz.Catalog || !musicbrainz.ValidID(*id) {
+	known := item.Kind == model.KindMusic && *catalog == musicbrainz.Catalog && musicbrainz.ValidID(*id) ||
+		item.Kind == model.KindMovie && *catalog == tmdb.Catalog && tmdb.ValidRef(*id)
+	if !known {
 		return errors.New("unknown catalog entry")
 	}
 	item.Catalog, item.CatalogID = catalog, id
@@ -152,23 +154,9 @@ func isObject(raw json.RawMessage) bool {
 // KickAlbumFill gets tracks and covers, in the background, for albums that were
 // picked from the catalog and don't have them yet.
 func (h *Handler) KickAlbumFill() {
-	h.albumFillWanted.Store(true)
-	if h.albums == nil || h.albumCooldown.active() || !h.albumFillBusy.CompareAndSwap(false, true) {
-		return
+	if h.albums != nil {
+		h.albumFill.kick(h.fillAlbums)
 	}
-	go func() {
-		ok := true
-		for ok && h.albumFillWanted.Swap(false) {
-			ok = h.fillAlbums(context.Background())
-		}
-		h.albumFillBusy.Store(false)
-		if !ok {
-			h.albumCooldown.start(albumCooldown)
-			time.AfterFunc(albumCooldown+time.Second, h.KickAlbumFill)
-		} else if h.albumFillWanted.Load() {
-			h.KickAlbumFill() // asked for just as this ended
-		}
-	}()
 }
 
 // fillAlbums reports false when the catalog failed, so the rest has to wait.
@@ -277,7 +265,7 @@ func (h *Handler) fetchAlbumCover(ctx context.Context, itemID, catalogID string,
 	if err != nil {
 		return err
 	}
-	used, err := h.store.SetAlbumCover(ctx, itemID, catalogID, coverID)
+	used, err := h.store.SetCatalogCover(ctx, itemID, catalogID, coverID)
 	if err != nil || !used {
 		h.dropArtwork(coverID)
 	}
