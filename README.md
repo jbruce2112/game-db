@@ -137,7 +137,7 @@ The server looks the code up in a product catalog (upcitemdb, then Open Products
 
 **Albums** are looked up in [MusicBrainz](https://musicbrainz.org/), with covers from the [Cover Art Archive](https://coverartarchive.org/); neither needs a key. Under Music, choose Add album and scan or type the barcode, or search by catalog number. For records without a barcode, start typing the artist or title and pick the album from the suggestions; choosing Vinyl first leaves out the other formats. Pick your pressing from the list to add it, and the field is ready for the next one. The track list and cover arrive a few seconds later. MusicBrainz asks for a contact address with each lookup, which you can set as `MUSICBRAINZ_CONTACT` in `.env`.
 
-**Movies and TV seasons** are looked up in [TMDB](https://www.themoviedb.org/), which needs a free key (see [Setting up movie lookups](#setting-up-movie-lookups)). Under Movies, choose Add movie and scan or type the barcode, or type the title. TMDB doesn't know barcodes, so the server looks up what shops call the disc, takes the format and edition from that, and searches TMDB for the rest. Check the film before picking it. For a box set or a TV show, tick the films or seasons in the box; "+ Box set" puts any films together. The details and a picture arrive a few seconds later: the shop's picture of the case where there is a good one, else the poster.
+**Movies and TV seasons** are looked up in [TMDB](https://www.themoviedb.org/), which needs a free key (see [Setting up movie lookups](#setting-up-movie-lookups)). Under Movies, choose Add movie and scan or type the barcode, or type the title. TMDB doesn't know barcodes, so the server looks up what shops call the disc, takes the format and edition from that, and searches TMDB for the rest. Check the film before picking it. For a box set or a TV show, tick the films or seasons in the box; "+ Box set", or the button beside a film on the iPhone, puts any films together. The details and a picture arrive a few seconds later: the shop's picture of the case where there is a good one, else the poster.
 
 Movie barcodes share the free catalog's 100 lookups a day with games. When they are used up, type the title; the barcode is still saved.
 
@@ -149,7 +149,7 @@ Movie barcodes share the free catalog's 100 lookups a day with games. When they 
 
 The switcher at the top of the library changes between Games, Music and Movies. Each has its own shelf, statistics, and CSV export and import. On the iPhone, CSV files are under Settings, and Search looks through all three.
 
-Albums and movies can also be typed in by hand: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price (under Edit on the iPhone). The iPhone app can't look movies up yet.
+Albums and movies can also be typed in by hand: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price (under Edit on the iPhone).
 
 Update the server before the iPhone app. Until then the app hides Music and Movies.
 

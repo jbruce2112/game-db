@@ -118,7 +118,12 @@ struct LibraryItem: Identifiable, Equatable, Hashable {
         guard kind == other.kind else { return false }
         if let code = barcode, !code.isEmpty, Self.barcodeKey(code) == Self.barcodeKey(other.barcode ?? "") { return true }
         let sameGame = Self.nameKey(title) == Self.nameKey(other.title) || (igdbGameId != nil && igdbGameId == other.igdbGameId)
-        guard sameGame else { return false }
+        if library == .movie, let catalogId, let id = other.catalogId {
+            // Remakes share a name, and a box may have been renamed.
+            guard catalogId == id else { return false }
+        } else {
+            guard sameGame else { return false }
+        }
         if library == .music {
             // Two pressings are different things to own, and so are albums of one
             // name by different artists.

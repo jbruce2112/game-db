@@ -44,6 +44,11 @@ struct EditItemView: View {
                         field("Label", $draft.label)
                         field("Catalog number", $draft.catalogNumber)
                     }
+                    if item.library == .movie {
+                        field("Released", $draft.released)
+                        field("Director", $draft.director)
+                        DiscRegionPicker(region: $draft.discRegion)
+                    }
                     field("Barcode", $draft.barcode)
                         .keyboardType(.numberPad)
                 }

@@ -43,6 +43,9 @@ final class LibraryStore {
     /// The server can look albums up.
     var albumSearch: Bool = false
     var albumSuggestions: Bool = false
+    /// The server can look movies up, by title only with a TMDB key.
+    var movieSearch: Bool = false
+    var tmdbConfigured: Bool = false
     var coverArt: CoverArtStyle = CoverArtStyle(rawValue: UserDefaults.standard.string(forKey: "coverArt") ?? "") ?? .box {
         didSet { UserDefaults.standard.set(coverArt.rawValue, forKey: "coverArt") }
     }
@@ -53,6 +56,7 @@ final class LibraryStore {
 
     /// The details of each album, read once per change.
     @ObservationIgnored private var albums: [String: (json: String, album: AlbumDetails)] = [:]
+    @ObservationIgnored private var movies: [String: (json: String, movie: MovieDetails)] = [:]
     @ObservationIgnored private var lookupSync: Task<Void, Never>?
     @ObservationIgnored private var db: DatabaseQueue!
     @ObservationIgnored let api = APIClient()
@@ -90,7 +94,7 @@ final class LibraryStore {
         guard !text.isEmpty else { return [] }
         return ([library] + libraries.filter { $0 != library }).compactMap { lib in
             let found = shelf(of: lib).filter {
-                "\($0.title) \($0.edition ?? "")\n\(album(of: $0).searchText)".localizedCaseInsensitiveContains(text)
+                "\($0.title) \($0.edition ?? "")\n\(album(of: $0).searchText)\n\(movie(of: $0).searchText)".localizedCaseInsensitiveContains(text)
             }
             guard !found.isEmpty else { return nil }
             return (lib, found.sorted {
@@ -107,6 +111,15 @@ final class LibraryStore {
         let album = AlbumDetails(json: json)
         albums[item.id] = (json, album)
         return album
+    }
+
+    /// Empty for anything but a movie.
+    func movie(of item: LibraryItem) -> MovieDetails {
+        guard item.library == .movie, let json = item.details else { return MovieDetails() }
+        if let known = movies[item.id], known.json == json { return known.movie }
+        let movie = MovieDetails(json: json)
+        movies[item.id] = (json, movie)
+        return movie
     }
 
     var platforms: [String] {
@@ -362,6 +375,8 @@ final class LibraryStore {
         boxArtConfigured = false
         albumSearch = false
         albumSuggestions = false
+        movieSearch = false
+        tmdbConfigured = false
         setServerKinds([MediaLibrary.game.rawValue])
         syncMessage = "Local only"
     }
@@ -385,8 +400,8 @@ final class LibraryStore {
         await task.value
     }
 
-    /// Syncs again once the server has had time to get the tracks and cover of an
-    /// album just added.
+    /// Syncs again once the server has had time to get the details and cover of an
+    /// album or movie just added.
     func syncAfterLookup() {
         lookupSync?.cancel()
         lookupSync = Task {
@@ -412,6 +427,8 @@ final class LibraryStore {
             boxArtConfigured = result.boxArtConfigured
             albumSearch = result.albumSearch
             albumSuggestions = result.albumSuggestions
+            movieSearch = result.movieSearch
+            tmdbConfigured = result.tmdbConfigured
             setServerKinds(result.kinds)
             online = true
             lastSync = Date()

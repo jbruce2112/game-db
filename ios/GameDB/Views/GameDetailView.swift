@@ -23,6 +23,7 @@ struct GameDetailView: View {
                 value(item)
                 details(item)
                 if item.library == .music { AlbumTracks(item: item) }
+                if item.library == .movie { FilmList(item: item) }
                 if let quote = store.quotes[item.id] { market(quote) }
                 if item.library == .game {
                     Section {
@@ -113,10 +114,13 @@ struct GameDetailView: View {
 
     private func details(_ item: LibraryItem) -> some View {
         let album = store.album(of: item)
+        let movie = store.movie(of: item)
         return Section("Details") {
             if let region = item.region { LabeledContent("Region", value: LibraryItem.regionName(region)) }
             if item.library == .game { LabeledContent("Completeness", value: completeness(item.completeness)) }
-            row("Released", album.released)
+            row("Released", album.released ?? movie.released)
+            row("Director", movie.director)
+            row("Disc region", movie.discRegion.map(MovieDetails.discRegionName))
             row("Label", album.label)
             row("Catalog number", album.catalogNumber)
             row("Barcode", item.barcode)

@@ -7,6 +7,8 @@ struct SyncResult {
     var boxArtConfigured: Bool
     var albumSearch: Bool
     var albumSuggestions: Bool
+    var movieSearch: Bool
+    var tmdbConfigured: Bool
     var kinds: [String]
     /// The server's current library, with prices.
     var library: [LibraryItem]
@@ -26,6 +28,8 @@ final class SyncService {
             boxArtConfigured: me.boxArtConfigured,
             albumSearch: me.albumSearch,
             albumSuggestions: me.albumSuggestions,
+            movieSearch: me.movieSearch,
+            tmdbConfigured: me.tmdbConfigured,
             kinds: me.kinds,
             library: pass.library
         )

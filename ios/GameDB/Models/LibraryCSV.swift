@@ -6,12 +6,21 @@ enum LibraryCSV {
         "igdb_game_id", "igdb_platform_id", "barcode", "created_at", "updated_at", "manual_price", "edition",
     ]
 
-    /// These follow in a CSV of albums. The server gets the rest from the catalog.
+    /// These follow in a CSV of albums or movies. The server gets the rest from the catalog.
     static let musicHeader = ["artist", "label", "catalog_number", "released", "catalog", "catalog_id"]
+    static let movieHeader = ["released", "director", "disc_region", "catalog", "catalog_id"]
+
+    private static func extraHeader(_ library: MediaLibrary) -> [String] {
+        switch library {
+        case .game: []
+        case .music: musicHeader
+        case .movie: movieHeader
+        }
+    }
 
     static func string(from items: [LibraryItem]) -> String {
-        let isMusic = items.first?.library == .music
-        var lines = [(isMusic ? header + musicHeader : header).map(escape).joined(separator: ",")]
+        let library = items.first?.library ?? .game
+        var lines = [(header + extraHeader(library)).map(escape).joined(separator: ",")]
         for it in items {
             var row = [
                 it.id,
@@ -28,9 +37,14 @@ enum LibraryCSV {
                 it.manualPriceCents.map { String(format: "%d.%02d", $0 / 100, $0 % 100) } ?? "",
                 it.edition ?? "",
             ]
-            if isMusic {
+            switch library {
+            case .game: break
+            case .music:
                 let d = AlbumDetails(json: it.details)
                 row += [d.artist, d.label, d.catalogNumber, d.released, it.catalog, it.catalogId].map { $0 ?? "" }
+            case .movie:
+                let d = MovieDetails(json: it.details)
+                row += [d.released, d.director, d.discRegion, it.catalog, it.catalogId].map { $0 ?? "" }
             }
             lines.append(row.map(escape).joined(separator: ","))
         }
@@ -122,8 +136,9 @@ enum LibraryCSV {
                 dirty: true,
                 value: nil
             )
-            if library == .music {
-                item.setDetails(Dictionary(uniqueKeysWithValues: musicHeader.prefix(4).map { ($0, get(row, $0)) }))
+            if library != .game {
+                let typed = extraHeader(library).filter { !$0.hasPrefix("catalog") || $0 == "catalog_number" }
+                item.setDetails(Dictionary(uniqueKeysWithValues: typed.map { ($0, get(row, $0)) }))
                 if !get(row, "catalog").isEmpty, !get(row, "catalog_id").isEmpty {
                     item.catalog = get(row, "catalog")
                     item.catalogId = get(row, "catalog_id")

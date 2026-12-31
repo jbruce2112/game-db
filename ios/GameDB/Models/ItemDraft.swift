@@ -14,6 +14,8 @@ struct ItemDraft: Equatable {
     var released: String
     var label: String
     var catalogNumber: String
+    var director: String
+    var discRegion: String
 
     init(item: LibraryItem) {
         title = item.title
@@ -26,7 +28,10 @@ struct ItemDraft: Equatable {
         price = item.manualPriceCents.map { String(format: "%d.%02d", $0 / 100, $0 % 100) } ?? ""
         let album = item.library == .music ? AlbumDetails(json: item.details) : AlbumDetails()
         artist = album.artist ?? ""
-        released = album.released ?? ""
+        let movie = item.library == .movie ? MovieDetails(json: item.details) : MovieDetails()
+        released = album.released ?? movie.released ?? ""
+        director = movie.director ?? ""
+        discRegion = movie.discRegion ?? ""
         label = album.label ?? ""
         catalogNumber = album.catalogNumber ?? ""
     }
@@ -63,6 +68,17 @@ struct ItemDraft: Equatable {
             }
             // The name to sort under belonged to the old artist.
             if changes["artist"] != nil { changes["artist_sort"] = "" }
+            if !changes.isEmpty { next.setDetails(changes) }
+        }
+        if item.library == .movie {
+            let movie = MovieDetails(json: item.details)
+            var changes: [String: String] = [:]
+            for (key, value, old) in [
+                ("released", released, movie.released), ("director", director, movie.director), ("disc_region", discRegion, movie.discRegion),
+            ] {
+                let text = Self.trimmed(value)
+                if text != old ?? "" { changes[key] = text }
+            }
             if !changes.isEmpty { next.setDetails(changes) }
         }
         return next
