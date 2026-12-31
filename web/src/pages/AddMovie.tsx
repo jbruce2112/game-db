@@ -124,7 +124,8 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
     if (!q) return;
     add.reset();
     setByHand(false);
-    setBox(null);
+    if (isCode(q)) setBarcode(""); // the last disc's
+    if (isCode(q) || !fillingBox) setBox(null);
     if (query === q) void search.refetch();
     else setQuery(q);
   }
