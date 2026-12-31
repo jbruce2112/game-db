@@ -1,25 +1,11 @@
 import { type FormEvent, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { DiscRegionSelect } from "../FilmList";
 import type { LibraryInfo } from "../libraries";
 import AlbumSuggestions from "../AlbumSuggestions";
 import type { LibraryItem, Region, SuggestedAlbum } from "../types";
 import { EditionInput, addCopy, regionNames } from "../versions";
-
-/** Adds a movie by hand. */
-export default function AddItem({ lib }: { lib: LibraryInfo }) {
-  const [added, setAdded] = useState<LibraryItem[]>([]);
-  return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <Link to={lib.path} className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← {lib.name}
-      </Link>
-      <h1 className="mt-4 text-2xl font-semibold">Add {lib.item}</h1>
-      <AddedNote added={added} hint="Open it to add a picture" />
-      <ItemForm lib={lib} onAdded={(item) => setAdded((list) => [...list, item])} />
-    </div>
-  );
-}
 
 /** Says what was added last, with a link to it. */
 export function AddedNote({ added, hint }: { added: LibraryItem[]; hint: string }) {
@@ -48,7 +34,7 @@ export function ItemForm({
   onAdded,
 }: {
   lib: LibraryInfo;
-  initial?: { title?: string; artist?: string; format?: string; barcode?: string };
+  initial?: { title?: string; artist?: string; format?: string; barcode?: string; edition?: string; region?: string };
   /** Offers albums while the title is typed. Gets what is in the barcode field too. */
   onPickAlbum?: (album: SuggestedAlbum, barcode: string) => void;
   onAdded: (item: LibraryItem) => void;
@@ -61,8 +47,10 @@ export function ItemForm({
   const [title, setTitle] = useState(initial?.title ?? "");
   // Format and region stay for the next one, since shelves are usually added in order.
   const [format, setFormat] = useState(initial?.format ?? "");
-  const [region, setRegion] = useState("us");
-  const [edition, setEdition] = useState("");
+  const [region, setRegion] = useState(initial?.region ?? "us");
+  const [edition, setEdition] = useState(initial?.edition ?? "");
+  const [director, setDirector] = useState("");
+  const [discRegion, setDiscRegion] = useState("");
   const [barcode, setBarcode] = useState(initial?.barcode ?? "");
   // Text that came filled in was already looked up.
   const [typed, setTyped] = useState<"" | "title" | "artist">("");
@@ -80,7 +68,9 @@ export function ItemForm({
         region: region || undefined,
         notes,
         barcode: barcode || undefined,
-        details: isMusic ? { artist: artist.trim(), released: released.trim(), label: label.trim(), catalog_number: catalogNumber.trim() } : undefined,
+        details: isMusic
+          ? { artist: artist.trim(), released: released.trim(), label: label.trim(), catalog_number: catalogNumber.trim() }
+          : { released: released.trim(), director: director.trim(), disc_region: discRegion },
       }),
     onSuccess: async (item) => {
       onAdded(item);
@@ -93,6 +83,7 @@ export function ItemForm({
       setEdition("");
       setBarcode("");
       setNotes("");
+      setDirector("");
       await qc.invalidateQueries({ queryKey: ["library"] });
     },
   });
@@ -154,6 +145,22 @@ export function ItemForm({
           <label className={labelCls}>
             Catalog number
             <input value={catalogNumber} onChange={(e) => setCatalogNumber(e.target.value)} className={inputCls} />
+          </label>
+        </div>
+      )}
+      {!isMusic && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className={labelCls}>
+            Released
+            <input value={released} onChange={(e) => setReleased(e.target.value)} placeholder="1999" className={inputCls} />
+          </label>
+          <label className={labelCls}>
+            Director
+            <input value={director} onChange={(e) => setDirector(e.target.value)} className={inputCls} />
+          </label>
+          <label className={labelCls}>
+            Disc region
+            <DiscRegionSelect value={discRegion} onChange={setDiscRegion} className={inputCls} />
           </label>
         </div>
       )}

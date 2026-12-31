@@ -27,8 +27,8 @@ export type LibraryItem = {
   manual_price_cents: number | null;
   /** Its id in the catalog it was picked from, for music and movies. */
   catalog_id?: string | null;
-  /** What only its kind has. Only albums have any so far. */
-  details?: AlbumDetails | null;
+  /** What only its kind has. */
+  details?: (AlbumDetails & MovieDetails) | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -51,6 +51,71 @@ export type AlbumDetails = {
   /** Tells this pressing from others like it. */
   pressing?: string;
   discs?: { format?: string; title?: string; tracks: { number: string; title: string; seconds?: number; artist?: string }[] }[];
+};
+
+export type MovieDetails = {
+  /** Typed by hand; what TMDB says is in films. */
+  released?: string;
+  director?: string;
+  /** Where the disc plays, such as "1" or "B". */
+  disc_region?: string;
+  /** The films or TV seasons in the box. */
+  films?: Film[];
+};
+
+export type Film = {
+  id: number;
+  title: string;
+  released?: string;
+  minutes?: number;
+  director?: string;
+  /** Set for a season of a show; 0 is the specials. */
+  season?: number;
+  episodes?: number;
+  creator?: string;
+  overview?: string;
+};
+
+/** A film, a set of films, or a TV show that a search found. */
+export type MovieMatch = {
+  /** "movie/603", "collection/2344" or "tv/1396". Only the first can be saved as it is. */
+  id: string;
+  kind: "movie" | "set" | "tv";
+  title: string;
+  released: string;
+  overview: string;
+  poster_url: string;
+};
+
+export type MovieSearch = {
+  /** Set when the search was for a barcode, with what its shop listing says below. */
+  barcode: string;
+  product_title: string;
+  title: string;
+  format: string;
+  edition: string;
+  region: Region | "";
+  seasons: number[];
+  all_seasons: boolean;
+  lookup_error?: string;
+  matches: MovieMatch[];
+  owned: OwnedCopy[];
+};
+
+/** A film of a set or a season of a show. */
+export type MoviePart = {
+  number: number;
+  title: string;
+  released: string;
+  episodes?: number;
+  poster_url: string;
+};
+
+export type MovieParts = {
+  /** With the numbers of the parts, separated by commas, this makes the id to save. */
+  prefix: string;
+  title: string;
+  parts: MoviePart[];
 };
 
 /** One pressing of an album in the catalog. */
@@ -95,7 +160,7 @@ export type AlbumSearch = {
 export type Artwork = {
   options: {
     id: string;
-    source: "launchbox" | "igdb";
+    source: "launchbox" | "igdb" | "barcode" | "tmdb";
     title: string;
     region: string;
     preview_url: string;

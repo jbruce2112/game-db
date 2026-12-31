@@ -65,7 +65,7 @@ export const libraries: Record<Kind, LibraryInfo> = {
     formats: "Formats",
     formatSuggestions: ["4K Ultra HD", "Blu-ray", "DVD", "VHS"],
     editions: ["Steelbook", "Collector's Edition", "Limited Edition", "Director's Cut", "Criterion Collection"],
-    emptyHint: "Add a movie by typing in its details.",
+    emptyHint: "Scan the barcode of a DVD or Blu-ray, or search for it.",
   },
 };
 

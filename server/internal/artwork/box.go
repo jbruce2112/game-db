@@ -56,8 +56,13 @@ var shapes = map[string][]span{
 	"microsoft xbox one":                  {{.76, .84}},
 	"microsoft xbox series x s":           {{.76, .84}},
 	"sega genesis":                        {{.67, .75}},
-	"sega dreamcast":                      {{.95, 1.08}},
-	"sega saturn":                         {{.57, .63}, {.95, 1.05}},
+	// Shops show a Blu-ray with or without the blue strip above its cover.
+	"disc dvd":       {{.66, .76}},
+	"disc blu-ray":   {{.74, .89}},
+	"disc vhs":       {{.5, .64}},
+	"disc set":       {{.5, 1.15}},
+	"sega dreamcast": {{.95, 1.08}},
+	"sega saturn":    {{.57, .63}, {.95, 1.05}},
 }
 
 // CheckFront looks at a picture of a box front. Platform is a name from

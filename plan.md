@@ -122,7 +122,7 @@ IGDB has one poster per game, so it can't show which release a copy is. Box fron
 The apps are called Media Library and have a switcher for Games, Music and Movies. All share one table, sync, and backup.
 
 - Each has its own shelf, format sidebar, search, statistics, and CSV export and import. Import replaces only the library on screen.
-- Albums are looked up in a catalog (see "Albums"). Movies are added by hand for now, with a picture uploaded from the item's page. IGDB, box art, eBay prices, price check, and barcode fixes are for games only.
+- Albums are looked up in a catalog (see "Albums"). Movies are looked up too (see "Movies"), on the web for now; the iPhone adds them by hand. IGDB, box art, eBay prices, price check, and barcode fixes are for games only.
 - The check for copies already owned looks only within a library, so a soundtrack is never taken for its game.
 - The iPhone app hides Music and Movies while its server doesn't know them, unless something is already in them.
 - What differs between libraries is in `web/src/libraries.ts` and `ios/GameDB/Models/MediaLibrary.swift`.
@@ -141,6 +141,18 @@ An album is added by its barcode, its catalog number, or words from the artist a
 - Its data is public domain (CC0), so it can be stored. Discogs isn't used: its API terms forbid showing anything more than six hours old, which a library that works offline can't follow. Its monthly downloads are a possible later source for pressings that MusicBrainz lacks.
 - The iPhone looks albums up through the server, keeps `details` as JSON text so that fields it doesn't know survive an edit, and syncs again 6 and 26 seconds after adding one to get its tracks and cover. Without a server that has `album_search`, albums are typed in.
 - Two pressings of an album count as different things to own. Without a pressing, albums are the same when title, artist, format, edition, and region are.
+
+### Movies
+
+A movie is added by the barcode of its disc or by title, from TMDB (free key, `TMDB_API_KEY`). TMDB lists films, not discs, so a barcode is first turned into the name shops give it (UPCitemdb), and `barcode.ParseDisc` takes the format, edition, year, and seasons out of that. The film search then tries the title and shorter forms of it until something fits.
+
+- `catalog` is `tmdb` and `catalog_id` says what is in the box: `movie/603`, `movie/603,604,605` for a set, or `tv/1396/1,2` for seasons. A TMDB collection only helps to pick the films, because a box often has just some of them.
+- `details.films` holds the films or seasons with date, length, director, and summary. The server fills it in the background, with `films_at`. `released`, `director`, and `disc_region` are typed by hand and never touched.
+- The picture is the shop's one for the barcode when it has the shape of the case and is large enough, else the first film's poster. Any poster or shop picture can be picked instead.
+- TMDB's terms are reported to limit stored data to six months. Films and posters are fetched again after 150 days, and removed after 180 if that failed. What was typed and `catalog_id` stay, so they come back. For the same reason the CSV export leaves them out.
+- Typing searches as you go. A barcode is only looked up on request, because games, movies, and "Barcode fixes" share UPCitemdb's 100 lookups a day.
+- With TMDB down or no key, a barcode still gives the name, format, and edition to add the movie by hand.
+- Two copies are the same when they have the same `catalog_id`, format, edition, and region, so both films called Dune can be added.
 
 ### Barcode fixes
 
@@ -220,6 +232,8 @@ All JSON, prefix `/v1`. OpenAPI file at repo root is the contract (`openapi.yaml
 | GET | `/v1/search/games?q=&platform=` | Proxied IGDB search |
 | GET | `/v1/games/{igdb_id}/versions?platform=` | Editions IGDB lists for a game, and the copies already owned |
 | GET | `/v1/search/albums?q=&format=` | Pressings of an album by barcode, catalog number, or artist and title |
+| GET | `/v1/search/movies?q=` | Films, sets, and TV shows by a disc's barcode or by title |
+| GET | `/v1/movies/parts?id=` | The films of a set or the seasons of a show |
 | GET | `/v1/search/barcode?q=` | UPC/EAN → product title + IGDB search |
 | GET | `/v1/barcode-review` | Suggested fixes from barcodes, and lookup progress |
 | PUT | `/v1/barcode-review` | Start or pause the background lookup |

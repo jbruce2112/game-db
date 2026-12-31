@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import { CoverImage } from "../CoverImage";
+import { TMDBCredit } from "../FilmList";
 import { api, formatAdded, formatUSD, valueCents } from "../api";
 import { useCoverArt } from "../coverArt";
 import { type LibraryInfo, libraryList, pagePath } from "../libraries";
@@ -211,7 +212,7 @@ export default function Library({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-3">
             <input
-              placeholder={info.kind === "music" ? "Search albums, artists and songs" : "Search titles"}
+              placeholder={info.kind === "music" ? "Search albums, artists and songs" : info.kind === "movie" ? "Search titles and directors" : "Search titles"}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="min-w-48 flex-1 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
@@ -322,7 +323,7 @@ export default function Library({
                     <div className="min-w-0">
                       <div className="truncate font-medium">{item.title}</div>
                       <div className="text-sm text-[#9aa3b2]">
-                        {item.details?.artist ? `${item.details.artist} · ` : ""}
+                        {madeBy(item) ? `${madeBy(item)} · ` : ""}
                         {item.platform}
                         {versionLabel(item) ? ` · ${versionLabel(item)}` : ""}
                         {isGames && ` · ${item.completeness}`}
@@ -344,6 +345,7 @@ export default function Library({
           Asking prices from eBay when configured.
         </p>
       )}
+      {info.kind === "movie" && <TMDBCredit className="mt-12 text-center" />}
       {info.kind === "music" && (
         <p className="mt-12 text-center text-xs text-[#9aa3b2]">
           Album data from MusicBrainz. Covers from the Cover Art Archive.
@@ -439,10 +441,18 @@ function regionOf(item: LibraryItem): string {
   return item.region && item.region in regionNames ? item.region : "unset";
 }
 
-/** What a search looks through: for albums also the artist, songs, label, and catalog number. */
+/** An album's artist, a movie's year, or how many films or seasons are in a box. */
+function madeBy({ details: d }: LibraryItem): string {
+  if (d?.artist) return d.artist;
+  if (d?.films && d.films.length > 1) return `${d.films.length} ${d.films[0].season == null ? "films" : "seasons"}`;
+  return (d?.released || d?.films?.[0]?.released || "").slice(0, 4);
+}
+
+/** What a search looks through: also artists, songs, labels, and catalog numbers, and the films in a box with their directors. */
 function searchText({ title, edition, details: d }: LibraryItem): string {
   const songs = d?.discs?.flatMap((disc) => disc.tracks.flatMap((t) => [t.title, t.artist])) ?? [];
-  return [title, edition, d?.artist, d?.label, d?.catalog_number, ...songs].filter(Boolean).join("\n").toLowerCase();
+  const films = d?.films?.flatMap((f) => [f.title, f.director, f.creator]) ?? [];
+  return [title, edition, d?.artist, d?.label, d?.catalog_number, d?.director, ...films, ...songs].filter(Boolean).join("\n").toLowerCase();
 }
 
 /** Albums are sorted by artist until another order is picked, so they have a setting of their own. */
@@ -474,7 +484,7 @@ function CoverCard({ item, version }: { item: LibraryItem; version: string }) {
       <div className="mt-2 truncate text-sm font-medium group-hover:text-[#e2b14a]">
         {item.title}
       </div>
-      {item.details?.artist && <div className="truncate text-xs text-[#e8eaef]">{item.details.artist}</div>}
+      {madeBy(item) && <div className="truncate text-xs text-[#e8eaef]">{madeBy(item)}</div>}
       {version && (
         <div className="truncate text-xs text-[#e8eaef]" title={version}>
           {version}

@@ -79,8 +79,16 @@ func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
 	pricesPending := h.attachValues(r.Context(), items)
 	boxesPending := h.attachBoxCoverOnDemand(r.Context(), items)
 	coversPending := h.pendingCovers(r.Context(), items)
-	if kind == model.KindMusic && !h.albumCooldown.active() {
+	if kind == model.KindMusic && !h.albumFill.active() {
 		waiting, err := h.unfilled(r.Context(), items)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		coversPending = len(waiting)
+	}
+	if kind == model.KindMovie && h.movies != nil && !h.movieFill.active() {
+		waiting, err := h.moviesToFill(r.Context(), items)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, err.Error())
 			return
@@ -92,6 +100,7 @@ func (h *Handler) listLibrary(w http.ResponseWriter, r *http.Request) {
 	h.KickPriceBackfill()
 	h.KickBarcodeChecks()
 	h.KickAlbumFill()
+	h.KickMovieFill()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items":          items,
 		"covers_pending": coversPending,
@@ -197,8 +206,10 @@ func (h *Handler) clearCache(w http.ResponseWriter, r *http.Request) {
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.KickPriceBackfill()
-	h.albumCooldown.reset()
+	h.albumFill.reset()
+	h.movieFill.reset()
 	h.KickAlbumFill()
+	h.KickMovieFill()
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -217,7 +228,7 @@ func (h *Handler) importLibraryCSV(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if kind != model.KindMusic {
+	if kind == model.KindGame {
 		// These columns mean something else in a list of games, if they are there.
 		for i := range items {
 			items[i].Catalog, items[i].CatalogID, items[i].Details = nil, nil, nil
@@ -236,6 +247,7 @@ func (h *Handler) importLibraryCSV(w http.ResponseWriter, r *http.Request) {
 	h.KickCoverBackfill()
 	h.KickBoxCoverBackfill()
 	h.KickAlbumFill()
+	h.KickMovieFill()
 	writeJSON(w, http.StatusOK, map[string]any{"imported": len(items)})
 }
 
@@ -466,6 +478,7 @@ func (h *Handler) createLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	if out.CatalogID != nil {
 		h.KickAlbumFill()
+		h.KickMovieFill()
 	}
 	h.decorateBoxCover(r.Context(), &out)
 	writeJSON(w, http.StatusCreated, out)
@@ -488,6 +501,10 @@ func (h *Handler) sameCopies(ctx context.Context, item model.Item) ([]store.Owne
 		sameRegion := it.Region == nil || item.Region == nil || *it.Region == *item.Region
 		if item.Kind == model.KindMusic {
 			sameGame = sameGame && sameArtist(it, item)
+		}
+		if item.Kind == model.KindMovie && it.CatalogID != nil && item.CatalogID != nil {
+			// There are two films called Dune, and a set can be renamed.
+			sameGame = *it.CatalogID == *item.CatalogID
 		}
 		if code != "" && itemBarcode(it) == code ||
 			sameGame && sameRegion && barcode.ConsoleKey(it.Platform) == console && barcode.SameSpelling(text(it.Edition), text(item.Edition)) {

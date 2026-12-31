@@ -130,7 +130,7 @@ func (s *Store) List(ctx context.Context, f ListFilter) ([]model.Item, error) {
 		// Songs, artists, labels and catalog numbers find their album too.
 		q += ` AND (lower(title || ' ' || COALESCE(edition, '')) LIKE ? OR EXISTS (
 			SELECT 1 FROM json_tree(library_items.details) d
-			WHERE d.key IN ('artist', 'title', 'label', 'catalog_number') AND lower(d.atom) LIKE ?))`
+			WHERE d.key IN ('artist', 'title', 'label', 'catalog_number', 'director', 'creator') AND lower(d.atom) LIKE ?))`
 		args = append(args, like, like)
 	}
 	switch f.Sort {
@@ -344,8 +344,8 @@ func (s *Store) Sync(ctx context.Context, cursor int64, incoming []model.Item, n
 			if item.DetailsOmitted {
 				item.Details = existing.Details
 			} else if sameText(item.CatalogID, existing.CatalogID) {
-				// The device may have been edited before it got the tracks.
-				item.Details = keepDiscs(item.Details, existing.Details)
+				// The device may have been edited before it got the tracks or films.
+				item.Details = keepCatalogDetails(item.Details, existing.Details)
 			}
 			if err := updateItem(ctx, tx, item); err != nil {
 				return SyncResult{}, err
@@ -418,6 +418,20 @@ func (s *Store) GetCover(ctx context.Context, id string) (contentType, absPath s
 		return "", "", err
 	}
 	return contentType, filepath.Join(s.DataDir, "covers", filename), nil
+}
+
+// CoverSource is where a cover came from, such as "barcode:https://..." or an
+// IGDB image id. Empty when there is no such cover.
+func (s *Store) CoverSource(ctx context.Context, id *string) (string, error) {
+	if id == nil {
+		return "", nil
+	}
+	var source sql.NullString
+	err := s.DB.QueryRowContext(ctx, `SELECT igdb_image_id FROM covers WHERE id = ?`, *id).Scan(&source)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return source.String, err
 }
 
 func (s *Store) CoverExists(ctx context.Context, id *string) bool {

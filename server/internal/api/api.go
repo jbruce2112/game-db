@@ -31,6 +31,7 @@ import (
 	"game-db/internal/pricecharting"
 	"game-db/internal/store"
 	"game-db/internal/tgdb"
+	"game-db/internal/tmdb"
 )
 
 const cookieName = "game_db_session"
@@ -60,9 +61,9 @@ type Handler struct {
 	barcodeChecks     barcodeChecker
 	pictures          *http.Client // for product pictures
 	albums            albumSource
-	albumFillBusy     atomic.Bool
-	albumFillWanted   atomic.Bool
-	albumCooldown     cooldown
+	albumFill         filler
+	movies            movieSource // nil without a key
+	movieFill         filler
 }
 
 func New(cfg config.Config, st *store.Store, ig *igdb.Client, log *slog.Logger, frontend fs.FS) *Handler {
@@ -75,6 +76,9 @@ func New(cfg config.Config, st *store.Store, ig *igdb.Client, log *slog.Logger, 
 	}
 	if cfg.TGDBConfigured() {
 		h.tgdb = tgdb.New(cfg.TheGamesDBAPIKey)
+	}
+	if cfg.TMDBConfigured() {
+		h.movies = tmdb.New(cfg.TMDBAPIKey)
 	}
 	if cfg.LaunchBoxEnabled {
 		h.launchbox = launchbox.New(cfg.DataDir)
@@ -105,6 +109,8 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /v1/search/games", h.auth(h.searchGames))
 	mux.HandleFunc("GET /v1/search/albums", h.auth(h.searchAlbums))
 	mux.HandleFunc("GET /v1/suggest/albums", h.auth(h.suggestAlbums))
+	mux.HandleFunc("GET /v1/search/movies", h.auth(h.searchMovies))
+	mux.HandleFunc("GET /v1/movies/parts", h.auth(h.movieParts))
 	mux.HandleFunc("GET /v1/games/{id}/versions", h.auth(h.gameVersions))
 	mux.HandleFunc("GET /v1/search/barcode", h.auth(h.searchBarcode))
 	mux.HandleFunc("GET /v1/barcode-review", h.auth(h.barcodeReview))
@@ -183,6 +189,8 @@ func (h *Handler) me(w http.ResponseWriter, _ *http.Request) {
 		"kinds":                    model.Kinds,
 		"album_search":             true,
 		"album_suggestions":        true,
+		"movie_search":             true,
+		"tmdb_configured":          h.cfg.TMDBConfigured(),
 		"igdb_configured":          h.cfg.IGDBConfigured(),
 		"pricecharting_configured": h.cfg.PriceChartingConfigured(),
 		"ebay_configured":          h.cfg.EbayConfigured(),

@@ -12,7 +12,7 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
   useEffect(() => {
     panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
-  const isGame = item.kind === "game"; // nothing to search for the others yet
+  const isGame = item.kind === "game"; // nothing to search for the others
   const [text, setText] = useState(item.title);
   const [query, setQuery] = useState("");
 
@@ -86,7 +86,7 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
             disabled={change.isPending}
             onClick={() => change.mutate(() => api.resetArtwork(item.id))}
           >
-            {isGame ? "Use automatic art" : "Remove the picture"}
+            {isGame || item.catalog_id ? "Use automatic art" : "Remove the picture"}
           </button>
         )}
         <button type="button" className={buttonCls} onClick={onClose}>

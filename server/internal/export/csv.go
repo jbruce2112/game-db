@@ -30,6 +30,10 @@ var csvHeader = []string{
 // catalog knows comes back from its id.
 var musicColumns = []string{"artist", "label", "catalog_number", "released", "catalog", "catalog_id"}
 
+// movieColumns are the same for movies. What a catalog says about the films isn't
+// exported, because it may only be kept for a limited time.
+var movieColumns = []string{"released", "director", "disc_region", "catalog", "catalog_id"}
+
 func LibraryCSV(kind string, items []model.Item) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString("\uFEFF")
@@ -37,6 +41,9 @@ func LibraryCSV(kind string, items []model.Item) ([]byte, error) {
 	header := csvHeader
 	if kind == model.KindMusic {
 		header = append(slices.Clone(header), musicColumns...)
+	}
+	if kind == model.KindMovie {
+		header = append(slices.Clone(header), movieColumns...)
 	}
 	if err := w.Write(header); err != nil {
 		return nil, err
@@ -60,6 +67,10 @@ func LibraryCSV(kind string, items []model.Item) ([]byte, error) {
 		if kind == model.KindMusic {
 			d := it.Album()
 			row = append(row, d.Artist, d.Label, d.CatalogNumber, d.Released, deref(it.Catalog), deref(it.CatalogID))
+		}
+		if kind == model.KindMovie {
+			d := it.Movie()
+			row = append(row, d.Released, d.Director, d.DiscRegion, deref(it.Catalog), deref(it.CatalogID))
 		}
 		if err := w.Write(row); err != nil {
 			return nil, err

@@ -46,36 +46,14 @@ func (h *Handler) searchBarcode(w http.ResponseWriter, r *http.Request) {
 		Owned:   owned,
 	}
 
-	cached, ok, err := h.store.GetBarcodeCache(r.Context(), variants)
+	found, err := h.listedProduct(r.Context(), code)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	useCache := ok && cached.Found
-	if useCache {
-		out.ProductTitle = cached.ProductTitle
-		out.Source = cached.Source
-		if out.Source == "" && cached.Found {
-			out.Source = "cache"
-		}
-	} else {
-		p, lerr := h.lookupProduct(r.Context(), variants)
-		if lerr != nil {
-			out.LookupError = lerr.Error()
-		} else if p.Title != "" {
-			out.ProductTitle = p.Title
-			out.Source = p.Source
-			if p.Source == "upcitemdb" {
-				_ = h.store.SaveBarcodeCheck(r.Context(), code, p.Title, p.Images)
-			}
-		}
-		_ = h.store.PutBarcodeCache(r.Context(), store.BarcodeCache{
-			Barcode:      code,
-			ProductTitle: out.ProductTitle,
-			Query:        barcode.SearchQuery(out.ProductTitle),
-			Source:       out.Source,
-			Found:        out.ProductTitle != "",
-		})
+	out.ProductTitle, out.Source = found.title, found.source
+	if found.lookupErr != nil {
+		out.LookupError = found.lookupErr.Error()
 	}
 	if out.ProductTitle != "" {
 		out.Query = barcode.SearchQuery(out.ProductTitle)
@@ -103,12 +81,55 @@ func (h *Handler) searchBarcode(w http.ResponseWriter, r *http.Request) {
 		} else {
 			out.Games = rankGames(games, out.Query, out.PlatformHint)
 		}
-		if cached.IGDBGameID != nil {
-			out.Games = prependGame(out.Games, r, h, *cached.IGDBGameID)
+		if found.igdbGameID != nil {
+			out.Games = prependGame(out.Games, r, h, *found.igdbGameID)
 		}
 	}
 
 	writeJSON(w, http.StatusOK, out)
+}
+
+// listed is what a product catalog calls a barcode.
+type listed struct {
+	title      string // empty when it isn't listed
+	source     string
+	lookupErr  error  // why a catalog gave no answer
+	igdbGameID *int64 // the game last added with this barcode
+}
+
+// listedProduct looks a barcode up, unless it was found before. Its pictures are
+// kept too.
+func (h *Handler) listedProduct(ctx context.Context, code string) (listed, error) {
+	variants := barcode.Variants(code)
+	cached, ok, err := h.store.GetBarcodeCache(ctx, variants)
+	if err != nil {
+		return listed{}, err
+	}
+	out := listed{igdbGameID: cached.IGDBGameID}
+	if ok && cached.Found {
+		out.title, out.source = cached.ProductTitle, cached.Source
+		if out.source == "" {
+			out.source = "cache"
+		}
+		return out, nil
+	}
+	p, err := h.lookupProduct(ctx, variants)
+	if err != nil {
+		out.lookupErr = err
+	} else if p.Title != "" {
+		out.title, out.source = p.Title, p.Source
+		if p.Source == "upcitemdb" {
+			_ = h.store.SaveBarcodeCheck(ctx, code, p.Title, p.Images)
+		}
+	}
+	_ = h.store.PutBarcodeCache(ctx, store.BarcodeCache{
+		Barcode:      code,
+		ProductTitle: out.title,
+		Query:        barcode.SearchQuery(out.title),
+		Source:       out.source,
+		Found:        out.title != "",
+	})
+	return out, nil
 }
 
 func (h *Handler) lookupProduct(ctx context.Context, codes []string) (barcode.Product, error) {

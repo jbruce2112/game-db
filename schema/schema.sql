@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS igdb_names (
     name         TEXT NOT NULL
 );
 
--- Which albums were looked up in their catalog for tracks and a cover, so that
+-- Which albums and movies were looked up in their catalog for details and a cover, so that
 -- one without them isn't asked for again every time.
 CREATE TABLE IF NOT EXISTS catalog_lookups (
     item_id    TEXT PRIMARY KEY NOT NULL,

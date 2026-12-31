@@ -62,6 +62,28 @@ func (s *Store) FillAlbum(ctx context.Context, itemID, catalogID string, found m
 	if err != nil {
 		return false, err
 	}
+	return s.updateDetails(ctx, itemID, catalogID, func(details json.RawMessage) json.RawMessage {
+		return model.FillDetails(details, raw)
+	})
+}
+
+// SetFilms replaces the films that a catalog says are in a box, or removes them
+// when there are none. It reports false as FillAlbum does.
+func (s *Store) SetFilms(ctx context.Context, itemID, catalogID string, films []model.Film, at time.Time) (bool, error) {
+	changes := map[string]any{"films": nil, "films_at": nil}
+	if len(films) > 0 {
+		changes = map[string]any{"films": films, "films_at": model.FormatTime(at)}
+	}
+	raw, err := json.Marshal(changes)
+	if err != nil {
+		return false, err
+	}
+	return s.updateDetails(ctx, itemID, catalogID, func(details json.RawMessage) json.RawMessage {
+		return model.MergeDetails(details, raw)
+	})
+}
+
+func (s *Store) updateDetails(ctx context.Context, itemID, catalogID string, change func(json.RawMessage) json.RawMessage) (bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
@@ -80,16 +102,16 @@ func (s *Store) FillAlbum(ctx context.Context, itemID, catalogID string, found m
 	if item.SyncSeq, err = nextSeq(ctx, tx); err != nil {
 		return false, err
 	}
-	item.Details = model.FillDetails(item.Details, raw)
+	item.Details = change(item.Details)
 	if err := updateItem(ctx, tx, item); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()
 }
 
-// SetAlbumCover saves the cover of a catalog entry. It reports false, changing
+// SetCatalogCover saves the cover of a catalog entry. It reports false, changing
 // nothing, when the item is no longer linked to it or got a cover by hand.
-func (s *Store) SetAlbumCover(ctx context.Context, itemID, catalogID, coverID string) (bool, error) {
+func (s *Store) SetCatalogCover(ctx context.Context, itemID, catalogID, coverID string) (bool, error) {
 	return s.updateIf(ctx, `
 		UPDATE library_items SET cover_id = ?, sync_seq = ?
 		WHERE id = ? AND catalog_id = ? AND deleted_at IS NULL
@@ -101,16 +123,23 @@ func sameText(a, b *string) bool {
 	return a == b || a != nil && b != nil && *a == *b
 }
 
-// keepDiscs carries the track list over to an edit that lacks it.
-func keepDiscs(edited, stored json.RawMessage) json.RawMessage {
-	var discs struct {
-		Discs json.RawMessage `json:"discs,omitempty"`
-	}
-	if json.Unmarshal(stored, &discs) != nil || discs.Discs == nil {
+// catalogKeys are the details that only the server gets from a catalog.
+var catalogKeys = []string{"discs", "films", "films_at"}
+
+// keepCatalogDetails carries tracks and films over to an edit that lacks them.
+func keepCatalogDetails(edited, stored json.RawMessage) json.RawMessage {
+	var have map[string]json.RawMessage
+	if json.Unmarshal(stored, &have) != nil {
 		return edited
 	}
-	raw, err := json.Marshal(discs)
-	if err != nil {
+	found := map[string]json.RawMessage{}
+	for _, key := range catalogKeys {
+		if v, ok := have[key]; ok {
+			found[key] = v
+		}
+	}
+	raw, err := json.Marshal(found)
+	if err != nil || len(found) == 0 {
 		return edited
 	}
 	return model.FillDetails(edited, raw)
