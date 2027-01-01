@@ -166,16 +166,30 @@ struct AddItemView: View {
                     Section { Text(error).foregroundStyle(.red) }
                 }
                 Section {
-                    Button("Add to library") {
-                        let item = draft
-                        ownedCopies = store.items.filter { ($0.deletedAt ?? "").isEmpty && item.isSameCopy(as: $0) }
-                        if ownedCopies.isEmpty {
-                            save()
-                        } else {
-                            askingAboutOwned = true
+                    if !draft.title.isEmpty, draft.platform.isEmpty {
+                        // Asks for the one thing that is missing instead of greying out.
+                        Menu {
+                            Section("Which format? Or type another one above.") {
+                                ForEach(library.commonFormats, id: \.self) { name in
+                                    Button(name) {
+                                        format = name
+                                        add()
+                                    }
+                                }
+                            }
+                        } label: {
+                            Text("Add to library")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
+                    } else {
+                        Button("Add to library", action: add)
+                            .disabled(draft.title.isEmpty)
                     }
-                    .disabled(draft.title.isEmpty || draft.platform.isEmpty)
+                } footer: {
+                    if let note = StillNeeded.note(["title": !draft.title.isEmpty, "format": !draft.platform.isEmpty]) {
+                        Text(note)
+                    }
                 }
             }
             .navigationTitle("Add \(library.item)")
@@ -214,6 +228,16 @@ struct AddItemView: View {
         film = match
         title = match.title
         if released.trimmingCharacters(in: .whitespaces).isEmpty { released = match.year }
+    }
+
+    private func add() {
+        let item = draft
+        ownedCopies = store.items.filter { ($0.deletedAt ?? "").isEmpty && item.isSameCopy(as: $0) }
+        if ownedCopies.isEmpty {
+            save()
+        } else {
+            askingAboutOwned = true
+        }
     }
 
     private func save() {
