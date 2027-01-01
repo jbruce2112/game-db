@@ -76,3 +76,7 @@ The app isn't in the App Store, so you build it yourself with a Mac and Xcode. S
 Game data comes from [IGDB](https://www.igdb.com/), box art from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com/) and [TheGamesDB](https://thegamesdb.net/), albums from [MusicBrainz](https://musicbrainz.org/) and the [Cover Art Archive](https://coverartarchive.org/), and barcodes from [UPCitemdb](https://www.upcitemdb.com/) and [Open Products Facts](https://world.openproductsfacts.org/).
 
 Movie data comes from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## License
+
+The code is available under the [MIT License](LICENSE).
