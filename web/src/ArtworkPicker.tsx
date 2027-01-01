@@ -50,7 +50,7 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
   const error = change.error ?? art.error;
 
   return (
-    <section ref={panel} aria-label="Change artwork" className="mt-6 rounded-lg border border-[#2a2e38] p-4">
+    <section ref={panel} aria-label="Change artwork" className="mt-6 rounded-lg border border-line p-4">
       <div className="flex flex-wrap items-center gap-2">
         {isGame && (
           <form onSubmit={onSearch} className="flex min-w-0 flex-1 basis-full gap-2 sm:basis-0">
@@ -58,7 +58,7 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
               value={text}
               onChange={(e) => setText(e.target.value)}
               aria-label="Search artwork by title"
-              className="w-full min-w-0 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef] outline-none focus:border-[#e2b14a]"
+              className="w-full min-w-0 field"
             />
             <button type="submit" className={buttonCls}>
               Search
@@ -95,15 +95,15 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
       </div>
 
       {error && <p className="mt-3 text-sm text-red-400">{error.message}</p>}
-      {change.isPending && <p className="mt-3 text-sm text-[#9aa3b2]">Saving…</p>}
-      {isGame && art.isLoading && <p className="mt-3 text-sm text-[#9aa3b2]">Looking for artwork…</p>}
+      {change.isPending && <p className="mt-3 text-sm text-muted">Saving…</p>}
+      {isGame && art.isLoading && <p className="mt-3 text-sm text-muted">Looking for artwork…</p>}
       {art.data?.building && (
-        <p className="mt-3 text-sm text-[#9aa3b2]">
+        <p className="mt-3 text-sm text-muted">
           The server is downloading the box art list for the first time. This takes a few minutes.
         </p>
       )}
       {isGame && art.data && !art.data.building && options.length === 0 && (
-        <p className="mt-3 text-sm text-[#9aa3b2]">
+        <p className="mt-3 text-sm text-muted">
           Nothing found for this title on {item.platform}. Try a shorter title, or upload a picture.
         </p>
       )}
@@ -115,13 +115,13 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
               type="button"
               disabled={change.isPending}
               onClick={() => change.mutate(() => api.chooseArtwork(item.id, o.id))}
-              className="block w-full rounded-lg text-left outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#e2b14a]"
+              className="block w-full rounded-lg text-left outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <img src={o.preview_url} alt="" loading="lazy" className="w-full rounded-lg border border-[#2a2e38]" />
-              <span className="mt-1 block truncate text-xs text-[#e8eaef]" title={o.title}>
+              <img src={o.preview_url} alt="" loading="lazy" className="w-full rounded-lg border border-line" />
+              <span className="mt-1 block truncate text-xs text-ink" title={o.title}>
                 {o.title}
               </span>
-              <span className="block text-xs text-[#9aa3b2]">
+              <span className="block text-xs text-muted">
                 {o.source === "igdb" ? "IGDB poster" : o.region || "Region not listed"}
               </span>
             </button>
@@ -154,4 +154,4 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 const buttonCls =
-  "shrink-0 rounded-lg border border-[#6f7789] px-3 py-2 text-sm text-[#e8eaef] hover:text-[#e2b14a] disabled:opacity-50";
+  "shrink-0 btn hover:text-accent disabled:opacity-50";

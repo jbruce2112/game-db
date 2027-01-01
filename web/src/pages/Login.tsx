@@ -36,23 +36,23 @@ export default function Login() {
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
       <h1 className="text-3xl font-semibold tracking-tight">Media Library</h1>
-      <p className="mt-2 text-[#9aa3b2]">Your games, music and movies, on your hardware.</p>
+      <p className="mt-2 text-muted">Your games, music and movies, on your hardware.</p>
       <form onSubmit={onSubmit} className="mt-8 space-y-4">
-        <label className="block text-sm text-[#9aa3b2]">
+        <label className="block text-sm text-muted">
           Password
           <input
             type="password"
             autoFocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-[#e8eaef] outline-none focus:border-[#e2b14a]"
+            className="mt-1 w-full field"
           />
         </label>
         {error && <p className="text-sm text-red-400">{error}</p>}
         <button
           type="submit"
           disabled={busy || !password}
-          className="w-full rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-3 py-2 font-medium text-[#111] disabled:opacity-50"
+          className="btn-primary w-full"
         >
           Sign in
         </button>

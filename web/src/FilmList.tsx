@@ -6,16 +6,16 @@ export function FilmList({ item }: { item: LibraryItem }) {
   if (!item.catalog_id) return null;
   const seasons = films.some((f) => f.season != null);
   return (
-    <section className="mt-8 border-t border-[#2a2e38] pt-6">
+    <section className="mt-8 border-t border-line pt-6">
       <h2 className="text-lg font-semibold">{seasons ? "Seasons" : films.length > 1 ? "Films in this set" : "About the film"}</h2>
-      {films.length === 0 && <p className="mt-3 text-sm text-[#9aa3b2]">No details from TMDB yet.</p>}
-      <ul className="mt-2 divide-y divide-[#2a2e38]">
+      {films.length === 0 && <p className="mt-3 text-sm text-muted">No details from TMDB yet.</p>}
+      <ul className="mt-2 divide-y divide-line">
         {films.map((f) => (
           <li key={f.id} className="py-3">
-            <a href={tmdbPage(item.catalog_id!, f.id)} target="_blank" rel="noreferrer" className="font-medium hover:text-[#e2b14a]">
+            <a href={tmdbPage(item.catalog_id!, f.id)} target="_blank" rel="noreferrer" className="font-medium hover:text-accent">
               {f.title}
             </a>
-            <p className="text-sm text-[#9aa3b2]">
+            <p className="text-sm text-muted">
               {[f.released?.slice(0, 4), f.director || f.creator, f.minutes && duration(f.minutes), f.episodes && `${f.episodes} episodes`]
                 .filter(Boolean)
                 .join(" · ")}
@@ -32,7 +32,7 @@ export function FilmList({ item }: { item: LibraryItem }) {
 /** TMDB asks for this sentence wherever its data is used. */
 export function TMDBCredit({ className }: { className: string }) {
   return (
-    <p className={`${className} text-xs text-[#9aa3b2]`}>
+    <p className={`${className} text-xs text-muted`}>
       Film data and posters from{" "}
       <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer" className="underline">
         TMDB

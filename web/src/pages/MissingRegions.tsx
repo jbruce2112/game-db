@@ -61,25 +61,25 @@ export default function MissingRegions() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6">
-      <Link to="/" className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← Games
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <Link to="/settings" className="text-sm text-muted hover:text-accent">
+        ← Settings
       </Link>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">Missing regions</h1>
-      <p className="mt-1 text-sm text-[#9aa3b2]">
+      <p className="mt-1 text-sm text-muted">
         Games without a region. Where a barcode points to one, it is filled in below as a guess. Nothing changes until you
         save, and regions you already set are never replaced.
       </p>
 
-      {missing.isLoading && <p className="mt-8 text-[#9aa3b2]">Loading…</p>}
+      {missing.isLoading && <p className="mt-8 text-muted">Loading…</p>}
       {missing.isError && <p className="mt-8 text-red-400">Could not load the games.</p>}
       {missing.data && rows.length === 0 && (
-        <p className="mt-16 text-center text-lg text-[#e8eaef]">{note || "Every game has a region."}</p>
+        <p className="mt-16 text-center text-lg text-ink">{note || "Every game has a region."}</p>
       )}
 
       {rows.length > 0 && (
         <>
-          <div className="sticky top-0 z-10 mt-6 flex flex-wrap items-center gap-3 border-b border-[#2a2e38] bg-[#0e0f12] py-3">
+          <div className="sticky top-0 md:top-14 z-10 mt-6 flex flex-wrap items-center gap-3 border-b border-line bg-bg py-3">
             <select
               aria-label="Platform"
               value={selected}
@@ -97,12 +97,12 @@ export default function MissingRegions() {
               type="button"
               disabled={saving || ready.length === 0}
               onClick={save}
-              className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-3 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+              className="btn-primary disabled:opacity-40"
             >
               {saving ? "Saving…" : `Save ${ready.length} ${ready.length === 1 ? "region" : "regions"}`}
             </button>
             <p role="status" className="text-sm">
-              {error ? <span className="text-red-400">{error}</span> : <span className="text-[#9aa3b2]">{note}</span>}
+              {error ? <span className="text-red-400">{error}</span> : <span className="text-muted">{note}</span>}
             </p>
           </div>
           <Group title="Guessed from the barcode" rows={guessed} choice={choice} onPick={pick} disabled={saving} />
@@ -132,17 +132,17 @@ function Group({
     <section className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-medium">
-          {title} <span className="text-sm text-[#9aa3b2]">{rows.length}</span>
+          {title} <span className="text-sm text-muted">{rows.length}</span>
         </h2>
-        <label className="flex items-center gap-2 text-sm text-[#9aa3b2]">
+        <label className="flex items-center gap-2 text-sm text-muted">
           Set all {rows.length} to
           <RegionSelect value={same} disabled={disabled} onChange={(region) => onPick(rows, region)} />
         </label>
       </div>
-      <ul className="mt-3 divide-y divide-[#2a2e38] rounded-xl border border-[#2a2e38]">
+      <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
         {rows.map((r) => (
           <li key={r.game.id} className="flex items-center gap-3 px-3 py-2">
-            <div className="h-14 w-11 shrink-0 overflow-hidden rounded bg-[#16181f]">
+            <div className="h-14 w-11 shrink-0 overflow-hidden rounded bg-panel">
               {r.game.cover_url && (
                 <img
                   src={r.game.cover_url}
@@ -154,10 +154,10 @@ function Group({
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <Link to={`/item/${r.game.id}`} className="block truncate font-medium hover:text-[#e2b14a]">
+              <Link to={`/item/${r.game.id}`} className="block truncate font-medium hover:text-accent">
                 {r.game.title}
               </Link>
-              <div className="truncate text-sm text-[#9aa3b2]">
+              <div className="truncate text-sm text-muted">
                 {[r.platform, r.game.edition, r.game.barcode].filter(Boolean).join(" · ")}
                 {r.reason === "listing" && " · named in the shop listing"}
               </div>
@@ -209,4 +209,4 @@ function RegionSelect({
   );
 }
 
-const select = "rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef]";
+const select = "field";

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { api, formatUSD, hintedPlatform } from "../api";
 import BarcodeScanner, { canScanBarcode } from "../BarcodeScanner";
 import type { PriceCheck as PriceCheckResult, SearchGame } from "../types";
@@ -9,12 +8,9 @@ export default function PriceCheck({ igdb, prices }: { igdb: boolean; prices: bo
   const [tab, setTab] = useState<"search" | "barcode">(igdb ? "search" : "barcode");
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <Link to="/" className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← Games
-      </Link>
-      <h1 className="mt-4 text-2xl font-semibold">Price check</h1>
-      <p className="mt-1 text-sm text-[#9aa3b2]">
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Price check</h1>
+      <p className="mt-1 text-sm text-muted">
         Scan or search a game to see Loose, CIB, and New asking prices. Nothing is added to the
         library.
       </p>
@@ -23,22 +19,22 @@ export default function PriceCheck({ igdb, prices }: { igdb: boolean; prices: bo
           Pricing is not configured on the server. Set eBay or PriceCharting keys to look up values.
         </p>
       )}
-      <div className="mt-4 flex gap-2 text-sm">
+      <div className="mt-4 flex gap-2">
         <button
           onClick={() => setTab("search")}
-          className={`rounded-lg border px-3 py-2 ${tab === "search" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
+          className={`chip ${tab === "search" ? "chip-on" : ""}`}
         >
           Search
         </button>
         <button
           onClick={() => setTab("barcode")}
-          className={`rounded-lg border px-3 py-2 ${tab === "barcode" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
+          className={`chip ${tab === "barcode" ? "chip-on" : ""}`}
         >
           Barcode
         </button>
       </div>
       {!igdb && (
-        <p className="mt-3 text-sm text-[#9aa3b2]">
+        <p className="mt-3 text-sm text-muted">
           Set IGDB keys on the server to search by title. You can still scan or type a barcode, or
           enter a title below.
         </p>
@@ -99,12 +95,12 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Title"
-            className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+            className="min-w-48 flex-1 field"
           />
           <select
             value={platformId}
             onChange={(e) => setPlatformId(Number(e.target.value))}
-            className="min-w-44 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+            className="min-w-44 field"
             aria-label="Platform"
           >
             <option value={0}>All platforms</option>
@@ -114,7 +110,7 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
               </option>
             ))}
           </select>
-          <button className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]">
+          <button className="btn-primary">
             Search
           </button>
         </form>
@@ -132,27 +128,27 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
             value={manualTitle}
             onChange={(e) => setManualTitle(e.target.value)}
             placeholder="Title"
-            className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+            className="min-w-48 flex-1 field"
           />
           <input
             value={manualPlatform}
             onChange={(e) => setManualPlatform(e.target.value)}
             placeholder="Platform"
-            className="min-w-44 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+            className="min-w-44 field"
           />
           <button
             disabled={!enabled}
-            className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+            className="btn-primary disabled:opacity-40"
           >
             Check prices
           </button>
         </form>
       )}
 
-      {search.isLoading && <p className="mt-4 text-[#9aa3b2]">Searching…</p>}
+      {search.isLoading && <p className="mt-4 text-muted">Searching…</p>}
       {search.isError && <p className="mt-4 text-red-400">Search failed.</p>}
       {search.isSuccess && !picked && (search.data.games ?? []).length === 0 && (
-        <p className="mt-4 text-[#9aa3b2]">No matches{submitted?.platformId ? " for that platform" : ""}.</p>
+        <p className="mt-4 text-muted">No matches{submitted?.platformId ? " for that platform" : ""}.</p>
       )}
       {igdb && (
         <ul className="mt-4 space-y-2">
@@ -160,14 +156,14 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
             <li key={g.igdb_id}>
               <button
                 onClick={() => pickGame(g)}
-                className={`flex w-full items-center gap-3 rounded-lg border bg-[#16181f] p-2 text-left hover:border-[#e2b14a] ${
-                  picked?.igdb_id === g.igdb_id ? "border-[#e2b14a]" : "border-[#2a2e38]"
+                className={`flex w-full items-center gap-3 rounded-lg border bg-panel p-2 text-left hover:border-accent ${
+                  picked?.igdb_id === g.igdb_id ? "border-accent" : "border-line"
                 }`}
               >
                 <CoverThumb url={g.cover_url} />
                 <div>
                   <div className="font-medium">{g.name}</div>
-                  <div className="text-xs text-[#9aa3b2]">
+                  <div className="text-xs text-muted">
                     {g.platforms.map((p) => p.name).join(", ") || "No platforms"}
                   </div>
                 </div>
@@ -177,7 +173,7 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
         </ul>
       )}
       {picked && picked.platforms.length > 1 && (
-        <label className="mt-4 block text-sm text-[#9aa3b2]">
+        <label className="mt-4 block text-sm text-muted">
           Platform
           <select
             value={platformName}
@@ -186,7 +182,7 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
               setPlatformName(name);
               if (enabled) setLookup({ title: picked.name, platform: name });
             }}
-            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef]"
+            className="mt-1 w-full field"
           >
             {picked.platforms.map((p) => (
               <option key={p.id} value={p.name}>
@@ -269,18 +265,18 @@ function BarcodeCheck({ enabled }: { enabled: boolean }) {
           onChange={(e) => setQ(e.target.value)}
           placeholder="UPC / EAN"
           inputMode="numeric"
-          className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+          className="min-w-48 flex-1 field"
         />
         {canScanBarcode() && (
           <button
             type="button"
             onClick={() => setScanning(true)}
-            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]"
+            className="btn"
           >
             Camera
           </button>
         )}
-        <button className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]">
+        <button className="btn-primary">
           Look up
         </button>
       </form>
@@ -290,10 +286,10 @@ function BarcodeCheck({ enabled }: { enabled: boolean }) {
           onClose={() => setScanning(false)}
         />
       )}
-      {result.isLoading && <p className="mt-4 text-[#9aa3b2]">Looking up barcode…</p>}
+      {result.isLoading && <p className="mt-4 text-muted">Looking up barcode…</p>}
       {result.isError && <p className="mt-4 text-red-400">Barcode lookup failed.</p>}
       {result.data?.lookup_error && (
-        <p className="mt-4 text-sm text-[#9aa3b2]">{result.data.lookup_error}</p>
+        <p className="mt-4 text-sm text-muted">{result.data.lookup_error}</p>
       )}
       {result.data && (result.data.games ?? []).length > 0 && (
         <ul className="mt-4 space-y-2">
@@ -302,14 +298,14 @@ function BarcodeCheck({ enabled }: { enabled: boolean }) {
               <button
                 type="button"
                 onClick={() => chooseGame(g)}
-                className={`flex w-full items-center gap-3 rounded-lg border bg-[#16181f] p-2 text-left hover:border-[#e2b14a] ${
-                  picked?.igdb_id === g.igdb_id ? "border-[#e2b14a]" : "border-[#2a2e38]"
+                className={`flex w-full items-center gap-3 rounded-lg border bg-panel p-2 text-left hover:border-accent ${
+                  picked?.igdb_id === g.igdb_id ? "border-accent" : "border-line"
                 }`}
               >
                 <CoverThumb url={g.cover_url} />
                 <div>
                   <div className="font-medium">{g.name}</div>
-                  <div className="text-xs text-[#9aa3b2]">{g.platforms.map((p) => p.name).join(", ")}</div>
+                  <div className="text-xs text-muted">{g.platforms.map((p) => p.name).join(", ")}</div>
                 </div>
               </button>
             </li>
@@ -317,7 +313,7 @@ function BarcodeCheck({ enabled }: { enabled: boolean }) {
         </ul>
       )}
       {picked && picked.platforms.length > 1 && (
-        <label className="mt-4 block text-sm text-[#9aa3b2]">
+        <label className="mt-4 block text-sm text-muted">
           Platform
           <select
             value={platformName}
@@ -328,7 +324,7 @@ function BarcodeCheck({ enabled }: { enabled: boolean }) {
                 setPriceLookup({ title: picked.name, platform: name, barcode: result.data.barcode });
               }
             }}
-            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef]"
+            className="mt-1 w-full field"
           >
             {picked.platforms.map((p) => (
               <option key={p.id} value={p.name}>
@@ -371,18 +367,18 @@ function PricePanel({
   if (!lookup) return null;
 
   return (
-    <div className="mt-6 rounded-xl border border-[#2a2e38] bg-[#16181f] p-4">
+    <div className="mt-6 rounded-xl border border-line bg-panel p-4">
       <div className="flex gap-3">
         <CoverThumb url={coverUrl} large />
         <div className="min-w-0">
           <div className="font-medium">{lookup.title || "Unknown title"}</div>
           {(lookup.platform || lookup.edition) && (
-            <div className="text-sm text-[#9aa3b2]">{[lookup.platform, lookup.edition].filter(Boolean).join(" · ")}</div>
+            <div className="text-sm text-muted">{[lookup.platform, lookup.edition].filter(Boolean).join(" · ")}</div>
           )}
-          {lookup.barcode && <div className="text-xs text-[#9aa3b2]">{lookup.barcode}</div>}
+          {lookup.barcode && <div className="text-xs text-muted">{lookup.barcode}</div>}
         </div>
       </div>
-      {quote.isLoading && <p className="mt-4 text-sm text-[#9aa3b2]">Looking up prices…</p>}
+      {quote.isLoading && <p className="mt-4 text-sm text-muted">Looking up prices…</p>}
       {quote.isError && (
         <p className="mt-4 text-sm text-red-400">
           {quote.error instanceof Error ? quote.error.message : "Price lookup failed."}
@@ -396,11 +392,11 @@ function PricePanel({
 function PriceTiles({ result }: { result: PriceCheckResult }) {
   const v = result.value;
   if (result.status === "not_found" || !v) {
-    return <p className="mt-4 text-sm text-[#9aa3b2]">No listings found for this title.</p>;
+    return <p className="mt-4 text-sm text-muted">No listings found for this title.</p>;
   }
   return (
     <div className="mt-4">
-      <div className="text-xs text-[#9aa3b2]">
+      <div className="text-xs text-muted">
         {v.source === "ebay" ? "eBay asking" : "PriceCharting"}
         {v.listings ? ` · ${v.listings} listings` : ""}
         {v.product_name ? ` · ${v.product_name}` : ""}
@@ -416,7 +412,7 @@ function PriceTiles({ result }: { result: PriceCheckResult }) {
           href={v.url}
           target="_blank"
           rel="noreferrer"
-          className="mt-3 inline-block text-xs text-[#e2b14a] hover:underline"
+          className="mt-3 inline-block text-xs text-accent hover:underline"
         >
           {v.source === "ebay" ? "See listings on eBay" : "Open on PriceCharting"}
         </a>
@@ -427,12 +423,12 @@ function PriceTiles({ result }: { result: PriceCheckResult }) {
 
 function PriceTile({ label, cents }: { label: string; cents: number | null | undefined }) {
   return (
-    <div className="rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-3 text-center">
-      <div className="text-xs text-[#9aa3b2]">{label}</div>
+    <div className="rounded-lg border border-line bg-bg px-3 py-3 text-center">
+      <div className="text-xs text-muted">{label}</div>
       {cents == null ? (
-        <div className="mt-2 text-xs text-[#9aa3b2]">Not enough data</div>
+        <div className="mt-2 text-xs text-muted">Not enough data</div>
       ) : (
-        <div className="mt-1 text-lg font-semibold text-[#e2b14a]">{formatUSD(cents)}</div>
+        <div className="mt-1 text-lg font-semibold text-accent">{formatUSD(cents)}</div>
       )}
     </div>
   );
@@ -441,7 +437,7 @@ function PriceTile({ label, cents }: { label: string; cents: number | null | und
 function CoverThumb({ url, large }: { url?: string | null; large?: boolean }) {
   const cls = large ? "h-24 w-[72px]" : "h-16 w-12";
   return (
-    <div className={`${cls} shrink-0 overflow-hidden rounded bg-[#0e0f12]`}>
+    <div className={`${cls} shrink-0 overflow-hidden rounded bg-bg`}>
       {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : null}
     </div>
   );

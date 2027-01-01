@@ -122,13 +122,13 @@ export function VersionPicker({
               onClick={() => onPick(v)}
               aria-pressed={active}
               className={`w-full rounded-lg border p-1 text-left ${
-                active ? "border-[#e2b14a]" : "border-[#2a2e38] hover:border-[#e2b14a]"
+                active ? "border-accent" : "border-line hover:border-accent"
               }`}
             >
-              <div className="aspect-[3/4] overflow-hidden rounded bg-[#0e0f12]">
+              <div className="aspect-[3/4] overflow-hidden rounded bg-bg">
                 {v.cover_url && <img src={v.cover_url} alt="" className="h-full w-full object-cover" />}
               </div>
-              <div className="mt-1 line-clamp-2 text-xs text-[#e8eaef]">{v.edition || "Standard"}</div>
+              <div className="mt-1 line-clamp-2 text-xs text-ink">{v.edition || "Standard"}</div>
             </button>
           </li>
         );

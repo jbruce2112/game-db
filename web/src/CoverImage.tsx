@@ -3,7 +3,7 @@ import { coverSrc } from "./api";
 import { useCoverArt } from "./coverArt";
 import type { Kind, LibraryItem } from "./types";
 
-const chrome = "overflow-hidden rounded-lg border border-[#2a2e38] bg-[#16181f]";
+const chrome = "overflow-hidden rounded-lg border border-line bg-panel";
 
 type Layout = "grid" | "thumb" | "detail";
 
@@ -25,7 +25,7 @@ export function CoverImage({ item, layout = "grid" }: { item: LibraryItem; layou
 
   const box = coverArt === "box" || item.kind !== "game";
   if (!src || failed) {
-    return <div className={`${placeholderClass(layout, item.kind)} ${chrome} grid place-items-center px-2 text-center text-xs text-[#9aa3b2]`}>{item.title}</div>;
+    return <div className={`${placeholderClass(layout, item.kind)} ${chrome} grid place-items-center px-2 text-center text-xs text-muted`}>{item.title}</div>;
   }
 
   if (box) {
@@ -51,7 +51,7 @@ export function CoverImage({ item, layout = "grid" }: { item: LibraryItem; layou
     return (
       <div className={`relative ${layout === "detail" ? "w-fit" : ""}`}>
         {img}
-        <div className="absolute inset-x-px bottom-px rounded-b-lg bg-black/75 px-2 py-1 text-center text-xs text-[#e8eaef]">{note}</div>
+        <div className="absolute inset-x-px bottom-px rounded-b-lg bg-black/75 px-2 py-1 text-center text-xs text-ink">{note}</div>
       </div>
     );
   }

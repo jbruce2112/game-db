@@ -68,11 +68,11 @@ export default function BarcodeScanner({ onCode, onClose }: { onCode: (code: str
 
   return (
     <div className="fixed inset-0 z-20 grid place-items-center bg-black/80 p-4">
-      <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#2a2e38] bg-[#16181f]">
+      <div className="w-full max-w-md overflow-hidden rounded-xl border border-line bg-panel">
         <video ref={videoRef} className="aspect-[3/4] w-full bg-black object-cover" muted playsInline />
         <div className="flex items-center justify-between p-3">
-          <p className="text-sm text-[#9aa3b2]">{error || "Point at the box barcode"}</p>
-          <button onClick={onClose} className="text-sm text-[#e2b14a]">
+          <p className="text-sm text-muted">{error || "Point at the box barcode"}</p>
+          <button onClick={onClose} className="text-sm text-accent">
             Close
           </button>
         </div>

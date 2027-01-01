@@ -12,7 +12,7 @@ import { EditionInput, addCopy, regionNames } from "../versions";
 export function AddedNote({ added, hint }: { added: LibraryItem[]; hint: string }) {
   const last = added[added.length - 1];
   return (
-    <p className="mt-3 min-h-5 text-sm text-[#e2b14a]" role="status">
+    <p className="mt-3 min-h-5 text-sm text-accent" role="status">
       {last && (
         <>
           Added {[last.title, last.details?.artist, last.platform].filter(Boolean).join(" · ")}
@@ -144,13 +144,13 @@ export function ItemForm({
       )}
       {onPickBox && typed && !film && <MovieSuggestions title={title} released={released} onPick={pickMovie} />}
       {film && (
-        <div className="flex items-center gap-3 rounded-xl border border-[#e2b14a] px-3 py-2 text-sm">
+        <div className="flex items-center gap-3 rounded-xl border border-accent px-3 py-2 text-sm">
           {film.poster_url && <img src={film.poster_url} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />}
           <p className="min-w-0 flex-1" role="status">
             {[film.title, film.released.slice(0, 4)].filter(Boolean).join(" · ")}
-            <span className="block text-xs text-[#9aa3b2]">The other details and the poster arrive a few seconds after you add it.</span>
+            <span className="block text-xs text-muted">The other details and the poster arrive a few seconds after you add it.</span>
           </p>
-          <button type="button" onClick={() => (setFilm(null), setTyped("title"))} className="shrink-0 text-xs text-[#e2b14a] hover:underline">
+          <button type="button" onClick={() => (setFilm(null), setTyped("title"))} className="shrink-0 text-xs text-accent hover:underline">
             Not this one
           </button>
         </div>
@@ -229,7 +229,7 @@ export function ItemForm({
       {add.error && <p className="text-sm text-red-400">Not added: {add.error.message}</p>}
       <button
         disabled={add.isPending}
-        className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+        className="btn-primary disabled:opacity-40"
       >
         Add to library
       </button>
@@ -237,6 +237,6 @@ export function ItemForm({
   );
 }
 
-const labelCls = "block text-sm text-[#9aa3b2]";
+const labelCls = "block text-sm text-muted";
 const inputCls =
-  "mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef] outline-none focus:border-[#e2b14a]";
+  "mt-1 w-full field";

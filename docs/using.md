@@ -10,7 +10,9 @@
 
 ## Games, music and movies
 
-The switcher at the top of the library changes between Games, Music and Movies. Each has its own shelf, statistics, and CSV export and import. CSV files are under More on the web and under Settings on the iPhone, where Search also looks through all three libraries.
+The switcher at the top of the library changes between Games, Music and Movies. Each has its own shelf, statistics, and CSV export and import. CSV files are under Settings. On the iPhone, Search looks through all three libraries.
+
+Settings also has the main color, and whether games show box fronts or posters. Each browser and phone keeps its own.
 
 **Importing a CSV file replaces everything in the library it is for.** Export one first if you want to keep what is there.
 
@@ -64,7 +66,7 @@ To price a special edition or budget reprint, fill in Edition ("Collector's Edit
 
 ## Tidying up
 
-**Barcode fixes**, under More on the web library page, checks the barcodes of games you already have. Press Start, and the server looks up about 80 a day, leaving some of the free catalog's limit for scanning. It then suggests:
+**Barcode fixes**, under Settings on the web, checks the barcodes of games you already have. Press Start, and the server looks up about 80 a day, leaving some of the free catalog's limit for scanning. It then suggests:
 
 - editions and regions
 - better titles for games saved under a shop's name for them
@@ -72,4 +74,4 @@ To price a special edition or budget reprint, fill in Edition ("Collector's Edit
 
 It also flags barcodes that seem to belong to another game. Nothing changes until you approve it.
 
-**Missing regions** lists the games that have no region. It guesses one from the barcode's number where it can, and you can set the rest by hand, many at once. On the web it is under More while any are missing. On the iPhone it is under Stats, in the Region section.
+**Missing regions** lists the games that have no region. It guesses one from the barcode's number where it can, and you can set the rest by hand, many at once. On the web it is under Settings. On the iPhone it is under Stats, in the Region section.

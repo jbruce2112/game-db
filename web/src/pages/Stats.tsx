@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { api, formatUSD, valueCents } from "../api";
 import { type LibraryInfo, capitalized } from "../libraries";
 import { unifyPlatforms } from "../versions";
@@ -38,175 +38,81 @@ export default function Stats({ lib: info }: { lib: LibraryInfo }) {
     () => cumulative(countsByYear(items, cumulativePlatform)),
     [items, cumulativePlatform],
   );
-  const qc = useQueryClient();
-  const [clearing, setClearing] = useState(false);
-  const [clearError, setClearError] = useState("");
-  const [clearNote, setClearNote] = useState("");
-
-  async function clearCache() {
-    if (
-      !confirm(
-        "Clear cached covers, eBay prices, and lookup data? Everything on your shelves, with its dates, notes, and your own prices and pictures, is kept. Covers and prices will download again.",
-      )
-    ) {
-      return;
-    }
-    setClearError("");
-    setClearNote("");
-    setClearing(true);
-    try {
-      const result = await api.clearCache();
-      await qc.invalidateQueries({ queryKey: ["library"] });
-      setClearNote(
-        `Cleared ${result.covers} covers, ${result.prices} prices, ${result.barcodes} barcode lookups.`,
-      );
-    } catch (err) {
-      setClearError(err instanceof Error ? err.message : "Clear failed");
-    } finally {
-      setClearing(false);
-    }
-  }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <Link to={info.path} className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← {info.name}
-      </Link>
-      <h1 className="mt-4 text-2xl font-semibold tracking-tight">Statistics</h1>
-      <p className="mt-1 text-sm text-[#9aa3b2]">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Statistics</h1>
+      <p className="mt-1 text-sm text-muted">
         {lib.isLoading ? "Loading…" : `${stats.total} ${stats.total === 1 ? info.item : info.items} on the shelf`}
       </p>
 
       {lib.isError && <p className="mt-10 text-red-400">Could not load library.</p>}
 
       {!lib.isLoading && stats.total === 0 && (
-        <p className="mt-16 text-center text-[#9aa3b2]">Nothing on the shelf yet.</p>
+        <p className="mt-16 text-center text-muted">Nothing on the shelf yet.</p>
       )}
 
       {stats.total > 0 && (
-        <div className="mt-8 space-y-10">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Hero label={capitalized(info.items)} value={stats.total} />
-            <Hero label={info.formats} value={stats.platforms.length} />
-            <Hero label="With cover" value={pct(stats.withCover, stats.total)} />
-            <Hero label="With barcode" value={pct(stats.withBarcode, stats.total)} />
+        <div className="mt-6 space-y-12">
+          <div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Hero label={capitalized(info.items)} value={stats.total} />
+              <Hero label={info.formats} value={stats.platforms.length} />
+              {stats.shelfCents != null && (
+                <>
+                  <Hero label="Shelf value" value={formatUSD(stats.shelfCents) ?? "—"} />
+                  <Hero label="Median price" value={formatUSD(stats.medianCents) ?? "—"} />
+                </>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-muted">
+              {pct(stats.withCover, stats.total)} have a cover, {pct(stats.withBarcode, stats.total)} a barcode and{" "}
+              {pct(stats.priced, stats.total)} a price.
+              {stats.priced > 0 &&
+                (isGames
+                  ? " Prices are your own where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB price when there is one."
+                  : " Prices are the ones you entered.")}
+            </p>
           </div>
 
-          <YearSection
-            title="Added by year"
-            footer="Copies added in each year. Empty years are shown as zero."
-            filterLabel={`Filter added-by-year chart by ${format}`}
-            allLabel={`All ${info.formats.toLowerCase()}`}
-            platforms={stats.platforms.map((p) => p.name)}
-            platform={yearPlatform}
-            onPlatform={setYearPlatform}
-            rows={yearRows}
-          />
-          <YearSection
-            title="Shelf size"
-            footer="Running total of copies on the shelf by the end of each year."
-            filterLabel={`Filter shelf-size chart by ${format}`}
-            allLabel={`All ${info.formats.toLowerCase()}`}
-            platforms={stats.platforms.map((p) => p.name)}
-            platform={cumulativePlatform}
-            onPlatform={setCumulativePlatform}
-            rows={cumulativeRows}
-          />
-
-          {stats.priced > 0 && stats.shelfCents != null && (
-            <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Hero label="Shelf value" value={formatUSD(stats.shelfCents) ?? "—"} />
-                <Hero label={isGames ? "Median asking" : "Median"} value={formatUSD(stats.medianCents) ?? "—"} />
-                <Hero label="Priced" value={pct(stats.priced, stats.total)} />
-                <Hero
-                  label={stats.highest ? `Highest · ${stats.highest.title}` : "Highest"}
-                  value={formatUSD(stats.highest?.cents) ?? "—"}
-                />
-              </div>
-              <p className="text-xs text-[#9aa3b2]">
-                {isGames
-                  ? "Your own prices where entered, otherwise eBay asking prices. Completeness “unknown” uses the CIB quote when present."
-                  : "From the prices you entered."}
-              </p>
+          <div className="grid gap-x-8 gap-y-12 lg:grid-cols-2">
+            <YearSection
+              title="Added by year"
+              footer="Copies added in each year. Empty years are shown as zero."
+              filterLabel={`Filter added-by-year chart by ${format}`}
+              allLabel={`All ${info.formats.toLowerCase()}`}
+              platforms={stats.platforms.map((p) => p.name)}
+              platform={yearPlatform}
+              onPlatform={setYearPlatform}
+              rows={yearRows}
+            />
+            <YearSection
+              title="Shelf size"
+              footer="Running total of copies on the shelf by the end of each year."
+              filterLabel={`Filter shelf-size chart by ${format}`}
+              allLabel={`All ${info.formats.toLowerCase()}`}
+              platforms={stats.platforms.map((p) => p.name)}
+              platform={cumulativePlatform}
+              onPlatform={setCumulativePlatform}
+              rows={cumulativeRows}
+            />
+            <Section title={info.formats} rows={stats.platforms} total={stats.total} />
+            {stats.shelfCents != null && (
               <MoneySection title={`Value by ${format}`} rows={stats.valueByPlatform} totalCents={stats.shelfCents} />
-              <Ranked title="Most expensive" rows={stats.mostExpensive} />
-            </>
-          )}
-
-          <Section title={info.formats} rows={stats.platforms} total={stats.total} />
-          <Section
-            title="Region"
-            rows={stats.regions.map((r) => ({ ...r, to: `${info.path}?region=${r.key}` }))}
-            total={stats.total}
-          />
-          {isGames && <Section title="Completeness" rows={stats.completeness} total={stats.total} />}
+            )}
+            {stats.shelfCents != null && <Ranked title="Most expensive" rows={stats.mostExpensive} />}
+            <div className="space-y-12">
+              <Section
+                title="Region"
+                rows={stats.regions.map((r) => ({ ...r, to: `${info.path}?region=${r.key}` }))}
+                total={stats.total}
+              />
+              {isGames && <Section title="Completeness" rows={stats.completeness} total={stats.total} />}
+            </div>
+          </div>
         </div>
       )}
-
-      <Backups />
-      <CacheClear
-        clearing={clearing}
-        error={clearError}
-        note={clearNote}
-        onClear={clearCache}
-      />
     </div>
-  );
-}
-
-function Backups() {
-  const { data, isError } = useQuery({ queryKey: ["backups"], queryFn: api.backups });
-  if (!data && !isError) return null;
-  const last = data?.last_at
-    ? new Date(data.last_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
-    : null;
-  return (
-    <section className="mt-16 border-t border-[#2a2e38] pt-8">
-      <h2 className="text-sm font-medium text-[#9aa3b2]">Backups</h2>
-      <p className="mt-2 text-sm text-[#9aa3b2]">
-        The server backs up the library and its covers every day.{" "}
-        {data && (last ? `Last backup: ${last}.` : "No backup yet.")}
-      </p>
-      {data?.error && (
-        <p className="mt-3 text-sm text-red-400">
-          The latest backup failed: {data.error}. The server tries again every hour.
-        </p>
-      )}
-      {isError && <p className="mt-3 text-sm text-red-400">Could not check the backups.</p>}
-    </section>
-  );
-}
-
-function CacheClear({
-  clearing,
-  error,
-  note,
-  onClear,
-}: {
-  clearing: boolean;
-  error: string;
-  note: string;
-  onClear: () => void;
-}) {
-  return (
-    <section className="mt-16 border-t border-[#2a2e38] pt-8">
-      <h2 className="text-sm font-medium text-[#9aa3b2]">Cache</h2>
-      <p className="mt-2 text-sm text-[#9aa3b2]">
-        Remove downloaded covers, eBay asking prices, and barcode lookup cache. Core library
-        fields stay. Covers and prices are fetched again afterward.
-      </p>
-      <button
-        type="button"
-        onClick={onClear}
-        disabled={clearing}
-        className="mt-4 rounded-lg border border-[#5c2a2a] px-3 py-2 text-sm text-[#f0a0a0] disabled:opacity-40"
-      >
-        {clearing ? "Clearing…" : "Clear cached covers and prices"}
-      </button>
-      {note && <p className="mt-3 text-sm text-[#e2b14a]">{note}</p>}
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-    </section>
   );
 }
 
@@ -231,12 +137,12 @@ function YearSection({
 }) {
   return (
     <section>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-sm font-medium text-[#9aa3b2]">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-medium">{title}</h2>
         <select
           value={platform}
           onChange={(e) => onPlatform(e.target.value)}
-          className="rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+          className="field"
           aria-label={filterLabel}
         >
           <option value="">{allLabel}</option>
@@ -248,11 +154,11 @@ function YearSection({
         </select>
       </div>
       {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-[#9aa3b2]">No added dates to chart.</p>
+        <p className="mt-3 text-sm text-muted">No added dates to chart.</p>
       ) : (
         <>
           <YearChart rows={rows} />
-          <p className="mt-2 text-xs text-[#9aa3b2]">{footer}</p>
+          <p className="mt-2 text-xs text-muted">{footer}</p>
         </>
       )}
     </section>
@@ -260,12 +166,12 @@ function YearSection({
 }
 
 function YearChart({ rows }: { rows: { year: number; count: number }[] }) {
-  const w = 640;
-  const h = 220;
-  const padL = 44;
+  const w = 480;
+  const h = 200;
+  const padL = 34;
   const padR = 16;
   const padT = 16;
-  const padB = 28;
+  const padB = 30;
   const max = Math.max(...rows.map((r) => r.count), 1);
   const innerW = w - padL - padR;
   const innerH = h - padT - padB;
@@ -276,24 +182,24 @@ function YearChart({ rows }: { rows: { year: number; count: number }[] }) {
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      className="mt-3 w-full overflow-visible rounded-xl border border-[#2a2e38] bg-[#16181f]"
+      className="mt-3 w-full overflow-visible rounded-xl bg-panel"
       role="img"
       aria-label={rows.map((r) => `${r.year}: ${r.count}`).join(", ")}
     >
-      <line x1={padL} y1={padT} x2={padL} y2={h - padB} stroke="#2a2e38" />
-      <line x1={padL} y1={h - padB} x2={w - padR} y2={h - padB} stroke="#2a2e38" />
-      <text x={4} y={padT + 4} fill="#9aa3b2" fontSize="11">
+      <line x1={padL} y1={padT} x2={padL} y2={h - padB} stroke="var(--color-line)" />
+      <line x1={padL} y1={h - padB} x2={w - padR} y2={h - padB} stroke="var(--color-line)" />
+      <text x={10} y={padT + 4} fill="var(--color-muted)" fontSize="11">
         {max}
       </text>
-      <text x={4} y={h - padB} fill="#9aa3b2" fontSize="11">
+      <text x={10} y={h - padB} fill="var(--color-muted)" fontSize="11">
         0
       </text>
-      <polyline fill="none" stroke="#e2b14a" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={points} />
+      <polyline fill="none" stroke="var(--color-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={points} />
       {rows.map((row, i) => (
         <g key={row.year}>
-          <circle cx={xAt(i)} cy={yAt(row.count)} r="3.5" fill="#e2b14a" />
+          <circle cx={xAt(i)} cy={yAt(row.count)} r="3.5" fill="var(--color-accent)" />
           {i % labelEvery === 0 && (
-            <text x={xAt(i)} y={h - 8} textAnchor="middle" fill="#9aa3b2" fontSize="11">
+            <text x={xAt(i)} y={h - 10} textAnchor="middle" fill="var(--color-muted)" fontSize="11">
               {row.year}
             </text>
           )}
@@ -305,9 +211,9 @@ function YearChart({ rows }: { rows: { year: number; count: number }[] }) {
 
 function Hero({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-xl border border-[#2a2e38] bg-[#16181f] px-4 py-3">
-      <div className="truncate text-2xl font-semibold tabular-nums text-[#e2b14a]">{value}</div>
-      <div className="mt-1 truncate text-xs text-[#9aa3b2]">{label}</div>
+    <div className="rounded-xl bg-panel px-4 py-3">
+      <div className="truncate text-2xl font-semibold tabular-nums">{value}</div>
+      <div className="mt-1 truncate text-xs text-muted">{label}</div>
     </div>
   );
 }
@@ -324,19 +230,19 @@ function Section({
 }) {
   return (
     <section>
-      <h2 className="text-sm font-medium text-[#9aa3b2]">{title}</h2>
+      <h2 className="font-medium">{title}</h2>
       <ul className="mt-3 space-y-2">
         {rows.map((row) => (
           <li key={row.name}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
               {row.to ? (
-                <Link to={row.to} className="truncate underline decoration-[#2a2e38] underline-offset-4 hover:text-[#e2b14a]">
+                <Link to={row.to} className="truncate underline decoration-line underline-offset-4 hover:text-accent">
                   {row.name}
                 </Link>
               ) : (
                 <span className="truncate">{row.name}</span>
               )}
-              <span className="shrink-0 tabular-nums text-[#9aa3b2]">
+              <span className="shrink-0 tabular-nums text-muted">
                 {row.count}
                 <span className="ml-2 text-xs">{pct(row.count, total)}</span>
               </span>
@@ -360,13 +266,13 @@ function MoneySection({
 }) {
   return (
     <section>
-      <h2 className="text-sm font-medium text-[#9aa3b2]">{title}</h2>
+      <h2 className="font-medium">{title}</h2>
       <ul className="mt-3 space-y-2">
         {rows.map((row) => (
           <li key={row.name}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="truncate">{row.name}</span>
-              <span className="shrink-0 tabular-nums text-[#9aa3b2]">
+              <span className="shrink-0 tabular-nums text-muted">
                 {formatUSD(row.cents)}
                 <span className="ml-2 text-xs">{pct(row.cents, totalCents)}</span>
               </span>
@@ -388,17 +294,17 @@ function Ranked({
 }) {
   return (
     <section>
-      <h2 className="text-sm font-medium text-[#9aa3b2]">{title}</h2>
-      <ol className="mt-3 divide-y divide-[#2a2e38] overflow-hidden rounded-xl border border-[#2a2e38]">
+      <h2 className="font-medium">{title}</h2>
+      <ol className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line">
         {rows.map((row, i) => (
           <li key={row.id}>
-            <Link to={`/item/${row.id}`} className="flex items-baseline gap-3 px-3 py-2 hover:bg-[#16181f]">
-              <span className="w-5 shrink-0 tabular-nums text-xs text-[#9aa3b2]">{i + 1}</span>
+            <Link to={`/item/${row.id}`} className="flex items-baseline gap-3 px-3 py-2 hover:bg-panel">
+              <span className="w-5 shrink-0 tabular-nums text-xs text-muted">{i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{row.title}</span>
-                <span className="block truncate text-xs text-[#9aa3b2]">{row.platform}</span>
+                <span className="block truncate text-xs text-muted">{row.platform}</span>
               </span>
-              <span className="shrink-0 tabular-nums text-sm text-[#e2b14a]">{formatUSD(row.cents)}</span>
+              <span className="shrink-0 tabular-nums text-sm text-accent">{formatUSD(row.cents)}</span>
             </Link>
           </li>
         ))}
@@ -409,9 +315,9 @@ function Ranked({
 
 function Bar({ share }: { share: number }) {
   return (
-    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#2a2e38]">
+    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line">
       <div
-        className="h-full rounded-full bg-[#e2b14a]"
+        className="h-full rounded-full bg-accent"
         style={{ width: `${Math.min(Math.max(share, 0), 1) * 100}%` }}
       />
     </div>

@@ -8,9 +8,11 @@ import AddGame from "./pages/AddGame";
 import BarcodeReview from "./pages/BarcodeReview";
 import MissingRegions from "./pages/MissingRegions";
 import PriceCheck from "./pages/PriceCheck";
+import Settings from "./pages/Settings";
 import Stats from "./pages/Stats";
 import AddAlbum from "./pages/AddAlbum";
 import AddMovie from "./pages/AddMovie";
+import { TopBar } from "./TopBar";
 import { libraries, libraryList, pagePath } from "./libraries";
 
 export default function App() {
@@ -21,7 +23,7 @@ export default function App() {
 
   if (me.isLoading) {
     return (
-      <div className="grid min-h-screen place-items-center text-[#9aa3b2]">
+      <div className="grid min-h-screen place-items-center text-muted">
         Loading…
       </div>
     );
@@ -38,18 +40,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
+      <TopBar />
       <Routes>
         {libraryList.map((lib) => (
           <Route
             key={lib.kind}
             path={lib.path}
             element={
-              <Library
-                key={lib.kind}
-                lib={lib}
-                igdb={!!me.data?.igdb_configured}
-                boxArt={!!me.data?.box_art_configured}
-              />
+              <Library key={lib.kind} lib={lib} />
             }
           />
         ))}
@@ -60,6 +58,7 @@ export default function App() {
         <Route path="/item/:id" element={<GameDetail />} />
         {/* Where items were before there were other libraries. */}
         <Route path="/game/:id" element={<GameDetail />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/barcode-review" element={<BarcodeReview />} />
         <Route path="/missing-regions" element={<MissingRegions />} />
         {libraryList.map((lib) => (
