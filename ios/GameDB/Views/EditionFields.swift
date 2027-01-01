@@ -54,7 +54,7 @@ struct EditionFields: View {
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                     .overlay {
                         RoundedRectangle(cornerRadius: 6)
-                            .strokeBorder(active ? Color.accentColor : .clear, lineWidth: 2)
+                            .strokeBorder(.tint.opacity(active ? 1 : 0), lineWidth: 2)
                     }
                 Text(version.edition.isEmpty ? "Standard" : version.edition)
                     .font(.caption2)

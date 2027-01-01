@@ -81,7 +81,7 @@ struct PlatformBar: View {
             .padding(.horizontal, 13)
             .frame(minHeight: 36)
             .foregroundStyle(selected ? .black : .primary)
-            .background(selected ? Color.accentColor : Color(white: 0.16), in: Capsule())
+            .background(selected ? store.accent.color : Color(white: 0.16), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

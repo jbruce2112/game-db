@@ -8,6 +8,7 @@ struct LibraryView: View {
     @State private var showPriceCheck = false
     @State private var fillingRegions = false
     @State private var pendingDelete: LibraryItem?
+    @State private var gridWidth: CGFloat = 0
 
     var body: some View {
         let shown = store.filtered
@@ -139,30 +140,49 @@ struct LibraryView: View {
         code.isEmpty ? "No region" : LibraryItem.regionName(code)
     }
 
+    /// Rows of covers that stand on one line, whatever their shapes. A
+    /// `LazyVGrid` can only line up their tops.
     private func grid(_ shown: [LibraryItem]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 12, alignment: .top)], spacing: 16) {
-            ForEach(shown) { item in
-                NavigationLink(value: item) {
-                    GameGridCell(
-                        item: item,
-                        artist: store.album(of: item).artist,
-                        version: item.versionLabel(showRegion: store.multipleVersions.contains(item.gameKey)),
-                        price: item.priceCents(quote: store.quotes[item.id]).map(PriceQuote.usd),
-                        showsPlatform: store.platformFilter.isEmpty,
-                        showsDate: store.order == "added"
-                    )
-                }
-                .buttonStyle(.plain)
-                .contextMenu {
-                    Button("View details", systemImage: "info.circle") { path.append(item) }
-                    Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = item }
-                } preview: {
-                    GamePeekPreview(item: item, image: store.cachedDisplayCover(for: item))
+        let spacing: CGFloat = 12
+        let columns = max(Int((gridWidth + spacing) / (110 + spacing)), 1)
+        let width = (gridWidth - spacing * CGFloat(columns - 1)) / CGFloat(columns)
+        return LazyVStack(alignment: .leading, spacing: 18) {
+            if width > 0 {
+                ForEach(rows(of: shown, columns), id: \.first?.id) { row in
+                    HStack(alignment: .coverBottom, spacing: spacing) {
+                        ForEach(row) { cell($0).frame(width: width) }
+                    }
                 }
             }
         }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
         .padding(.horizontal)
         .padding(.bottom, 24)
+    }
+
+    private func rows(of items: [LibraryItem], _ columns: Int) -> [[LibraryItem]] {
+        stride(from: 0, to: items.count, by: columns).map { Array(items[$0..<min($0 + columns, items.count)]) }
+    }
+
+    private func cell(_ item: LibraryItem) -> some View {
+        NavigationLink(value: item) {
+            GameGridCell(
+                item: item,
+                artist: store.album(of: item).artist,
+                version: item.versionLabel(showRegion: store.multipleVersions.contains(item.gameKey)),
+                price: item.priceCents(quote: store.quotes[item.id]).map(PriceQuote.usd),
+                showsPlatform: store.platformFilter.isEmpty,
+                showsDate: store.order == "added"
+            )
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("View details", systemImage: "info.circle") { path.append(item) }
+            Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = item }
+        } preview: {
+            GamePeekPreview(item: item, image: store.cachedDisplayCover(for: item))
+        }
     }
 
     @ViewBuilder
@@ -206,6 +226,7 @@ private struct GameGridCell: View {
             CoverView(item: item)
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 3)
+                .alignmentGuide(.coverBottom) { $0[.bottom] }
             Text(item.title)
                 .font(.caption.weight(.medium))
                 .lineLimit(2)
@@ -227,12 +248,21 @@ private struct GameGridCell: View {
             }
             if let price {
                 Text(price)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(.tint)
                     .lineLimit(1)
             }
         }
         .font(.caption2)
     }
+}
+
+private extension VerticalAlignment {
+    enum CoverBottom: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.bottom] }
+    }
+
+    /// Where a cover ends and its text begins.
+    static let coverBottom = VerticalAlignment(CoverBottom.self)
 }
 
 struct GamePeekPreview: View {

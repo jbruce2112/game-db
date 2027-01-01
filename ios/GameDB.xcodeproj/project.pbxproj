@@ -32,6 +32,7 @@
 		A30000000000000000000C35 /* AddMovieView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C35 /* AddMovieView.swift */; };
 		A10000000000000000000E01 /* EditionFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000E01 /* EditionFields.swift */; };
 		A1000000000000000000000C /* CoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* CoverView.swift */; };
+		A1CCCCCC0000000000000001 /* Accent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1CCCCCC0000000000000001 /* Accent.swift */; };
 		A10000000000000000000013 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* StatsView.swift */; };
 		A10000000000000000000014 /* ShelfStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* ShelfStats.swift */; };
 		A10000000000000000000016 /* PriceCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* PriceCheckView.swift */; };
@@ -90,6 +91,7 @@
 		B30000000000000000000C35 /* AddMovieView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddMovieView.swift; sourceTree = "<group>"; };
 		B10000000000000000000E01 /* EditionFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditionFields.swift; sourceTree = "<group>"; };
 		B1000000000000000000000C /* CoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverView.swift; sourceTree = "<group>"; };
+		B1CCCCCC0000000000000001 /* Accent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Accent.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* ShelfStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfStats.swift; sourceTree = "<group>"; };
 		B10000000000000000000016 /* PriceCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceCheckView.swift; sourceTree = "<group>"; };
@@ -211,6 +213,7 @@
 				B30000000000000000000C31 /* AddAlbumView.swift */,
 				B30000000000000000000C35 /* AddMovieView.swift */,
 				B1000000000000000000000C /* CoverView.swift */,
+				B1CCCCCC0000000000000001 /* Accent.swift */,
 				B10000000000000000000E01 /* EditionFields.swift */,
 				B10000000000000000000013 /* StatsView.swift */,
 				B10000000000000000000016 /* PriceCheckView.swift */,
@@ -365,6 +368,7 @@
 				A30000000000000000000C31 /* AddAlbumView.swift in Sources */,
 				A30000000000000000000C35 /* AddMovieView.swift in Sources */,
 				A1000000000000000000000C /* CoverView.swift in Sources */,
+				A1CCCCCC0000000000000001 /* Accent.swift in Sources */,
 				A10000000000000000000E01 /* EditionFields.swift in Sources */,
 				A10000000000000000000013 /* StatsView.swift in Sources */,
 				A10000000000000000000014 /* ShelfStats.swift in Sources */,

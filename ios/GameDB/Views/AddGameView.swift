@@ -729,7 +729,7 @@ private struct ScanReviewSheet: View {
                             }
                         }
                         .disabled(saving || !canSave)
-                        .background(canSave ? Color.accentColor : Color.gray.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+                        .background(canSave ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.gray.opacity(0.35)), in: RoundedRectangle(cornerRadius: 12))
                         .foregroundStyle(canSave ? Color.black : Color.secondary)
                     }
                 }
