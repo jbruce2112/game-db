@@ -47,6 +47,11 @@ final class LayoutTests: XCTestCase {
         }
     }
 
+    func testAddButtonsSayWhatIsMissing() {
+        XCTAssertEqual(StillNeeded.note(["title": false, "platform": true, "completeness": false]), "Still needed: title, completeness")
+        XCTAssertNil(StillNeeded.note(["title": true, "format": true]))
+    }
+
     func testPlatformsThatShareAShortNameKeepTheirOwn() {
         let labels = PlatformName.labels(for: ["PlayStation 2", "GameCube", "Nintendo GameCube", "Intellivision"])
         XCTAssertEqual(labels, [

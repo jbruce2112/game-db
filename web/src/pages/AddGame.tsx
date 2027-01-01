@@ -550,6 +550,7 @@ function ConfirmIGDB({
         </label>
       )}
       {add.isError && <p className="mt-3 text-sm text-red-400">Not added: {add.error.message}</p>}
+      {!completenessSet && <p className="mt-3 text-sm text-[#9aa3b2]">Still needed: completeness</p>}
       <div className="mt-4 flex gap-2">
         <button
           onClick={() => add.mutate()}
@@ -703,7 +704,7 @@ function ManualAdd({
       {add.error && <p className="text-sm text-red-400">Not added: {add.error.message}</p>}
       <div className="flex gap-2">
         <button
-          disabled={!completenessSet || add.isPending}
+          disabled={add.isPending}
           className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
         >
           {onCancel ? "Add" : "Add to library"}

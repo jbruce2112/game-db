@@ -1,5 +1,13 @@
 import Foundation
 
+/// Says what an add button waits for.
+enum StillNeeded {
+    static func note(_ fields: KeyValuePairs<String, Bool>) -> String? {
+        let missing = fields.filter { !$0.value }.map(\.key)
+        return missing.isEmpty ? nil : "Still needed: " + missing.joined(separator: ", ")
+    }
+}
+
 /// An item's fields while they are edited, as typed.
 struct ItemDraft: Equatable {
     var title: String

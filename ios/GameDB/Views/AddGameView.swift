@@ -235,6 +235,8 @@ struct AddGameView: View {
                     }
                 }
                     .disabled(!Self.completenessChosen(completeness))
+            } footer: {
+                if let note = StillNeeded.note(["completeness": Self.completenessChosen(completeness)]) { Text(note) }
             }
             .onChange(of: picked.igdbId) { _, _ in
                 selectPlatform(picked)
@@ -287,6 +289,12 @@ struct AddGameView: View {
                 }
             }
                 .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || platform.trimmingCharacters(in: .whitespaces).isEmpty || !Self.completenessChosen(completeness))
+        } footer: {
+            if let note = StillNeeded.note([
+                "title": !title.trimmingCharacters(in: .whitespaces).isEmpty,
+                "platform": !platform.trimmingCharacters(in: .whitespaces).isEmpty,
+                "completeness": Self.completenessChosen(completeness),
+            ]) { Text(note) }
         }
     }
 
@@ -581,12 +589,15 @@ private struct ScanReviewSheet: View {
         }
     }
 
-    private var canSave: Bool {
-        if !AddGameView.completenessChosen(completeness) { return false }
-        if picked != nil { return true }
-        return !title.trimmingCharacters(in: .whitespaces).isEmpty
-            && !platform.trimmingCharacters(in: .whitespaces).isEmpty
+    private var stillNeeded: String? {
+        StillNeeded.note([
+            "title": picked != nil || !title.trimmingCharacters(in: .whitespaces).isEmpty,
+            "platform": picked != nil || !platform.trimmingCharacters(in: .whitespaces).isEmpty,
+            "completeness": AddGameView.completenessChosen(completeness),
+        ])
     }
+
+    private var canSave: Bool { stillNeeded == nil }
 
     var body: some View {
         NavigationStack {
@@ -690,32 +701,37 @@ private struct ScanReviewSheet: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 12) {
-                    Button("Cancel") { onCancel() }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                    Button {
-                        ownedCopies = copiesOwned()
-                        if ownedCopies.isEmpty {
-                            Task { await save() }
-                        } else {
-                            askingAboutOwned = true
-                        }
-                    } label: {
-                        if saving {
-                            ProgressView()
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                        } else {
-                            Text("Add")
-                                .fontWeight(.semibold)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                        }
+                VStack(spacing: 8) {
+                    if let stillNeeded {
+                        Text(stillNeeded).font(.caption).foregroundStyle(.secondary)
                     }
-                    .disabled(saving || !canSave)
-                    .background(canSave ? Color.accentColor : Color.gray.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
-                    .foregroundStyle(canSave ? Color.black : Color.secondary)
+                    HStack(spacing: 12) {
+                        Button("Cancel") { onCancel() }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                        Button {
+                            ownedCopies = copiesOwned()
+                            if ownedCopies.isEmpty {
+                                Task { await save() }
+                            } else {
+                                askingAboutOwned = true
+                            }
+                        } label: {
+                            if saving {
+                                ProgressView()
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                            } else {
+                                Text("Add")
+                                    .fontWeight(.semibold)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                            }
+                        }
+                        .disabled(saving || !canSave)
+                        .background(canSave ? Color.accentColor : Color.gray.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+                        .foregroundStyle(canSave ? Color.black : Color.secondary)
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
