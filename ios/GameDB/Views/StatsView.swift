@@ -44,6 +44,7 @@ struct StatsView: View {
                         }
                     }
                     .id(library)
+                    .contentMargins(.top, 12, for: .scrollContent)
                 }
             }
             .libraryTitle(store)
@@ -76,7 +77,7 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(value)
                 .font(.title2.bold().monospacedDigit())
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.tint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(label)
@@ -172,7 +173,7 @@ struct StatsView: View {
                             Spacer()
                             Text(PriceQuote.usd(row.cents))
                                 .monospacedDigit()
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(.tint)
                         }
                     }
                 }
@@ -218,7 +219,7 @@ struct StatsView: View {
                     .foregroundStyle(.secondary)
             } else {
                 Chart(content: marks)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(store.accent.color)
                     .chartXAxis {
                         AxisMarks(values: ShelfStats.axisYears(rows.map(\.year)).map(String.init)) { value in
                             AxisValueLabel {
@@ -279,10 +280,10 @@ private struct StatBar: View {
 
     private var amount: some View {
         HStack(spacing: 6) {
-            Text(value).foregroundStyle(.secondary)
+            Text(value)
             Text(share)
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .frame(minWidth: 30, alignment: .trailing)
         }
         .monospacedDigit()
@@ -293,7 +294,7 @@ private struct StatBar: View {
     private var bar: some View {
         GeometryReader { geo in
             Capsule()
-                .fill(Color.accentColor)
+                .fill(.tint)
                 .frame(width: max(4, geo.size.width * min(max(length, 0), 1)))
         }
         .frame(height: 7)

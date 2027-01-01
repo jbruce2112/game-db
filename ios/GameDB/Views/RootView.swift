@@ -10,6 +10,13 @@ struct RootView: View {
 
     var body: some View {
         tabs.preferredColorScheme(.dark)
+            .tint(store.accent.color)
+            .onChange(of: store.accent, initial: true) { _, accent in
+                // Alerts and menus take their color from the window.
+                for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                    for window in scene.windows { window.tintColor = accent.uiColor }
+                }
+            }
     }
 
     @ViewBuilder

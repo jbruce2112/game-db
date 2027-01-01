@@ -33,6 +33,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    AccentPicker(accent: $store.accent)
                     Picker("Game covers", selection: $store.coverArt) {
                         Text("IGDB posters").tag(CoverArtStyle.poster)
                         Text("Platform boxes").tag(CoverArtStyle.box)
@@ -80,7 +81,7 @@ struct SettingsView: View {
         HStack(spacing: 12) {
             Image(systemName: "externaldrive.fill")
                 .font(.title3)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.tint)
             if store.serverURL.isEmpty {
                 Text("Connect to a server")
             } else {

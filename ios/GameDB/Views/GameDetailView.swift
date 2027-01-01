@@ -41,6 +41,9 @@ struct GameDetailView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button("Edit") { editing = item }
                     Menu("More", systemImage: "ellipsis") {
+                        if let item, store.isPaired {
+                            Button(item.library == .game ? "Change artwork" : "Change picture", systemImage: "photo") { changingArtwork = true }
+                        }
                         Button("Delete", systemImage: "trash", role: .destructive) { askingToDelete = true }
                     }
                 }
@@ -79,8 +82,9 @@ struct GameDetailView: View {
             VStack(spacing: 8) {
                 CoverView(item: item)
                     .frame(maxWidth: 220, maxHeight: 300)
-                if store.isPaired {
-                    Button(item.library == .game ? "Change artwork" : (item.coverId ?? "").isEmpty ? "Add a picture" : "Change picture") { changingArtwork = true }
+                    .padding(.bottom, 8)
+                if store.isPaired, (item.coverId ?? "").isEmpty, (item.boxCoverId ?? "").isEmpty {
+                    Button("Add a picture") { changingArtwork = true }
                         .buttonStyle(.borderless)
                         .font(.subheadline)
                 }
@@ -106,7 +110,7 @@ struct GameDetailView: View {
                 LabeledContent(item.manualPriceCents == nil ? "Market price" : "My price") {
                     Text(PriceQuote.usd(cents))
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(.tint)
                 }
             }
         }

@@ -49,6 +49,9 @@ final class LibraryStore {
     var coverArt: CoverArtStyle = CoverArtStyle(rawValue: UserDefaults.standard.string(forKey: "coverArt") ?? "") ?? .box {
         didSet { UserDefaults.standard.set(coverArt.rawValue, forKey: "coverArt") }
     }
+    var accent: Accent = Accent(rawValue: UserDefaults.standard.string(forKey: "accent") ?? "") ?? .gold {
+        didSet { UserDefaults.standard.set(accent.rawValue, forKey: "accent") }
+    }
     var quotes: [String: PriceQuote] = [:]
     /// `gameKey`s of games on the shelf in more than one version.
     private(set) var multipleVersions: Set<String> = []

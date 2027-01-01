@@ -32,6 +32,10 @@ struct CoverView: View {
         }
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            // Keeps the edge of a black cover visible on the black background.
+            RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.14))
+        }
         .task(id: "\(item.id)-\(store.coverArt.rawValue)-\(item.coverId ?? "")-\(item.boxCoverId ?? "")") {
             image = await store.displayCover(for: item)
         }

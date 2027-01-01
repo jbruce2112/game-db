@@ -429,7 +429,7 @@ struct MatchRow: View {
                 if match.kind != "movie" {
                     Text(match.kind == "set" ? "Set of films: choose which" : "TV show: choose the seasons")
                         .font(.caption)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(.tint)
                 }
                 Text(match.overview)
                     .font(.caption)
