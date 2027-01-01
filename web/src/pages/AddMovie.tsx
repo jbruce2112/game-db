@@ -170,11 +170,8 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
   const error = add.error ? `Not added: ${add.error.message}` : open.error ? open.error.message : "";
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <Link to={lib.path} className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← {lib.name}
-      </Link>
-      <h1 className="mt-4 text-2xl font-semibold">Add movie</h1>
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Add movie</h1>
       <AddedNote added={added} hint="Open" />
 
       <form
@@ -208,7 +205,7 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
         </button>
       </form>
       {!tmdb && (
-        <p className="mt-3 text-sm text-[#9aa3b2]">
+        <p className="mt-3 text-sm text-muted">
           Films can't be looked up until the server has a TMDB_API_KEY. The README says how to get one. A barcode still fills in what shops call the disc.
         </p>
       )}
@@ -222,13 +219,13 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
                 type="button"
                 aria-pressed={format === f}
                 onClick={() => setFormat(f)}
-                className={`rounded-lg border px-3 py-2 ${format === f ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
+                className={`chip ${format === f ? "chip-on" : ""}`}
               >
                 {f}
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-[#9aa3b2]">
+          <label className="flex items-center gap-2 text-muted sm:ml-2">
             Edition
             <EditionInput value={edition} onChange={setEdition} suggestions={lib.editions} className={`w-44 ${fieldCls}`} />
           </label>
@@ -242,28 +239,28 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
           </select>
         </div>
       )}
-      <button type="button" onClick={() => setByHand((is) => !is)} aria-expanded={byHand} className="mt-3 text-sm text-[#e2b14a] hover:underline">
+      <button type="button" onClick={() => setByHand((is) => !is)} aria-expanded={byHand} className="mt-3 text-sm text-accent hover:underline">
         {byHand ? "Back to the search" : "Enter by hand"}
       </button>
 
       {barcode && (
-        <p className="mt-3 text-sm text-[#9aa3b2]">
+        <p className="mt-3 text-sm text-muted">
           {listing?.product_title ? `Shops call this “${listing.product_title}”. ` : ""}
           Barcode {barcode} will be saved with the movie you add.{" "}
-          <button type="button" onClick={() => setBarcode("")} className="text-[#e2b14a] underline">
+          <button type="button" onClick={() => setBarcode("")} className="text-accent underline">
             Leave it out
           </button>
         </p>
       )}
       {search.isFetching && (
-        <p className="mt-4 text-sm text-[#9aa3b2]" role="status">
+        <p className="mt-4 text-sm text-muted" role="status">
           Looking it up…
         </p>
       )}
       {query && search.error && !search.isFetching && (
         <p className="mt-4 text-sm text-red-400" role="alert">
           {search.error.message}.{" "}
-          <button type="button" onClick={() => void search.refetch()} className="text-[#e2b14a] underline">
+          <button type="button" onClick={() => void search.refetch()} className="text-accent underline">
             Try again
           </button>
         </p>
@@ -274,7 +271,7 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
         </p>
       )}
       {!search.isFetching && listing && !matches.length && (
-        <p className="mt-4 text-sm text-[#9aa3b2]">
+        <p className="mt-4 text-sm text-muted">
           {listing.lookup_error
             ? `${listing.lookup_error}.`
             : listing.product_title
@@ -284,15 +281,15 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
         </p>
       )}
       {!search.isFetching && query && found && !found.barcode && !matches.length && (
-        <p className="mt-4 text-sm text-[#9aa3b2]">Nothing found. Try fewer words, or enter it by hand.</p>
+        <p className="mt-4 text-sm text-muted">Nothing found. Try fewer words, or enter it by hand.</p>
       )}
       {!!found?.owned.length && !byHand && (
         <div className="mt-4 text-sm">
-          <p className="text-[#9aa3b2]">Already on your shelf</p>
+          <p className="text-muted">Already on your shelf</p>
           <ul>
             {found.owned.map((o) => (
               <li key={o.id}>
-                <Link to={`/item/${o.id}`} className="text-[#e2b14a] hover:underline">
+                <Link to={`/item/${o.id}`} className="text-accent hover:underline">
                   {ownedLabel(o)}
                 </Link>
               </li>
@@ -302,7 +299,7 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
       )}
 
       {box && !byHand && (
-        <section aria-label="Box" className="mt-6 rounded-xl border border-[#e2b14a] p-4">
+        <section aria-label="Box" className="mt-6 rounded-xl border border-accent p-4">
           <h2 className="font-semibold">What's in the box?</h2>
           <ul className="mt-2 space-y-1">
             {box.parts.map((p) => (
@@ -317,7 +314,7 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
                   />
                   <span>
                     {p.title}
-                    <span className="text-[#9aa3b2]">
+                    <span className="text-muted">
                       {p.released && ` · ${p.released.slice(0, 4)}`}
                       {!!p.episodes && ` · ${p.episodes} episodes`}
                     </span>
@@ -326,9 +323,9 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
               </li>
             ))}
           </ul>
-          <label className="mt-3 block text-sm text-[#9aa3b2]">
+          <label className="mt-3 block text-sm text-muted">
             Title on the shelf
-            <input value={boxTitle} onChange={(e) => setBox({ ...box, title: e.target.value })} className={`mt-1 w-full text-[#e8eaef] ${fieldCls}`} />
+            <input value={boxTitle} onChange={(e) => setBox({ ...box, title: e.target.value })} className={`mt-1 w-full text-ink ${fieldCls}`} />
           </label>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
@@ -342,42 +339,42 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
             <button type="button" onClick={() => (setBox(null), setTypedCopy(null))} className={plainButton}>
               Cancel
             </button>
-            {!format && <span className="text-sm text-[#9aa3b2]">Pick a format above first.</span>}
-            {typedCopy && <span className="text-sm text-[#9aa3b2]">What else you typed is saved too.</span>}
-            {box.prefix === "movie/" && <span className="text-sm text-[#9aa3b2]">Search for another film to put it in this box too.</span>}
+            {!format && <span className="text-sm text-muted">Pick a format above first.</span>}
+            {typedCopy && <span className="text-sm text-muted">What else you typed is saved too.</span>}
+            {box.prefix === "movie/" && <span className="text-sm text-muted">Search for another film to put it in this box too.</span>}
           </div>
         </section>
       )}
 
       {!!matches.length && !byHand && (
         <>
-          <p className="mt-6 text-sm text-[#9aa3b2]">
+          <p className="mt-6 text-sm text-muted">
             {fillingBox ? "Pick a film to put it in the box." : format ? "Pick yours to add it." : "Pick a format above first, then the film."}
           </p>
-          <ul className={`mt-2 divide-y divide-[#2a2e38] rounded-xl border border-[#2a2e38] ${search.isPlaceholderData ? "opacity-60" : ""}`}>
+          <ul className={`mt-2 divide-y divide-line rounded-xl border border-line ${search.isPlaceholderData ? "opacity-60" : ""}`}>
             {matches.map((m) => (
-              <li key={m.id} className="flex items-center gap-2 pr-3 hover:bg-[#16181f]">
+              <li key={m.id} className="flex items-center gap-2 pr-3 hover:bg-panel">
                 <button
                   type="button"
                   disabled={add.isPending || open.isPending || (m.kind === "movie" && !format && !fillingBox)}
                   onClick={() => pick(m)}
                   className="flex min-w-0 flex-1 items-center gap-4 px-3 py-2 text-left disabled:opacity-60"
                 >
-                  <span className="h-20 w-14 shrink-0 overflow-hidden rounded bg-[#0e0f12]">
+                  <span className="h-20 w-14 shrink-0 overflow-hidden rounded bg-bg">
                     {m.poster_url && <img src={m.poster_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
                   </span>
                   <span className="min-w-0">
                     <span className="block font-medium">
-                      {m.title} <span className="font-normal text-[#9aa3b2]">{m.released.slice(0, 4)}</span>
+                      {m.title} <span className="font-normal text-muted">{m.released.slice(0, 4)}</span>
                     </span>
                     {m.kind !== "movie" && (
-                      <span className="block text-sm text-[#e2b14a]">{m.kind === "set" ? "Set of films: choose which" : "TV show: choose the seasons"}</span>
+                      <span className="block text-sm text-accent">{m.kind === "set" ? "Set of films: choose which" : "TV show: choose the seasons"}</span>
                     )}
-                    <span className="line-clamp-2 text-xs text-[#9aa3b2]">{m.overview}</span>
+                    <span className="line-clamp-2 text-xs text-muted">{m.overview}</span>
                   </span>
                 </button>
                 {m.kind === "movie" && (
-                  <button type="button" onClick={() => putInBox(m)} title="For a box with several films" className="shrink-0 text-xs text-[#e2b14a] hover:underline">
+                  <button type="button" onClick={() => putInBox(m)} title="For a box with several films" className="shrink-0 text-xs text-accent hover:underline">
                     + Box set
                   </button>
                 )}
@@ -432,6 +429,6 @@ function suggestedTitle(box: Box): string {
   return `${box.name}: Seasons ${inARow ? `${picked[0]}–${picked[picked.length - 1]}` : picked.join(", ")}`;
 }
 
-const fieldCls = "rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]";
-const plainButton = "rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]";
-const mainButton = "rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40";
+const fieldCls = "field";
+const plainButton = "btn";
+const mainButton = "btn-primary disabled:opacity-40";

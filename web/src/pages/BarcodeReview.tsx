@@ -56,18 +56,18 @@ export default function BarcodeReview() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6">
-      <Link to="/" className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← Games
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <Link to="/settings" className="text-sm text-muted hover:text-accent">
+        ← Settings
       </Link>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">Barcode fixes</h1>
-      <p className="mt-1 text-sm text-[#9aa3b2]">
+      <p className="mt-1 text-sm text-muted">
         Compares your games with what product catalogs call their barcodes, and with each other. It fills in blank
         editions and regions, and corrects titles that came from a shop and platforms that are spelled two ways. Nothing
         changes until you approve it.
       </p>
 
-      {review.isLoading && <p className="mt-8 text-[#9aa3b2]">Loading…</p>}
+      {review.isLoading && <p className="mt-8 text-muted">Loading…</p>}
       {review.isError && <p className="mt-8 text-red-400">Could not load the suggestions.</p>}
       {data && (
         <>
@@ -77,7 +77,7 @@ export default function BarcodeReview() {
             onToggle={(on) => run("Saving…", () => api.setBarcodeChecks(on))}
           />
           <p role="status" className="mt-3 min-h-5 text-sm">
-            {error ? <span className="text-red-400">{error}</span> : <span className="text-[#9aa3b2]">{busy}</span>}
+            {error ? <span className="text-red-400">{error}</span> : <span className="text-muted">{busy}</span>}
           </p>
 
           <Section
@@ -113,11 +113,11 @@ export default function BarcodeReview() {
             <Section title="Possible wrong matches" count={mismatches.length}>
               {mismatches.map((e) => (
                 <Row key={e.game.id} game={e.game}>
-                  <p className="mt-1 text-sm text-[#e8eaef]">
+                  <p className="mt-1 text-sm text-ink">
                     {e.suggestions[0].reason === "platform"
                       ? "The barcode is listed for another console: "
                       : "The barcode is listed as another game: "}
-                    <span className="text-[#e2b14a]">{e.product_title}</span>
+                    <span className="text-accent">{e.product_title}</span>
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link to={`/item/${e.game.id}`} className={primary}>
@@ -166,9 +166,9 @@ function Progress({
     state = p.error ? `${p.error} Trying again ${at}.` : `Reached the catalog's limit. Continues ${at}.`;
   } else state = "Checking in the background. You can leave this page.";
   return (
-    <div className="mt-6 rounded-lg border border-[#2a2e38] bg-[#16181f] p-4">
+    <div className="mt-6 rounded-lg border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-sm text-[#e8eaef]">
+        <div className="text-sm text-ink">
           {p.checked} of {p.total} barcodes checked
         </div>
         {(left > 0 || p.enabled) && p.total > 0 && (
@@ -187,11 +187,11 @@ function Progress({
         aria-label="Barcodes checked"
         aria-valuenow={p.checked}
         aria-valuemax={p.total}
-        className="mt-3 h-2 overflow-hidden rounded bg-[#2a2e38]"
+        className="mt-3 h-2 overflow-hidden rounded bg-line"
       >
-        <div className="h-full bg-[#e2b14a]" style={{ width: `${p.total ? (p.checked / p.total) * 100 : 0}%` }} />
+        <div className="h-full bg-accent" style={{ width: `${p.total ? (p.checked / p.total) * 100 : 0}%` }} />
       </div>
-      <p className="mt-2 text-sm text-[#9aa3b2]">{state}</p>
+      <p className="mt-2 text-sm text-muted">{state}</p>
     </div>
   );
 }
@@ -212,24 +212,24 @@ function FixRow({
     <Row game={entry.game}>
       <div className="mt-2 space-y-1">
         {entry.suggestions.map((s) => (
-          <label key={s.kind} className="flex items-start gap-2 text-sm text-[#e8eaef]">
+          <label key={s.kind} className="flex items-start gap-2 text-sm text-ink">
             <input
               type="checkbox"
               checked={!off.includes(s.kind)}
               onChange={(e) => setOff(e.target.checked ? off.filter((k) => k !== s.kind) : [...off, s.kind])}
-              className="mt-1 accent-[#e2b14a]"
+              className="mt-1 accent-accent"
             />
             <span>
               {fieldNames[s.kind]}:{" "}
-              <span className="text-[#e2b14a]">
+              <span className="text-accent">
                 {s.kind === "region" ? (regionNames[s.value as Region] ?? s.value) : s.value}
               </span>
-              {s.reason === "barcode" && <span className="text-[#9aa3b2]"> (a guess from the barcode's number)</span>}
+              {s.reason === "barcode" && <span className="text-muted"> (a guess from the barcode's number)</span>}
             </span>
           </label>
         ))}
       </div>
-      {entry.product_title && <p className="mt-2 text-xs text-[#9aa3b2]">Listed as “{entry.product_title}”</p>}
+      {entry.product_title && <p className="mt-2 text-xs text-muted">Listed as “{entry.product_title}”</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
@@ -250,15 +250,15 @@ function FixRow({
 function Row({ game, children }: { game: ReviewGame; children: ReactNode }) {
   const version = versionLabel(game);
   return (
-    <li className="flex gap-4 rounded-lg border border-[#2a2e38] bg-[#16181f] p-3">
-      <div className="h-24 w-18 shrink-0 overflow-hidden rounded bg-[#0e0f12]">
+    <li className="flex gap-4 rounded-lg border border-line bg-panel p-3">
+      <div className="h-24 w-18 shrink-0 overflow-hidden rounded bg-bg">
         {game.cover_url && <img src={game.cover_url} alt="" loading="lazy" onError={(e) => (e.currentTarget.hidden = true)} className="h-full w-full object-cover" />}
       </div>
       <div className="min-w-0 flex-1">
-        <Link to={`/item/${game.id}`} className="font-medium text-[#e8eaef] hover:text-[#e2b14a]">
+        <Link to={`/item/${game.id}`} className="font-medium text-ink hover:text-accent">
           {game.title}
         </Link>
-        <div className="text-sm text-[#9aa3b2]">
+        <div className="text-sm text-muted">
           {game.platform}
           {version && ` · ${version}`}
           {game.barcode && ` · ${game.barcode}`}
@@ -284,7 +284,7 @@ function Section({
     <section className="mt-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-medium">
-          {title} <span className="text-sm text-[#9aa3b2]">{count}</span>
+          {title} <span className="text-sm text-muted">{count}</span>
         </h2>
         {action}
       </div>
@@ -296,17 +296,17 @@ function Section({
 function GameList({ title, games, hint }: { title: string; games: ReviewGame[]; hint: string }) {
   if (games.length === 0) return null;
   return (
-    <details className="mt-6 rounded-lg border border-[#2a2e38] p-3">
+    <details className="mt-6 rounded-lg border border-line p-3">
       <summary className="cursor-pointer text-lg font-medium">
-        {title} <span className="text-sm text-[#9aa3b2]">{games.length}</span>
+        {title} <span className="text-sm text-muted">{games.length}</span>
       </summary>
-      <p className="mt-2 text-sm text-[#9aa3b2]">{hint}</p>
-      <ul className="mt-2 divide-y divide-[#2a2e38]">
+      <p className="mt-2 text-sm text-muted">{hint}</p>
+      <ul className="mt-2 divide-y divide-line">
         {games.map((g) => (
           <li key={g.id}>
-            <Link to={`/item/${g.id}`} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm hover:text-[#e2b14a]">
+            <Link to={`/item/${g.id}`} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm hover:text-accent">
               <span>{g.title}</span>
-              <span className="text-[#9aa3b2]">{[g.platform, versionLabel(g), g.barcode].filter(Boolean).join(" · ")}</span>
+              <span className="text-muted">{[g.platform, versionLabel(g), g.barcode].filter(Boolean).join(" · ")}</span>
             </Link>
           </li>
         ))}
@@ -316,7 +316,7 @@ function GameList({ title, games, hint }: { title: string; games: ReviewGame[]; 
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <li className="text-sm text-[#9aa3b2]">{children}</li>;
+  return <li className="text-sm text-muted">{children}</li>;
 }
 
 const fieldNames: Record<BarcodeSuggestion["kind"], string> = {
@@ -327,6 +327,6 @@ const fieldNames: Record<BarcodeSuggestion["kind"], string> = {
   mismatch: "Listed as",
 };
 
-const primary = "rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-3 py-1.5 text-sm font-medium text-[#111] disabled:opacity-40";
+const primary = "btn-primary";
 const secondary =
-  "rounded-lg border border-[#6f7789] px-3 py-1.5 text-sm text-[#e8eaef] hover:border-[#e2b14a] disabled:opacity-40";
+  "btn";

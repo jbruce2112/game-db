@@ -35,7 +35,7 @@ export default function AlbumSuggestions({ text, onPick }: { text: string; onPic
   const albums = found.data?.albums ?? [];
   return (
     <div className="mt-2">
-      <p className="min-h-5 text-xs text-[#9aa3b2]" role="status">
+      <p className="min-h-5 text-xs text-muted" role="status">
         {waiting
           ? "Looking for albums…"
           : found.error
@@ -47,19 +47,19 @@ export default function AlbumSuggestions({ text, onPick }: { text: string; onPic
       {!!albums.length && !(found.error && !waiting) && (
         <ul
           aria-label="Matching albums"
-          className={`mt-1 divide-y divide-[#2a2e38] rounded-xl border border-[#2a2e38] ${waiting ? "opacity-60" : ""}`}
+          className={`mt-1 divide-y divide-line rounded-xl border border-line ${waiting ? "opacity-60" : ""}`}
         >
           {albums.map((a) => (
             <li key={a.id}>
               <button
                 type="button"
                 onClick={() => onPick(a)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-[#16181f]"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-panel"
               >
                 <SmallCover src={a.cover_url} />
                 <span className="min-w-0">
-                  <span className="block font-medium text-[#e8eaef]">{a.title}</span>
-                  <span className="block text-xs text-[#9aa3b2]">
+                  <span className="block font-medium text-ink">{a.title}</span>
+                  <span className="block text-xs text-muted">
                     {[a.artist, a.released.slice(0, 4), a.type !== "Album" && a.type].filter(Boolean).join(" · ")}
                   </span>
                 </span>
@@ -75,7 +75,7 @@ export default function AlbumSuggestions({ text, onPick }: { text: string; onPic
 function SmallCover({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
   return (
-    <span className="h-10 w-10 shrink-0 overflow-hidden rounded bg-[#0e0f12]">
+    <span className="h-10 w-10 shrink-0 overflow-hidden rounded bg-bg">
       {!failed && <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />}
     </span>
   );

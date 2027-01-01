@@ -53,7 +53,7 @@ To use it away from home, prefer a private network such as [Tailscale](https://t
 
 ## Backups
 
-The server backs up the library, its settings, and the covers in use once a day, into `./data/backups`. There is nothing to set up. The Statistics page shows when the last backup was made, or why it failed.
+The server backs up the library, its settings, and the covers in use once a day, into `./data/backups`. There is nothing to set up. Settings in the web app shows when the last backup was made, or why it failed.
 
 It keeps the newest backup from each of the last 7 days and 4 weeks that have one. A cover that doesn't change is stored once for all of them, so the folder takes about as much room as the covers plus a small file per backup. A backup is skipped if it would leave less than 512 MB free. The LaunchBox index isn't backed up, because the server downloads it again.
 

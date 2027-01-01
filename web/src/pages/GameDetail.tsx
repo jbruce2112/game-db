@@ -100,7 +100,7 @@ export default function GameDetail() {
     },
   });
 
-  if (q.isLoading) return <p className="p-8 text-[#9aa3b2]">Loading…</p>;
+  if (q.isLoading) return <p className="p-8 text-muted">Loading…</p>;
   if (q.isError || !q.data) return <p className="p-8 text-red-400">Not found.</p>;
 
   function onSave(e: FormEvent) {
@@ -116,18 +116,18 @@ export default function GameDetail() {
   const onlyFilm = films.length === 1 ? films[0] : undefined;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <Link to={lib.path} className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <Link to={lib.path} className="text-sm text-muted hover:text-accent">
         ← {lib.name}
       </Link>
-      <div className="mt-6 grid gap-8 sm:grid-cols-[minmax(0,220px)_1fr]">
+      <div className="mt-6 grid gap-8 sm:gap-10 sm:grid-cols-[minmax(0,260px)_1fr]">
         <div>
           <CoverImage item={q.data} layout="detail" />
           <button
             type="button"
             aria-expanded={changingArt}
             onClick={() => setChangingArt((open) => !open)}
-            className="mt-2 text-sm text-[#e2b14a] hover:underline"
+            className="mt-2 text-sm text-accent hover:underline"
           >
             {isGame ? "Change artwork" : q.data.cover_id ? "Change picture" : "Add a picture"}
           </button>
@@ -140,7 +140,7 @@ export default function GameDetail() {
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]"
+                className="btn-primary"
               >
                 Edit
               </button>
@@ -155,7 +155,7 @@ export default function GameDetail() {
                 onClick={() => {
                   if (confirm("Delete this copy from the library?")) del.mutate();
                 }}
-                className="rounded-lg border border-red-700 px-4 py-2 text-sm text-red-400 disabled:opacity-40"
+                className="rounded-lg px-3.5 py-2 text-sm text-red-400 hover:bg-panel disabled:opacity-40"
               >
                 Delete
               </button>
@@ -278,7 +278,7 @@ export default function GameDetail() {
               <button
                 type="submit"
                 disabled={save.isPending || priceCents === undefined}
-                className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+                className="btn-primary disabled:opacity-40"
               >
                 {save.isPending ? "Saving…" : "Save"}
               </button>
@@ -329,19 +329,19 @@ function ItemDetails({ item }: { item: LibraryItem }) {
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">{item.title}</h1>
       {d?.artist && <p className="mt-1">{d.artist}</p>}
-      <p className="mt-1 text-sm text-[#9aa3b2]">{[item.platform, item.edition ?? (isGame ? "Standard" : null)].filter(Boolean).join(" · ")}</p>
+      <p className="mt-1 text-sm text-muted">{[item.platform, item.edition ?? (isGame ? "Standard" : null)].filter(Boolean).join(" · ")}</p>
       {cents != null && (
         <p className="mt-4">
-          <span className="text-2xl font-semibold tabular-nums text-[#e2b14a]">{formatUSD(cents)}</span>{" "}
-          <span className="text-sm text-[#9aa3b2]">{item.manual_price_cents == null ? "market price" : "my price"}</span>
+          <span className="text-2xl font-semibold tabular-nums text-accent">{formatUSD(cents)}</span>{" "}
+          <span className="text-sm text-muted">{item.manual_price_cents == null ? "market price" : "my price"}</span>
         </p>
       )}
-      <dl className="mt-5 divide-y divide-[#2a2e38] border-y border-[#2a2e38] text-sm">
+      <dl className="mt-5 divide-y divide-line border-y border-line text-sm">
         {rows.map(
           ([label, text]) =>
             text && (
               <div key={label} className="flex gap-4 py-2">
-                <dt className="w-36 shrink-0 text-[#9aa3b2]">{label}</dt>
+                <dt className="w-36 shrink-0 text-muted">{label}</dt>
                 <dd className="min-w-0 whitespace-pre-wrap break-words">{text}</dd>
               </div>
             ),
@@ -356,23 +356,23 @@ const completenessNames: Record<Completeness, string> = { unknown: "Unknown", lo
 
 function MarketPrices({ item, value }: { item: LibraryItem; value: NonNullable<LibraryItem["value"]> }) {
   return (
-    <div className="mt-5 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm">
-      <div className="text-[#9aa3b2]">
+    <div className="mt-5 rounded-xl bg-panel px-4 py-3 text-sm">
+      <div className="text-muted">
         {value.source === "ebay" ? "eBay asking" : "PriceCharting"}
         {value.listings ? ` · ${value.listings} listings` : ""}
       </div>
-      <div className="mt-1 text-[#e8eaef]">
+      <div className="mt-1 text-ink">
         {value.product_name}
         {value.console_name ? ` · ${value.console_name}` : ""}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[#9aa3b2]">
-        <span className={item.completeness === "loose" ? "text-[#e2b14a]" : ""}>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-muted">
+        <span className={item.completeness === "loose" ? "text-accent" : ""}>
           Loose {formatUSD(value.loose_cents) ?? "not enough data"}
         </span>
-        <span className={item.completeness === "cib" ? "text-[#e2b14a]" : ""}>
+        <span className={item.completeness === "cib" ? "text-accent" : ""}>
           CIB {formatUSD(value.cib_cents) ?? "not enough data"}
         </span>
-        <span className={item.completeness === "new" ? "text-[#e2b14a]" : ""}>
+        <span className={item.completeness === "new" ? "text-accent" : ""}>
           New {formatUSD(value.new_cents) ?? "not enough data"}
         </span>
       </div>
@@ -381,7 +381,7 @@ function MarketPrices({ item, value }: { item: LibraryItem; value: NonNullable<L
           href={value.url}
           target="_blank"
           rel="noreferrer"
-          className="mt-2 inline-block text-xs text-[#e2b14a] hover:underline"
+          className="mt-2 inline-block text-xs text-accent hover:underline"
         >
           {value.source === "ebay" ? "See listings on eBay" : "Open on PriceCharting"}
         </a>
@@ -416,14 +416,14 @@ function changes(before: typeof noAlbum, now: typeof noAlbum): Record<string, st
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="block text-sm text-[#9aa3b2]">
+    <label className="block text-sm text-muted">
       {label}
       <div className="mt-1">{children}</div>
     </label>
   );
 }
 
-const plainButton = "rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]";
+const plainButton = "btn";
 
 const inputCls =
-  "w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef] outline-none focus:border-[#e2b14a]";
+  "w-full field";

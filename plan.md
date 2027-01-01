@@ -125,6 +125,7 @@ The apps are called Media Library and have a switcher for Games, Music and Movie
 - Albums are looked up in a catalog (see "Albums"). Movies are looked up too (see "Movies"). IGDB, box art, eBay prices, price check, and barcode fixes are for games only.
 - The check for copies already owned looks only within a library, so a soundtrack is never taken for its game.
 - The iPhone app hides Music and Movies while its server doesn't know them, unless something is already in them.
+- The main color is picked from a short list under Settings and kept per device (`web/src/accent.ts`). Every color has to work with dark text on it and as text on the dark background.
 - What differs between libraries is in `web/src/libraries.ts` and `ios/GameDB/Models/MediaLibrary.swift`.
 
 ### Albums

@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { api, hintedPlatform } from "../api";
 import BarcodeScanner, { canScanBarcode } from "../BarcodeScanner";
 import { EditionInput, VersionPicker, addCopy, ownedLabel, regionNames, useVersions } from "../versions";
@@ -18,13 +18,10 @@ export default function AddGame({ igdb }: { igdb: boolean }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <Link to="/" className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← Games
-      </Link>
-      <h1 className="mt-4 text-2xl font-semibold">Add game</h1>
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Add game</h1>
       {session.last && (
-        <p className="mt-3 text-sm text-[#e2b14a]">
+        <p className="mt-3 text-sm text-accent">
           Added {session.last}
           {session.count > 1 ? ` · ${session.count} this session` : ""}
         </p>
@@ -33,29 +30,29 @@ export default function AddGame({ igdb }: { igdb: boolean }) {
         <AddVersion key={versionOf} id={versionOf} igdb={igdb} onAdded={noteAdded} onCancel={() => setParams({})} />
       ) : (
         <>
-          <div className="mt-4 flex gap-2 text-sm">
+          <div className="mt-4 flex gap-2">
             <button
               disabled={!igdb}
               onClick={() => setTab("search")}
-              className={`rounded-lg border px-3 py-2 ${tab === "search" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
+              className={`chip ${tab === "search" ? "chip-on" : ""}`}
             >
               Search
             </button>
             <button
               onClick={() => setTab("barcode")}
-              className={`rounded-lg border px-3 py-2 ${tab === "barcode" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
+              className={`chip ${tab === "barcode" ? "chip-on" : ""}`}
             >
               Barcode
             </button>
             <button
               onClick={() => setTab("manual")}
-              className={`rounded-lg border px-3 py-2 ${tab === "manual" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
+              className={`chip ${tab === "manual" ? "chip-on" : ""}`}
             >
               Manual
             </button>
           </div>
           {!igdb && (
-            <p className="mt-3 text-sm text-[#9aa3b2]">
+            <p className="mt-3 text-sm text-muted">
               Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET on the server to enable search. Barcode lookup still
               fills a product title when the catalog knows the UPC.
             </p>
@@ -89,7 +86,7 @@ function AddVersion({
 }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["game", id], queryFn: () => api.get(id) });
-  if (q.isLoading) return <p className="mt-6 text-[#9aa3b2]">Loading…</p>;
+  if (q.isLoading) return <p className="mt-6 text-muted">Loading…</p>;
   if (q.isError || !q.data) return <p className="mt-6 text-red-400">Not found.</p>;
   const item = q.data;
 
@@ -101,7 +98,7 @@ function AddVersion({
 
   return (
     <div className="mt-6">
-      <p className="mb-3 text-sm text-[#9aa3b2]">Add another version of a game you own.</p>
+      <p className="mb-3 text-sm text-muted">Add another version of a game you own.</p>
       {igdb && item.igdb_game_id ? (
         <ConfirmIGDB game={gameFromItem(item)} title={item.title} platform={item.platform} edition="" onCancel={onCancel} onAdded={added} askBarcode />
       ) : (
@@ -159,12 +156,13 @@ function SearchAdd({ onAdded }: { onAdded: (name: string) => void }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Title"
-          className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+          autoFocus
+          className="min-w-48 flex-1 field"
         />
         <select
           value={platformId}
           onChange={(e) => setPlatformId(Number(e.target.value))}
-          className="min-w-44 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+          className="min-w-44 field"
           aria-label="Platform"
         >
           <option value={0}>All platforms</option>
@@ -174,17 +172,17 @@ function SearchAdd({ onAdded }: { onAdded: (name: string) => void }) {
             </option>
           ))}
         </select>
-        <button className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]">
+        <button className="btn-primary">
           Search
         </button>
       </form>
       {platforms.isError && (
-        <p className="mt-2 text-xs text-[#9aa3b2]">Could not load the platform list. Search still works for all platforms.</p>
+        <p className="mt-2 text-xs text-muted">Could not load the platform list. Search still works for all platforms.</p>
       )}
-      {search.isLoading && <p className="mt-4 text-[#9aa3b2]">Searching…</p>}
+      {search.isLoading && <p className="mt-4 text-muted">Searching…</p>}
       {search.isError && <p className="mt-4 text-red-400">Search failed.</p>}
       {search.isSuccess && !picked && (search.data.games ?? []).length === 0 && (
-        <p className="mt-4 text-[#9aa3b2]">No matches{submitted?.platformId ? " for that platform" : ""}.</p>
+        <p className="mt-4 text-muted">No matches{submitted?.platformId ? " for that platform" : ""}.</p>
       )}
       {!picked && (
         <ul className="mt-4 space-y-2">
@@ -192,16 +190,16 @@ function SearchAdd({ onAdded }: { onAdded: (name: string) => void }) {
             <li key={g.igdb_id}>
               <button
                 onClick={() => setPicked(g)}
-                className="flex w-full items-center gap-3 rounded-lg border border-[#2a2e38] bg-[#16181f] p-2 text-left hover:border-[#e2b14a]"
+                className="flex w-full items-center gap-3 rounded-lg border border-line bg-panel p-2 text-left hover:border-accent"
               >
-                <div className="h-16 w-12 overflow-hidden rounded bg-[#0e0f12]">
+                <div className="h-16 w-12 overflow-hidden rounded bg-bg">
                   {g.cover_url ? (
                     <img src={g.cover_url} alt="" className="h-full w-full object-cover" />
                   ) : null}
                 </div>
                 <div>
                   <div className="font-medium">{g.name}</div>
-                  <div className="text-xs text-[#9aa3b2]">
+                  <div className="text-xs text-muted">
                     {g.platforms.map((p) => p.name).join(", ") || "No platforms"}
                   </div>
                 </div>
@@ -298,21 +296,22 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="UPC / EAN"
+          autoFocus
           inputMode="numeric"
-          className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+          className="min-w-48 flex-1 field"
         />
         {canScanBarcode() && (
           <button
             type="button"
             onClick={() => setScanning(true)}
-            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]"
+            className="btn"
           >
             Camera
           </button>
         )}
-        <button className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]">Look up</button>
+        <button className="btn-primary">Look up</button>
       </form>
-      <p className="mt-2 text-xs text-[#9aa3b2]">Scan or look up a barcode, then confirm the details before it is saved.</p>
+      <p className="mt-2 text-xs text-muted">Scan or look up a barcode, then confirm the details before it is saved.</p>
       {scanning && (
         <BarcodeScanner
           onCode={(code) => submit(code, true)}
@@ -322,20 +321,20 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
           }}
         />
       )}
-      {result.isLoading && <p className="mt-4 text-[#9aa3b2]">Looking up barcode…</p>}
+      {result.isLoading && <p className="mt-4 text-muted">Looking up barcode…</p>}
       {result.isError && <p className="mt-4 text-red-400">Barcode lookup failed.</p>}
       {result.data?.lookup_error && !reviewOpen && (
-        <p className="mt-4 text-sm text-[#9aa3b2]">{result.data.lookup_error}</p>
+        <p className="mt-4 text-sm text-muted">{result.data.lookup_error}</p>
       )}
       {!igdb && lookup && !result.data?.product_title && (
-        <p className="mt-3 text-sm text-[#9aa3b2]">IGDB is not configured, so only the product title can be filled.</p>
+        <p className="mt-3 text-sm text-muted">IGDB is not configured, so only the product title can be filled.</p>
       )}
       {reviewOpen && result.data && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center">
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-[#2a2e38] bg-[#16181f] p-4 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-line bg-panel p-4 shadow-xl">
             <h2 className="text-lg font-semibold">Review copy</h2>
             {result.data.owned.length > 0 && (
-              <p className="mt-2 text-sm text-[#e2b14a]">
+              <p className="mt-2 text-sm text-accent">
                 Already on the shelf: {result.data.owned.map(ownedLabel).join(", ")}. You can
                 still add another copy.
               </p>
@@ -357,7 +356,7 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
                 />
                 {(result.data.games ?? []).length > 1 && (
                   <div className="mt-4">
-                    <div className="text-xs text-[#9aa3b2]">Other matches</div>
+                    <div className="text-xs text-muted">Other matches</div>
                     <ul className="mt-2 space-y-2">
                       {result.data.games.map((g) => (
                         <li key={g.igdb_id}>
@@ -366,13 +365,13 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
                             onClick={() => setPicked(g)}
                             className={`flex w-full items-center gap-3 rounded-lg border p-2 text-left text-sm ${
                               picked.igdb_id === g.igdb_id
-                                ? "border-[#e2b14a]"
-                                : "border-[#2a2e38] hover:border-[#e2b14a]"
+                                ? "border-accent"
+                                : "border-line hover:border-accent"
                             }`}
                           >
                             <div>
                               <div className="font-medium">{g.name}</div>
-                              <div className="text-xs text-[#9aa3b2]">{g.platforms.map((p) => p.name).join(", ")}</div>
+                              <div className="text-xs text-muted">{g.platforms.map((p) => p.name).join(", ")}</div>
                             </div>
                           </button>
                         </li>
@@ -470,32 +469,32 @@ function ConfirmIGDB({
   const completenessSet = completeness === "loose" || completeness === "cib" || completeness === "new";
 
   return (
-    <div className={embedded ? "mt-3" : "mt-4 rounded-xl border border-[#2a2e38] bg-[#16181f] p-4"}>
+    <div className={embedded ? "mt-3" : "mt-4 rounded-xl border border-line bg-panel p-4"}>
       <div className="font-medium">{name}</div>
       {(versions.data?.owned.length ?? 0) > 0 && (
-        <p className="mt-1 text-sm text-[#e2b14a]">On the shelf: {versions.data!.owned.map(ownedLabel).join(", ")}</p>
+        <p className="mt-1 text-sm text-accent">On the shelf: {versions.data!.owned.map(ownedLabel).join(", ")}</p>
       )}
       {game.summary && (
-        <p className="mt-2 line-clamp-4 text-sm text-[#9aa3b2]">{game.summary}</p>
+        <p className="mt-2 line-clamp-4 text-sm text-muted">{game.summary}</p>
       )}
-      <label className="mt-4 block text-sm text-[#9aa3b2]">
+      <label className="mt-4 block text-sm text-muted">
         Edition
         <EditionInput
           value={edition}
           onChange={setChosen}
-          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
+          className="mt-1 w-full field"
         />
       </label>
       <VersionPicker versions={versions.data?.versions ?? []} edition={edition} onPick={(v) => setChosen(v.edition)} />
       {platform ? (
-        <p className="mt-3 text-sm text-[#9aa3b2]">{platform}</p>
+        <p className="mt-3 text-sm text-muted">{platform}</p>
       ) : (
-        <label className="mt-4 block text-sm text-[#9aa3b2]">
+        <label className="mt-4 block text-sm text-muted">
           Platform
           <select
             value={platformId}
             onChange={(e) => setPlatformId(Number(e.target.value))}
-            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
+            className="mt-1 w-full field"
           >
             {game.platforms.map((p) => (
               <option key={p.id} value={p.id}>
@@ -506,12 +505,12 @@ function ConfirmIGDB({
         </label>
       )}
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <label className="text-sm text-[#9aa3b2]">
+        <label className="text-sm text-muted">
           Region
           <select
             value={region}
             onChange={(e) => setRegion(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
+            className="mt-1 w-full field"
           >
             <option value="">—</option>
             {(["us", "eu", "jp", "au", "other"] as Region[]).map((r) => (
@@ -521,13 +520,13 @@ function ConfirmIGDB({
             ))}
           </select>
         </label>
-        <label className="text-sm text-[#9aa3b2]">
+        <label className="text-sm text-muted">
           Completeness
           <select
             required
             value={completeness}
             onChange={(e) => setCompleteness(e.target.value as Completeness)}
-            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
+            className="mt-1 w-full field"
           >
             <option value="" disabled>
               Select…
@@ -539,27 +538,27 @@ function ConfirmIGDB({
         </label>
       </div>
       {askBarcode && (
-        <label className="mt-3 block text-sm text-[#9aa3b2]">
+        <label className="mt-3 block text-sm text-muted">
           Barcode
           <input
             value={code}
             onChange={(e) => setCode(e.target.value)}
             inputMode="numeric"
-            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
+            className="mt-1 w-full field"
           />
         </label>
       )}
       {add.isError && <p className="mt-3 text-sm text-red-400">Not added: {add.error.message}</p>}
-      {!completenessSet && <p className="mt-3 text-sm text-[#9aa3b2]">Still needed: completeness</p>}
+      {!completenessSet && <p className="mt-3 text-sm text-muted">Still needed: completeness</p>}
       <div className="mt-4 flex gap-2">
         <button
           onClick={() => add.mutate()}
           disabled={add.isPending || !completenessSet}
-          className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+          className="btn-primary disabled:opacity-40"
         >
           {addLabel}
         </button>
-        <button type="button" onClick={onCancel} className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]">
+        <button type="button" onClick={onCancel} className="btn">
           {cancelLabel}
         </button>
       </div>
@@ -626,38 +625,38 @@ function ManualAdd({
 
   return (
     <form onSubmit={onSubmit} className="space-y-3">
-      <label className="block text-sm text-[#9aa3b2]">
+      <label className="block text-sm text-muted">
         Title
         <input
           required
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full field"
         />
       </label>
-      <label className="block text-sm text-[#9aa3b2]">
+      <label className="block text-sm text-muted">
         Platform
         <input
           required
           value={platform}
           onChange={(e) => setPlatform(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full field"
         />
       </label>
-      <label className="block text-sm text-[#9aa3b2]">
+      <label className="block text-sm text-muted">
         Edition
         <EditionInput
           value={edition}
           onChange={setEdition}
-          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full field"
         />
       </label>
-      <label className="block text-sm text-[#9aa3b2]">
+      <label className="block text-sm text-muted">
         Region
         <select
           value={region}
           onChange={(e) => setRegion(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full field"
         >
           <option value="">—</option>
           {(["us", "eu", "jp", "au", "other"] as Region[]).map((r) => (
@@ -667,13 +666,13 @@ function ManualAdd({
           ))}
         </select>
       </label>
-      <label className="block text-sm text-[#9aa3b2]">
+      <label className="block text-sm text-muted">
         Completeness
         <select
           required
           value={completeness}
           onChange={(e) => setCompleteness(e.target.value as Completeness)}
-          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full field"
         >
           <option value="" disabled>
             Select…
@@ -683,29 +682,29 @@ function ManualAdd({
           <option value="new">New / sealed</option>
         </select>
       </label>
-      <label className="block text-sm text-[#9aa3b2]">
+      <label className="block text-sm text-muted">
         Barcode
         <input
           value={barcode}
           onChange={(e) => setBarcode(e.target.value)}
           inputMode="numeric"
-          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full field"
         />
       </label>
-      <label className="block text-sm text-[#9aa3b2]">
+      <label className="block text-sm text-muted">
         Notes
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={3}
-          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full field"
         />
       </label>
       {add.error && <p className="text-sm text-red-400">Not added: {add.error.message}</p>}
       <div className="flex gap-2">
         <button
           disabled={add.isPending}
-          className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+          className="btn-primary disabled:opacity-40"
         >
           {onCancel ? "Add" : "Add to library"}
         </button>
@@ -713,7 +712,7 @@ function ManualAdd({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]"
+            className="btn"
           >
             Cancel
           </button>

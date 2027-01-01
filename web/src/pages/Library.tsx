@@ -1,24 +1,15 @@
-import { useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
+import { type ReactNode, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router-dom";
 import { CoverImage } from "../CoverImage";
-import { MoreMenu, menuItem } from "../MoreMenu";
 import { TMDBCredit } from "../FilmList";
 import { api, formatAdded, formatUSD, valueCents } from "../api";
 import { useCoverArt } from "../coverArt";
-import { type LibraryInfo, libraryList, pagePath } from "../libraries";
+import type { LibraryInfo } from "../libraries";
 import { gameKey, regionNames, unifyPlatforms, versionLabel } from "../versions";
 import type { Kind, LibraryItem, Region } from "../types";
 
-export default function Library({
-  lib: info,
-  igdb,
-  boxArt = false,
-}: {
-  lib: LibraryInfo;
-  igdb: boolean;
-  boxArt?: boolean;
-}) {
+export default function Library({ lib: info }: { lib: LibraryInfo }) {
   const isGames = info.kind === "game";
   const [q, setQ] = useState("");
   const [platform, setPlatform] = useState("");
@@ -27,12 +18,7 @@ export default function Library({
   const region = params.get("region") ?? "";
   const [sort, setSort] = useState(() => loadSort(info.kind));
   const [view, setView] = useState<"grid" | "list">("grid");
-  const [coverArt, setCoverArt] = useCoverArt();
-  const importFile = useRef<HTMLInputElement>(null);
-  const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState("");
-  const nav = useNavigate();
-  const qc = useQueryClient();
+  const [coverArt] = useCoverArt();
 
   const lib = useQuery({
     queryKey: ["library", info.kind, sort],
@@ -51,7 +37,7 @@ export default function Library({
     for (const item of allItems) {
       map.set(item.platform, (map.get(item.platform) ?? 0) + 1);
     }
-    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    return [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [allItems]);
 
   const regionCounts = useMemo(() => {
@@ -59,7 +45,6 @@ export default function Library({
     for (const item of allItems) map.set(regionOf(item), (map.get(regionOf(item)) ?? 0) + 1);
     return map;
   }, [allItems]);
-  const unset = regionCounts.get("unset") ?? 0;
 
   // Games on the shelf in more than one version, whose cards also show the region.
   const multiple = useMemo(() => {
@@ -96,101 +81,13 @@ export default function Library({
     return n > 0 ? sum : null;
   }, [items]);
 
-  async function logout() {
-    await api.logout();
-    await qc.invalidateQueries({ queryKey: ["me"] });
-    nav("/login");
-  }
+  const filtered = !!(q.trim() || platform || region);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Media Library</h1>
-          <LibrarySwitcher />
-          <p className="mt-3 text-sm text-[#9aa3b2]">
-            {items.length} {items.length === 1 ? info.item : info.items}
-            {platform ? ` · ${platform}` : ""}
-            {shelfValue != null ? ` · ${formatUSD(shelfValue)}` : ""}
-            {isGames && !igdb && " · IGDB not configured"}
-            {isGames && coverArt === "box" && !boxArt && " · box art is turned off on the server"}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to={pagePath(info, "add")} className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-3 py-2 text-sm font-medium text-[#111]">
-            Add {info.item}
-          </Link>
-          <Link to={pagePath(info, "stats")} className="rounded-lg border border-[#6f7789] px-3 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]">
-            Stats
-          </Link>
-          {isGames && (
-            <Link to="/price-check" className="rounded-lg border border-[#6f7789] px-3 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]">
-              Price check
-            </Link>
-          )}
-          <MoreMenu>
-            {isGames && (
-              <>
-                <Link to="/barcode-review" className={menuItem}>
-                  Barcode fixes
-                </Link>
-                {unset > 0 && (
-                  <Link to="/missing-regions" className={menuItem}>
-                    Missing regions ({unset})
-                  </Link>
-                )}
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => api.exportCSV({ kind: info.kind, q, platform, region, sort })}
-              disabled={items.length === 0}
-              className={menuItem}
-            >
-              Export CSV
-            </button>
-            <button type="button" onClick={() => importFile.current?.click()} disabled={importing} className={menuItem}>
-              Import CSV…
-            </button>
-            <button type="button" onClick={logout} className={menuItem}>
-              Sign out
-            </button>
-          </MoreMenu>
-          {/* Outside the menu, which closes while a file is being picked. */}
-          <input
-            ref={importFile}
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (!file) return;
-              if (
-                !confirm(
-                  `Import replaces all your ${info.items} with this CSV. Your other libraries stay as they are. This cannot be undone. Continue?`,
-                )
-              ) {
-                return;
-              }
-              setImportError("");
-              setImporting(true);
-              try {
-                await api.importCSV(info.kind, file);
-                await qc.invalidateQueries({ queryKey: ["library"] });
-              } catch (err) {
-                setImportError(err instanceof Error ? err.message : "Import failed");
-              } finally {
-                setImporting(false);
-              }
-            }}
-          />
-        </div>
-      </header>
-
-      <div className="mt-6 flex flex-col gap-6 md:flex-row md:items-start">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <div className="flex flex-col gap-6 md:flex-row md:items-start">
         {allItems.length > 0 && (
-          <PlatformSidebar
+          <PlatformList
             lib={info}
             total={allItems.length}
             platforms={platformCounts}
@@ -200,32 +97,34 @@ export default function Library({
         )}
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
+            <h1 className="mr-auto text-lg font-semibold tracking-tight">
+              {items.length} {items.length === 1 ? info.item : info.items}
+              {shelfValue != null && <span className="ml-2 font-normal text-muted">{formatUSD(shelfValue)}</span>}
+              {filtered && items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => api.exportCSV({ kind: info.kind, q, platform, region, sort })}
+                  className="ml-3 text-sm font-normal text-accent hover:underline"
+                >
+                  Export these
+                </button>
+              )}
+            </h1>
             <input
-              placeholder={info.kind === "music" ? "Search albums, artists and songs" : info.kind === "movie" ? "Search titles and directors" : "Search titles"}
+              type="search"
+              aria-label="Search"
+              placeholder={info.kind === "music" ? "Artist, album or song" : info.kind === "movie" ? "Title or director" : "Search titles"}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+              className="field w-full sm:w-64"
             />
-            <select
-              value={sort}
-              onChange={(e) => {
-                const next = e.target.value;
-                setSort(next);
-                saveSort(info.kind, next);
-              }}
-              className="rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
-            >
-              {info.kind === "music" && <option value="artist">Artist</option>}
-              <option value="title">Title</option>
-              <option value="added">Date added</option>
-            </select>
             {(regionCounts.size > 1 || region) && (
               <select
                 aria-label="Region"
                 value={region}
                 onChange={(e) => setParams(e.target.value ? { region: e.target.value } : {}, { replace: true })}
-                className="rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
+                className="field"
               >
                 <option value="">All regions</option>
                 {[...Object.keys(regionNames), "unset"]
@@ -237,83 +136,66 @@ export default function Library({
                   ))}
               </select>
             )}
-            <div className="flex overflow-hidden rounded-lg border border-[#6f7789] text-sm">
-              <button
-                type="button"
-                className={`px-3 py-2 ${view === "grid" ? "bg-[#2a2e38] text-[#e2b14a]" : "text-[#9aa3b2] hover:text-[#e8eaef]"}`}
-                onClick={() => setView("grid")}
-              >
-                Grid
-              </button>
-              <button
-                type="button"
-                className={`px-3 py-2 ${view === "list" ? "bg-[#2a2e38] text-[#e2b14a]" : "text-[#9aa3b2] hover:text-[#e8eaef]"}`}
-                onClick={() => setView("list")}
-              >
-                List
-              </button>
+            <select
+              aria-label="Sort"
+              value={sort}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSort(next);
+                saveSort(info.kind, next);
+              }}
+              className="field"
+            >
+              {info.kind === "music" && <option value="artist">By artist</option>}
+              <option value="title">By title</option>
+              <option value="added">Newest first</option>
+            </select>
+            <div className="flex gap-0.5 rounded-lg bg-panel p-1">
+              <ViewButton name="Grid" active={view === "grid"} onClick={() => setView("grid")}>
+                <path d="M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z" />
+              </ViewButton>
+              <ViewButton name="List" active={view === "list"} onClick={() => setView("list")}>
+                <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
+              </ViewButton>
             </div>
-            {isGames && (
-              <div className="flex overflow-hidden rounded-lg border border-[#6f7789] text-sm">
-                <button
-                  type="button"
-                  className={`px-3 py-2 ${coverArt === "poster" ? "bg-[#2a2e38] text-[#e2b14a]" : "text-[#9aa3b2] hover:text-[#e8eaef]"}`}
-                  onClick={() => setCoverArt("poster")}
-                >
-                  Posters
-                </button>
-                <button
-                  type="button"
-                  className={`px-3 py-2 ${coverArt === "box" ? "bg-[#2a2e38] text-[#e2b14a]" : "text-[#9aa3b2] hover:text-[#e8eaef]"}`}
-                  onClick={() => {
-                    setCoverArt("box");
-                    void qc.invalidateQueries({ queryKey: ["library"] });
-                  }}
-                  title="Physical box fronts for each copy's region"
-                >
-                  Boxes
-                </button>
-              </div>
-            )}
           </div>
 
-          {lib.isLoading && <p className="mt-10 text-[#9aa3b2]">Loading…</p>}
+          {lib.isLoading && <p className="mt-10 text-muted">Loading…</p>}
           {lib.isError && <p className="mt-10 text-red-400">Could not load library.</p>}
-          {importing && <p className="mt-4 text-[#9aa3b2]">Importing…</p>}
-          {importError && <p className="mt-4 text-red-400">{importError}</p>}
 
           {!lib.isLoading && allItems.length === 0 && (
-            <div className="mt-16 text-center text-[#9aa3b2]">
-              <p className="text-lg text-[#e8eaef]">Nothing on the shelf yet.</p>
+            <div className="mt-16 text-center text-muted">
+              <p className="text-lg text-ink">Nothing on the shelf yet.</p>
               <p className="mt-1">{info.emptyHint}</p>
             </div>
           )}
 
           {!lib.isLoading && allItems.length > 0 && items.length === 0 && (
-            <p className="mt-10 text-[#9aa3b2]">No {info.items} match this filter.</p>
+            <p className="mt-10 text-muted">No {info.items} match this filter.</p>
           )}
 
           {items.length > 0 && view === "grid" && (
-            <ul className="mt-6 grid grid-cols-2 items-start gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {items.map((item) => (
-                <li key={item.id}>
-                  <CoverCard item={item} version={versionLabel(item, multiple.has(gameKey(item)))} />
+                // Covers share a row, so that those of different heights stand on one line.
+                <li key={item.id} className="row-span-2 grid grid-rows-subgrid gap-y-0">
+                  <CoverCard item={item} version={versionLabel(item, multiple.has(gameKey(item)))} showDate={sort === "added"} />
                 </li>
               ))}
             </ul>
           )}
           {items.length > 0 && view === "list" && (
-            <ul className="mt-6 divide-y divide-[#2a2e38] rounded-xl border border-[#2a2e38]">
+            <ul className="mt-4 divide-y divide-line">
               {items.map((item) => (
                 <li key={item.id}>
                   <Link
                     to={`/item/${item.id}`}
-                    className="flex items-center gap-4 px-3 py-2 hover:bg-[#16181f]"
+                    className="flex items-center gap-4 rounded-lg px-2 py-2 hover:bg-panel"
                   >
                     <CoverThumb item={item} />
                     <div className="min-w-0">
                       <div className="truncate font-medium">{item.title}</div>
-                      <div className="text-sm text-[#9aa3b2]">
+                      <div className="text-sm text-muted">
                         {madeBy(item) ? `${madeBy(item)} · ` : ""}
                         {item.platform}
                         {versionLabel(item) ? ` · ${versionLabel(item)}` : ""}
@@ -331,14 +213,14 @@ export default function Library({
       </div>
 
       {isGames && (
-        <p className="mt-12 text-center text-xs text-[#9aa3b2]">
+        <p className="mt-12 text-center text-xs text-muted">
           Game data from IGDB.com. Box fronts from the LaunchBox Games Database and TheGamesDB.
           Asking prices from eBay when configured.
         </p>
       )}
       {info.kind === "movie" && <TMDBCredit className="mt-12 text-center" />}
       {info.kind === "music" && (
-        <p className="mt-12 text-center text-xs text-[#9aa3b2]">
+        <p className="mt-12 text-center text-xs text-muted">
           Album data from MusicBrainz. Covers from the Cover Art Archive.
         </p>
       )}
@@ -346,27 +228,25 @@ export default function Library({
   );
 }
 
-/** Tabs for the libraries. Each is a page of its own, so Back and bookmarks work. */
-function LibrarySwitcher() {
+function ViewButton({ name, active, onClick, children }: { name: string; active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <nav aria-label="Libraries" className="mt-3 inline-flex overflow-hidden rounded-lg border border-[#6f7789] text-sm">
-      {libraryList.map((l) => (
-        <NavLink
-          key={l.kind}
-          to={l.path}
-          end
-          className={({ isActive }) =>
-            `px-4 py-2 ${isActive ? "bg-[#e2b14a] font-medium text-[#111]" : "text-[#9aa3b2] hover:text-[#e2b14a]"}`
-          }
-        >
-          {l.name}
-        </NavLink>
-      ))}
-    </nav>
+    <button
+      type="button"
+      aria-label={name}
+      aria-pressed={active}
+      title={name}
+      onClick={onClick}
+      className={`rounded-md p-1.5 ${active ? "bg-line text-accent" : "text-muted hover:text-ink"}`}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden className="size-4.5 fill-none stroke-current stroke-[1.5]" strokeLinecap="round" strokeLinejoin="round">
+        {children}
+      </svg>
+    </button>
   );
 }
 
-function PlatformSidebar({
+/** Platforms or formats, most items first: a column beside the shelf, or a row to swipe on a phone. */
+function PlatformList({
   lib,
   total,
   platforms,
@@ -382,48 +262,24 @@ function PlatformSidebar({
   return (
     <nav
       aria-label={lib.formats}
-      className="max-h-48 overflow-y-auto rounded-xl border border-[#2a2e38] md:sticky md:top-4 md:max-h-[calc(100vh-6rem)] md:w-56 md:shrink-0 divide-y divide-[#2a2e38]"
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:sticky md:top-20 md:mx-0 md:max-h-[calc(100vh-6rem)] md:w-48 md:shrink-0 md:flex-col md:gap-0.5 md:overflow-y-auto md:px-0"
     >
-      <PlatformRow label={`All ${lib.items}`} count={total} active={selected === ""} onClick={() => onSelect("")} />
-      {platforms.map(([name, count]) => (
-        <PlatformRow
+      {[["", total] as [string, number], ...platforms].map(([name, count]) => (
+        <button
           key={name}
-          label={name}
-          count={count}
-          active={selected === name}
+          type="button"
           onClick={() => onSelect(name)}
-        />
+          aria-current={selected === name ? "true" : undefined}
+          title={name || undefined}
+          className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm md:gap-3 ${
+            selected === name ? "bg-line font-medium text-accent" : "bg-panel text-ink hover:bg-line md:bg-transparent md:hover:bg-panel"
+          }`}
+        >
+          <span className="truncate">{name || `All ${lib.items}`}</span>
+          <span className={`text-xs tabular-nums ${selected === name ? "text-accent" : "text-muted"}`}>{count}</span>
+        </button>
       ))}
     </nav>
-  );
-}
-
-function PlatformRow({
-  label,
-  count,
-  active,
-  onClick,
-}: {
-  label: string;
-  count: number;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? "true" : undefined}
-      title={label}
-      className={`flex w-full items-center justify-between gap-3 border-l-2 px-3 py-2 text-left text-sm ${
-        active
-          ? "border-[#e2b14a] bg-[#16181f] text-[#e2b14a]"
-          : "border-transparent text-[#e8eaef] hover:bg-[#16181f]"
-      }`}
-    >
-      <span className="truncate">{label}</span>
-      <span className={`tabular-nums ${active ? "text-[#e2b14a]" : "text-[#9aa3b2]"}`}>{count}</span>
-    </button>
   );
 }
 
@@ -468,26 +324,27 @@ function saveSort(kind: Kind, sort: string) {
   }
 }
 
-function CoverCard({ item, version }: { item: LibraryItem; version: string }) {
+function CoverCard({ item, version, showDate }: { item: LibraryItem; version: string; showDate: boolean }) {
+  const price = formatUSD(valueCents(item));
   return (
-    <Link to={`/item/${item.id}`} className="group block">
-      <CoverImage item={item} layout="grid" />
-      <div className="mt-2 truncate text-sm font-medium group-hover:text-[#e2b14a]">
-        {item.title}
+    <Link to={`/item/${item.id}`} className="group row-span-2 grid grid-rows-subgrid gap-y-0 rounded-lg">
+      <div className="self-end transition duration-150 group-hover:-translate-y-0.5 group-hover:brightness-110">
+        <CoverImage item={item} layout="grid" />
       </div>
-      {madeBy(item) && <div className="truncate text-xs text-[#e8eaef]">{madeBy(item)}</div>}
-      {version && (
-        <div className="truncate text-xs text-[#e8eaef]" title={version}>
-          {version}
+      <div className="min-w-0 pt-2.5 text-xs leading-5 text-muted">
+        <div className="truncate text-sm font-medium text-ink group-hover:text-accent">{item.title}</div>
+        {madeBy(item) && <div className="truncate">{madeBy(item)}</div>}
+        {version && (
+          <div className="truncate" title={version}>
+            {version}
+          </div>
+        )}
+        <div className="flex justify-between gap-2">
+          <span className="truncate">{item.platform}</span>
+          {price && <span className="text-accent tabular-nums">{price}</span>}
         </div>
-      )}
-      <div className="truncate text-xs text-[#9aa3b2]">{item.platform}</div>
-      {formatAdded(item.created_at) && (
-        <div className="truncate text-xs text-[#9aa3b2]">{formatAdded(item.created_at)}</div>
-      )}
-      {formatUSD(valueCents(item)) && (
-        <div className="truncate text-xs text-[#e2b14a]">{formatUSD(valueCents(item))}</div>
-      )}
+        {showDate && formatAdded(item.created_at) && <div className="truncate">{formatAdded(item.created_at)}</div>}
+      </div>
     </Link>
   );
 }

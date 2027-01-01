@@ -125,11 +125,8 @@ export default function AddAlbum() {
   const mine = new Set(found?.owned.map((o) => o.catalog_id));
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <Link to={lib.path} className="text-sm text-[#9aa3b2] hover:text-[#e2b14a]">
-        ← {lib.name}
-      </Link>
-      <h1 className="mt-4 text-2xl font-semibold">Add album</h1>
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Add album</h1>
       <AddedNote added={added} hint="Open" />
 
       <form onSubmit={onSubmit} className="mt-3 flex flex-wrap gap-2">
@@ -142,14 +139,14 @@ export default function AddAlbum() {
           }}
           aria-label="Barcode, catalog number, or artist and album"
           placeholder="Barcode, catalog number, or artist and album"
-          className="min-w-60 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+          className="min-w-60 flex-1 field"
         />
         {canScanBarcode() && (
           <button type="button" onClick={() => setScanning(true)} className={plainButton}>
             Scan
           </button>
         )}
-        <button disabled={!text.trim()} className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40">
+        <button disabled={!text.trim()} className="btn-primary disabled:opacity-40">
           Look up
         </button>
       </form>
@@ -163,20 +160,20 @@ export default function AddAlbum() {
               setFormat(f);
               if (query && !found?.barcode) lookUp(query.text, f, query.album);
             }}
-            className={`rounded-lg border px-3 py-2 ${format === f ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
+            className={`chip ${format === f ? "chip-on" : ""}`}
           >
             {f || "Any format"}
           </button>
         ))}
-        <button type="button" onClick={() => setByHand((open) => !open)} aria-expanded={byHand} className="ml-auto text-[#e2b14a] hover:underline">
+        <button type="button" onClick={() => setByHand((open) => !open)} aria-expanded={byHand} className="ml-auto text-accent hover:underline">
           Enter by hand
         </button>
       </div>
 
       {spareBarcode && !byHand && found?.barcode !== spareBarcode && (
-        <p className="mt-3 text-sm text-[#9aa3b2]">
+        <p className="mt-3 text-sm text-muted">
           Barcode {spareBarcode} will be saved with the album you pick.{" "}
-          <button type="button" onClick={() => setSpareBarcode("")} className="text-[#e2b14a] underline">
+          <button type="button" onClick={() => setSpareBarcode("")} className="text-accent underline">
             Leave it out
           </button>
         </p>
@@ -184,14 +181,14 @@ export default function AddAlbum() {
       {suggesting && !byHand && <AlbumSuggestions text={text} onPick={pickAlbum} />}
 
       {search.isFetching && (
-        <p className="mt-6 text-sm text-[#9aa3b2]" role="status">
+        <p className="mt-6 text-sm text-muted" role="status">
           Looking it up. This takes a few seconds when MusicBrainz is busy.
         </p>
       )}
       {query && search.error && !search.isFetching && (
         <p className="mt-6 text-sm text-red-400" role="alert">
           {search.error.message}.{" "}
-          <button type="button" onClick={() => lookUp(query.text, query.format, query.album)} className="text-[#e2b14a] underline">
+          <button type="button" onClick={() => lookUp(query.text, query.format, query.album)} className="text-accent underline">
             Try again
           </button>
         </p>
@@ -203,11 +200,11 @@ export default function AddAlbum() {
       )}
       {!!found?.owned.length && (
         <div className="mt-6 text-sm">
-          <p className="text-[#9aa3b2]">Already on your shelf</p>
+          <p className="text-muted">Already on your shelf</p>
           <ul>
             {found.owned.map((o) => (
               <li key={o.id}>
-                <Link to={`/item/${o.id}`} className="text-[#e2b14a] hover:underline">
+                <Link to={`/item/${o.id}`} className="text-accent hover:underline">
                   {ownedLabel(o)}
                 </Link>
               </li>
@@ -216,7 +213,7 @@ export default function AddAlbum() {
         </div>
       )}
       {nothing && !search.isFetching && (
-        <p className="mt-6 text-sm text-[#9aa3b2]">
+        <p className="mt-6 text-sm text-muted">
           {found?.barcode
             ? "MusicBrainz doesn't have this barcode. Try the artist and album, or enter it by hand to keep the barcode."
             : query?.album && query.format
@@ -226,7 +223,7 @@ export default function AddAlbum() {
       )}
       {!!found?.releases.length && !search.isFetching && !byHand && (
         <>
-          <p className="mt-6 text-sm text-[#9aa3b2]">
+          <p className="mt-6 text-sm text-muted">
             {found.releases.length === 1 ? "Is this it?" : `${found.releases.length} pressings.`} Pick yours to add it.
           </p>
           {found.releases.length > manyPressings && (
@@ -235,37 +232,37 @@ export default function AddAlbum() {
               onChange={(e) => setNarrow(e.target.value)}
               aria-label="Narrow down the pressings"
               placeholder="Narrow down: catalog number on the sleeve, year, country, label"
-              className="mt-2 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+              className="mt-2 w-full field"
             />
           )}
-          {!shown?.length && <p className="mt-3 text-sm text-[#9aa3b2]">No pressing matches that.</p>}
-          <ul className="mt-2 divide-y divide-[#2a2e38] rounded-xl border border-[#2a2e38] empty:hidden">
+          {!shown?.length && <p className="mt-3 text-sm text-muted">No pressing matches that.</p>}
+          <ul className="mt-2 divide-y divide-line rounded-xl border border-line empty:hidden">
             {shown?.map((r) => (
               <li key={r.id}>
                 <button
                   type="button"
                   disabled={add.isPending}
                   onClick={() => add.mutate(r)}
-                  className="flex w-full items-center gap-4 px-3 py-2 text-left hover:bg-[#16181f] disabled:opacity-60"
+                  className="flex w-full items-center gap-4 px-3 py-2 text-left hover:bg-panel disabled:opacity-60"
                 >
                   <ReleaseCover release={r} />
                   <span className="min-w-0">
                     <span className="block font-medium">
-                      {r.title} <span className="font-normal text-[#9aa3b2]">{r.artist}</span>
+                      {r.title} <span className="font-normal text-muted">{r.artist}</span>
                     </span>
                     <span className="block text-sm">
                       {[r.country && countryName(r.country), r.date.slice(0, 4), r.media, r.catalog_number].filter(Boolean).join(" · ")}
                     </span>
-                    <span className="block text-xs text-[#9aa3b2]">
+                    <span className="block text-xs text-muted">
                       {[r.label, `${r.tracks} tracks`, r.note].filter(Boolean).join(" · ")}
                     </span>
-                    {mine.has(r.id) && <span className="block text-xs text-[#e2b14a]">You have this pressing</span>}
+                    {mine.has(r.id) && <span className="block text-xs text-accent">You have this pressing</span>}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setByHand(true)} className="mt-3 text-sm text-[#e2b14a] hover:underline">
+          <button type="button" onClick={() => setByHand(true)} className="mt-3 text-sm text-accent hover:underline">
             Mine isn't listed: enter it by hand
           </button>
         </>
@@ -307,7 +304,7 @@ function ReleaseCover({ release }: { release: AlbumRelease }) {
   const [failed, setFailed] = useState(0);
   const src = [release.cover_url, release.album_cover_url].filter(Boolean)[failed];
   return (
-    <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded bg-[#0e0f12] text-xs text-[#9aa3b2]">
+    <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded bg-bg text-xs text-muted">
       {src ? (
         <img src={src} alt="" loading="lazy" onError={() => setFailed((n) => n + 1)} className="h-full w-full object-cover" />
       ) : (
@@ -317,4 +314,4 @@ function ReleaseCover({ release }: { release: AlbumRelease }) {
   );
 }
 
-const plainButton = "rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]";
+const plainButton = "btn";
