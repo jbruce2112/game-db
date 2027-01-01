@@ -37,10 +37,9 @@ const (
 	movieFillTime   = 3 * time.Minute
 	maxMatches      = 12
 
-	// TMDB's data may be kept for six months. It is fetched again after five, and
-	// removed if that hasn't worked by the end of the sixth.
+	// TMDB's data is fetched again after five months. Until that works, the old
+	// data stays.
 	filmsRefreshAge = 150 * 24 * time.Hour
-	filmsMaxAge     = 180 * 24 * time.Hour
 
 	posterSource = tmdb.Catalog + ":"
 )
@@ -377,13 +376,6 @@ func (h *Handler) fillMovies(ctx context.Context) bool {
 			inARow = 0
 		}
 	}
-	for _, item := range items {
-		if d := item.Movie(); len(d.Films) > 0 && d.FilmsAge(time.Now()) > filmsMaxAge {
-			if err := h.expireFilms(ctx, item.ID); err != nil {
-				h.log.Error("movie expiry", "id", item.ID, "err", err)
-			}
-		}
-	}
 	return ok
 }
 
@@ -397,6 +389,7 @@ func (h *Handler) fillMovie(ctx context.Context, item model.Item) error {
 		return err
 	}
 	if len(films) > 0 {
+		films = keepMissing(films, item, ref)
 		if saved, err := h.store.SetFilms(ctx, item.ID, id, films, time.Now()); err != nil || !saved {
 			return err
 		}
@@ -409,7 +402,7 @@ func (h *Handler) fillMovie(ctx context.Context, item model.Item) error {
 
 // movieCover gives a movie a picture: one of its case from the shop listing for
 // its barcode, else the poster of the first film. A poster that is already there
-// is fetched again, because its time is limited too.
+// is fetched again along with the films.
 func (h *Handler) movieCover(ctx context.Context, item model.Item, films []model.Film) error {
 	poster := ""
 	for _, f := range films {
@@ -513,22 +506,26 @@ func caseShape(format string, films int) string {
 	return "disc set"
 }
 
-// expireFilms removes what TMDB said about a movie when it couldn't be fetched
-// again in time. Title, format, notes and the link to TMDB stay, so everything
-// comes back once it answers.
-func (h *Handler) expireFilms(ctx context.Context, itemID string) error {
-	item, err := h.store.Get(ctx, itemID)
-	if err != nil || item.DeletedAt != nil || item.CatalogID == nil || item.Movie().FilmsAge(time.Now()) <= filmsMaxAge {
-		return err
+// keepMissing fills in, from what was saved before, the films or seasons of ref
+// that TMDB no longer has.
+func keepMissing(films []model.Film, item model.Item, ref tmdb.Ref) []model.Film {
+	if !hasFilms(item, ref) {
+		return films
 	}
-	if _, err := h.store.SetFilms(ctx, item.ID, *item.CatalogID, nil, time.Time{}); err != nil {
-		return err
+	want := ref.Films
+	if ref.Show != 0 {
+		want = ref.Seasons
 	}
-	source, err := h.store.CoverSource(ctx, item.CoverID)
-	if err != nil || !strings.HasPrefix(source, posterSource) {
-		return err
+	var out []model.Film
+	for _, id := range want {
+		same := func(f model.Film) bool { return f.ID == id }
+		if at := slices.IndexFunc(films, same); at >= 0 {
+			out = append(out, films[at])
+		} else if at := slices.IndexFunc(item.Movie().Films, same); at >= 0 {
+			out = append(out, item.Movie().Films[at])
+		}
 	}
-	return h.store.UnchooseCover(ctx, item.ID)
+	return out
 }
 
 // filmPosters offers the posters of the films in a box.

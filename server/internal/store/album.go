@@ -70,11 +70,7 @@ func (s *Store) FillAlbum(ctx context.Context, itemID, catalogID string, found m
 // SetFilms replaces the films that a catalog says are in a box, or removes them
 // when there are none. It reports false as FillAlbum does.
 func (s *Store) SetFilms(ctx context.Context, itemID, catalogID string, films []model.Film, at time.Time) (bool, error) {
-	changes := map[string]any{"films": nil, "films_at": nil}
-	if len(films) > 0 {
-		changes = map[string]any{"films": films, "films_at": model.FormatTime(at)}
-	}
-	raw, err := json.Marshal(changes)
+	raw, err := json.Marshal(map[string]any{"films": films, "films_at": model.FormatTime(at)})
 	if err != nil {
 		return false, err
 	}

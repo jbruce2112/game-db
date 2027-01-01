@@ -276,7 +276,7 @@ func (f movieFixture) age(t *testing.T, id string, days int) {
 	}
 }
 
-func TestMovieDataIsNotKeptTooLong(t *testing.T) {
+func TestMovieRefreshKeepsOldData(t *testing.T) {
 	f := newMovieFixture(t)
 	ctx := context.Background()
 	id := f.add(t, "movie/603", `,"notes":"Mine"`)
@@ -297,33 +297,42 @@ func TestMovieDataIsNotKeptTooLong(t *testing.T) {
 		t.Error("kept the old poster")
 	}
 
-	// Without an answer it stays until the limit, then goes. The rest doesn't.
+	// Without an answer, or without a key, it stays however old it is.
+	kept := func(why string) {
+		t.Helper()
+		f.age(t, id, 400)
+		f.h.fillMovies(ctx)
+		if got := f.get(t, id); len(got.Movie().Films) != 1 || got.CoverURL == nil || got.Notes != "Mine" {
+			t.Fatalf("%s: %+v", why, got)
+		}
+	}
 	f.src.err = errors.New("offline")
-	f.age(t, id, 179)
-	f.h.fillMovies(ctx)
-	if got = f.get(t, id); len(got.Movie().Films) != 1 || got.CoverURL == nil {
-		t.Fatalf("removed too early: %+v", got)
-	}
-	f.age(t, id, 181)
-	f.h.fillMovies(ctx)
-	if got = f.get(t, id); len(got.Movie().Films) != 0 || got.CoverURL != nil || got.Notes != "Mine" || got.Title != "The Matrix" {
-		t.Fatalf("%+v", got)
-	}
+	kept("offline")
+	f.src.err = tmdb.ErrNotFound
+	kept("gone from TMDB")
 	f.src.err = nil
-	f.h.fillMovies(ctx)
-	if got = f.get(t, id); len(got.Movie().Films) != 1 || got.CoverURL == nil {
-		t.Fatalf("didn't come back: %+v", got)
-	}
-
-	// Without a key nothing can be fetched, so it goes too. A photo stays.
-	if code, b := f.call("PUT", "/v1/library/"+id+"/artwork", "image/png", testPicture(t, 100, 100)); code != 200 {
-		t.Fatalf("%d %s", code, b)
-	}
+	movies := f.h.movies
 	f.h.movies = nil
-	f.age(t, id, 181)
+	kept("no key")
+
+	// It is still refreshed once that works.
+	f.h.movies = movies
 	f.h.fillMovies(ctx)
-	if got = f.get(t, id); len(got.Movie().Films) != 0 || got.CoverURL == nil {
-		t.Fatalf("%+v", got)
+	if age := f.get(t, id).Movie().FilmsAge(time.Now()); age > time.Hour {
+		t.Errorf("not refreshed: %s", age)
+	}
+}
+
+func TestKeepMissingFilms(t *testing.T) {
+	item := model.Item{Kind: model.KindMovie, Details: json.RawMessage(`{"films":[{"id":1,"title":"A"},{"id":2,"title":"B"}]}`)}
+	got := keepMissing([]model.Film{{ID: 2, Title: "New B"}}, item, tmdb.Ref{Films: []int{1, 2}})
+	if len(got) != 2 || got[0].Title != "A" || got[1].Title != "New B" {
+		t.Errorf("%+v", got)
+	}
+	// Films of something else aren't carried over.
+	got = keepMissing([]model.Film{{ID: 3}}, item, tmdb.Ref{Films: []int{3, 4}})
+	if len(got) != 1 || got[0].ID != 3 {
+		t.Errorf("%+v", got)
 	}
 }
 
