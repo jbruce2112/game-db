@@ -9,6 +9,9 @@ struct AddItemView: View {
     /// Offers albums while the title is typed, and closes once one is tapped. Gets
     /// what is in the barcode field too.
     var onPickAlbum: ((SuggestedAlbum, String) -> Void)?
+    /// Offers films while the title is typed. Called for a set or show, whose films
+    /// or seasons are picked outside the form, with what the form holds.
+    var onPickBox: ((MovieMatch, MovieSearch, LibraryItem) -> Void)?
     var onAdded: () -> Void
 
     @State private var title: String
@@ -32,17 +35,21 @@ struct AddItemView: View {
     @State private var askingAboutOwned = false
     /// Which field was typed in last. Text that came filled in was already looked up.
     @State private var lastTyped: NameField?
+    /// The film in TMDB that this is.
+    @State private var film: MovieMatch?
     @FocusState private var focus: NameField?
 
-    private enum NameField { case title, artist }
+    private enum NameField { case title, artist, released }
 
     init(
         library: MediaLibrary, title: String = "", artist: String = "", format: String = "", barcode: String = "",
         edition: String = "", region: String = "us",
-        onPickAlbum: ((SuggestedAlbum, String) -> Void)? = nil, onAdded: @escaping () -> Void = {}
+        onPickAlbum: ((SuggestedAlbum, String) -> Void)? = nil,
+        onPickBox: ((MovieMatch, MovieSearch, LibraryItem) -> Void)? = nil, onAdded: @escaping () -> Void = {}
     ) {
         self.library = library
         self.onPickAlbum = onPickAlbum
+        self.onPickBox = onPickBox
         self.onAdded = onAdded
         _title = State(initialValue: title)
         _artist = State(initialValue: artist)
@@ -70,6 +77,10 @@ struct AddItemView: View {
             ].mapValues { $0.trimmingCharacters(in: .whitespaces) })
         }
         if library == .movie {
+            if let film {
+                item.catalog = "tmdb"
+                item.catalogId = film.id
+            }
             item.setDetails([
                 "released": released, "director": director, "disc_region": discRegion,
             ].mapValues { $0.trimmingCharacters(in: .whitespaces) })
@@ -108,6 +119,19 @@ struct AddItemView: View {
                         dismiss()
                     }
                 }
+                if let film {
+                    Section {
+                        MatchRow(match: film, owned: [])
+                        Button("Not this one") {
+                            self.film = nil
+                            lastTyped = .title
+                        }
+                    } footer: {
+                        Text("The other details and the poster arrive a few seconds after you add it.")
+                    }
+                } else if onPickBox != nil, lastTyped != nil {
+                    MovieSuggestionSection(title: title, released: released, onPick: pick)
+                }
                 Section {
                     FormatField(format: $format, library: library)
                     EditionFields(edition: $edition, versions: .constant(nil), library: library)
@@ -119,6 +143,8 @@ struct AddItemView: View {
                     }
                     if library == .movie {
                         TextField("Released, such as 1999", text: $released)
+                            .focused($focus, equals: .released)
+                            .onChange(of: released) { if focus == .released { lastTyped = .released } }
                         TextField("Director", text: $director)
                         DiscRegionPicker(region: $discRegion)
                     }
@@ -178,6 +204,18 @@ struct AddItemView: View {
         }
     }
 
+    private func pick(_ match: MovieMatch, from search: MovieSearch) {
+        guard match.kind == "movie" else {
+            onPickBox?(match, search, draft)
+            dismiss()
+            return
+        }
+        focus = nil
+        film = match
+        title = match.title
+        if released.trimmingCharacters(in: .whitespaces).isEmpty { released = match.year }
+    }
+
     private func save() {
         let item = draft
         do {
@@ -187,6 +225,7 @@ struct AddItemView: View {
             return
         }
         error = nil
+        if item.catalogId != nil { store.syncAfterLookup() }
         addedCount += 1
         lastAdded = item.title
         lastTyped = nil
@@ -198,6 +237,7 @@ struct AddItemView: View {
         label = ""
         catalogNumber = ""
         director = ""
+        film = nil
         notes = ""
         onAdded()
         UINotificationFeedbackGenerator().notificationOccurred(.success)

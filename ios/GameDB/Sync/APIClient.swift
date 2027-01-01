@@ -120,9 +120,9 @@ final class APIClient {
         try await lookup("/v1/suggest/albums", ["q": text], as: AlbumSuggestions.self).albums
     }
 
-    /// Films, sets and shows by barcode or title.
-    func searchMovies(_ text: String) async throws -> MovieSearch {
-        try await lookup("/v1/search/movies", ["q": text])
+    /// Films, sets and shows by barcode or title. Those from about the year come first.
+    func searchMovies(_ text: String, year: String = "") async throws -> MovieSearch {
+        try await lookup("/v1/search/movies", year.isEmpty ? ["q": text] : ["q": text, "year": year])
     }
 
     /// The films of a set or the seasons of a show that `searchMovies` gave.

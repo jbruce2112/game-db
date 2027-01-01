@@ -24,6 +24,8 @@ struct AddMovieView: View {
     @State private var box: MovieBox?
     /// Typed over the suggested one.
     @State private var boxTitle: String?
+    /// Filled in by hand before a set or show was picked in that form.
+    @State private var typedCopy: LibraryItem?
     @State private var opening = false
     @State private var addedCount = 0
     @State private var lastAdded = ""
@@ -71,7 +73,8 @@ struct AddMovieView: View {
             .sheet(isPresented: $enteringByHand) {
                 AddItemView(
                     library: .movie, title: found?.title ?? "", format: format, barcode: barcode,
-                    edition: edition, region: region, onAdded: clear
+                    edition: edition, region: region,
+                    onPickBox: store.tmdbConfigured ? pickFromForm : nil, onAdded: clear
                 )
             }
             .sheet(isPresented: $showScanner) { scanner }
@@ -157,7 +160,7 @@ struct AddMovieView: View {
         } header: {
             Text("What's in the box?")
         } footer: {
-            Text([format.isEmpty ? "Pick a format above first." : "", box.isFilms ? "Search for another film to put it in this box too." : ""]
+            Text([format.isEmpty ? "Pick a format above first." : "", typedCopy == nil ? "" : "What else you typed is saved too.", box.isFilms ? "Search for another film to put it in this box too." : ""]
                 .filter { !$0.isEmpty }.joined(separator: " "))
         }
     }
@@ -242,6 +245,7 @@ struct AddMovieView: View {
     /// it waits for Search.
     private func typed() {
         guard text != lookedUp else { return }
+        if box == nil { typedCopy = nil }
         lookup?.cancel()
         searching = false
         message = nil
@@ -318,6 +322,21 @@ struct AddMovieView: View {
         }
     }
 
+    /// Goes on with a set or show that was picked in the form, where its films or
+    /// seasons can't be.
+    private func pickFromForm(_ match: MovieMatch, from search: MovieSearch, copy: LibraryItem) {
+        clear()
+        format = copy.platform
+        edition = copy.edition ?? ""
+        region = copy.region ?? ""
+        barcode = copy.barcode ?? ""
+        typedCopy = copy
+        text = match.title
+        lookedUp = text
+        found = search
+        pick(match)
+    }
+
     private func putInBox(_ match: MovieMatch) {
         if box?.isFilms == true {
             box?.put(match)
@@ -331,6 +350,7 @@ struct AddMovieView: View {
     private func closeBox() {
         box = nil
         boxTitle = nil
+        typedCopy = nil
     }
 
     private func add(title: String, catalogId: String) {
@@ -339,11 +359,12 @@ struct AddMovieView: View {
             platform: format,
             region: region.isEmpty ? nil : region,
             completeness: "unknown",
-            notes: "",
+            notes: typedCopy?.notes ?? "",
             barcode: barcode.isEmpty ? nil : barcode,
             edition: edition,
             library: .movie
         )
+        item.details = typedCopy?.details
         item.catalog = "tmdb"
         item.catalogId = catalogId
         ownedCopies = store.items.filter { ($0.deletedAt ?? "").isEmpty && item.isSameCopy(as: $0) }
@@ -387,7 +408,7 @@ struct AddMovieView: View {
     }
 }
 
-private struct MatchRow: View {
+struct MatchRow: View {
     var match: MovieMatch
     /// The formats it is on the shelf in.
     var owned: [String]
@@ -421,6 +442,71 @@ private struct MatchRow: View {
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// Films and shows that match the title typed in the form.
+struct MovieSuggestionSection: View {
+    @Environment(LibraryStore.self) private var store
+    var title: String
+    var released: String
+    var onPick: (MovieMatch, MovieSearch) -> Void
+
+    private struct Query: Equatable {
+        var title: String
+        var year: String
+    }
+
+    @State private var found: MovieSearch?
+    @State private var status = "Looking for films…"
+    /// What `found` is for.
+    @State private var loaded: Query?
+
+    private var query: Query {
+        Query(title: title.split(whereSeparator: \.isWhitespace).joined(separator: " "), year: MovieSearch.year(in: released))
+    }
+
+    var body: some View {
+        if query.title.count >= 2, !MovieSearch.isCode(query.title) {
+            Section {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .task(id: query) { await load() }
+                if let found {
+                    ForEach(found.matches) { match in
+                        Button { onPick(match, found) } label: {
+                            MatchRow(match: match, owned: store.shelf(of: .movie).filter(match.isIn).map(\.platform))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private func load() async {
+        let wanted = query
+        // Typed back to what is shown, or scrolled out of sight and back.
+        if wanted == loaded { return showCount() }
+        status = "Looking for films…"
+        do {
+            try await Task.sleep(for: .milliseconds(350))
+            let answer = try await store.api.searchMovies(wanted.title, year: wanted.year)
+            if Task.isCancelled { return }
+            found = answer
+            loaded = wanted
+            showCount()
+        } catch {
+            if Task.isCancelled { return }
+            found = nil
+            loaded = nil
+            status = "No suggestions right now: \(error.localizedDescription)"
+        }
+    }
+
+    private func showCount() {
+        status = found?.matches.isEmpty == false ? "Tap yours to fill in its details and poster" : "No films match so far"
     }
 }
 

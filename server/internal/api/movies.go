@@ -62,11 +62,16 @@ type movieSearchResponse struct {
 }
 
 // searchMovies finds films, sets and shows by the barcode of a disc or by title.
+// year puts those from about then first.
 func (h *Handler) searchMovies(w http.ResponseWriter, r *http.Request) {
 	text := strings.TrimSpace(r.URL.Query().Get("q"))
 	if text == "" {
 		writeErr(w, http.StatusBadRequest, "nothing to search for")
 		return
+	}
+	year, _ := strconv.Atoi(r.URL.Query().Get("year"))
+	if year < 1870 || year > 2100 {
+		year = 0 // unfinished, or not a year
 	}
 	out := movieSearchResponse{Barcode: scannedCode(text), Seasons: []int{}, Matches: []tmdb.Match{}}
 	if h.movies == nil && out.Barcode == "" {
@@ -101,7 +106,7 @@ func (h *Handler) searchMovies(w http.ResponseWriter, r *http.Request) {
 		if out.Barcode != "" {
 			out.Matches, err = h.matchDisc(ctx, disc)
 		} else {
-			out.Matches, err = h.matchText(ctx, disc)
+			out.Matches, err = h.matchText(ctx, disc, year)
 		}
 		if err != nil {
 			if r.Context().Err() != nil {
@@ -195,9 +200,10 @@ func (h *Handler) matchDisc(ctx context.Context, disc barcode.Disc) ([]tmdb.Matc
 
 var lastYear = regexp.MustCompile(`^(.+?)[\s(]+((?:19|20)\d\d)\)?$`)
 
-// matchText searches for what somebody typed, among films, sets and shows.
-func (h *Handler) matchText(ctx context.Context, disc barcode.Disc) ([]tmdb.Match, error) {
-	title, year := disc.Title, 0
+// matchText searches for what somebody typed, among films, sets and shows. year
+// is 0 when it wasn't given apart from the title.
+func (h *Handler) matchText(ctx context.Context, disc barcode.Disc, year int) ([]tmdb.Match, error) {
+	title, given := disc.Title, year > 0
 	type search func() ([]tmdb.Match, error)
 	searches := []search{
 		func() ([]tmdb.Match, error) { return h.movies.Films(ctx, disc.Title, 0) },
@@ -206,6 +212,9 @@ func (h *Handler) matchText(ctx context.Context, disc barcode.Disc) ([]tmdb.Matc
 	}
 	if disc.Show {
 		searches = searches[2:]
+	} else if given {
+		// A well-known name can have more films than one page of results.
+		searches = append(searches, func() ([]tmdb.Match, error) { return h.movies.Films(ctx, title, year) })
 	} else if m := lastYear.FindStringSubmatch(disc.Title); m != nil {
 		// "Dune 1984" is a year, "Wonder Woman 1984" isn't, so both are tried.
 		title = m[1]
@@ -236,6 +245,9 @@ func (h *Handler) matchText(ctx context.Context, disc barcode.Disc) ([]tmdb.Matc
 		return nil, failed
 	}
 	slices.SortStableFunc(all, func(a, b tmdb.Match) int { return cmp.Compare(a.ID, b.ID) }) // answers come in any order
+	if given {
+		return rankMatches(all, title, year), nil
+	}
 	full := rankMatches(slices.Clone(all), disc.Title, 0)
 	if year == 0 || len(full) > 0 && barcode.SameSpelling(full[0].Title, disc.Title) {
 		return full, nil

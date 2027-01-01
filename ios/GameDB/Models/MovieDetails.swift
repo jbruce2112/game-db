@@ -88,6 +88,12 @@ struct MovieSearch: Decodable {
     static func isCode(_ text: String) -> Bool {
         text.count >= 6 && text.allSatisfy { $0.isNumber || $0 == " " || $0 == "-" }
     }
+
+    /// The year that a typed release date starts with, or empty.
+    static func year(in released: String) -> String {
+        let digits = released.trimmingCharacters(in: .whitespaces).prefix { $0.isASCII && $0.isNumber }
+        return digits.count == 4 ? String(digits) : ""
+    }
 }
 
 /// A film, a set of films, or a show in TMDB.
