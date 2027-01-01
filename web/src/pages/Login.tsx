@@ -45,7 +45,7 @@ export default function Login() {
             autoFocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-[#e8eaef] outline-none focus:border-[#e2b14a]"
+            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-[#e8eaef] outline-none focus:border-[#e2b14a]"
           />
         </label>
         {error && <p className="text-sm text-red-400">{error}</p>}

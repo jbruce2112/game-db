@@ -209,4 +209,4 @@ function RegionSelect({
   );
 }
 
-const select = "rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef]";
+const select = "rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef]";

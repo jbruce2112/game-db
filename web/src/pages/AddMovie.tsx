@@ -222,7 +222,7 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
                 type="button"
                 aria-pressed={format === f}
                 onClick={() => setFormat(f)}
-                className={`rounded-lg px-3 py-1.5 ${format === f ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+                className={`rounded-lg px-3 py-1.5 ${format === f ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
               >
                 {f}
               </button>
@@ -432,6 +432,6 @@ function suggestedTitle(box: Box): string {
   return `${box.name}: Seasons ${inARow ? `${picked[0]}–${picked[picked.length - 1]}` : picked.join(", ")}`;
 }
 
-const fieldCls = "rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]";
-const plainButton = "rounded-lg border border-[#2a2e38] px-4 py-2 text-sm text-[#9aa3b2] hover:border-[#e2b14a]";
+const fieldCls = "rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]";
+const plainButton = "rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]";
 const mainButton = "rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40";

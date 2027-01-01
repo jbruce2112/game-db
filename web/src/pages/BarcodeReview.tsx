@@ -329,4 +329,4 @@ const fieldNames: Record<BarcodeSuggestion["kind"], string> = {
 
 const primary = "rounded-lg bg-[#e2b14a] px-3 py-1.5 text-sm font-medium text-[#111] disabled:opacity-40";
 const secondary =
-  "rounded-lg border border-[#2a2e38] px-3 py-1.5 text-sm text-[#9aa3b2] hover:border-[#e2b14a] disabled:opacity-40";
+  "rounded-lg border border-[#6f7789] px-3 py-1.5 text-sm text-[#e8eaef] hover:border-[#e2b14a] disabled:opacity-40";

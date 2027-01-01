@@ -26,13 +26,13 @@ export default function PriceCheck({ igdb, prices }: { igdb: boolean; prices: bo
       <div className="mt-4 flex gap-2 text-sm">
         <button
           onClick={() => setTab("search")}
-          className={`rounded-lg px-3 py-1.5 ${tab === "search" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+          className={`rounded-lg px-3 py-1.5 ${tab === "search" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
         >
           Search
         </button>
         <button
           onClick={() => setTab("barcode")}
-          className={`rounded-lg px-3 py-1.5 ${tab === "barcode" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+          className={`rounded-lg px-3 py-1.5 ${tab === "barcode" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
         >
           Barcode
         </button>
@@ -99,12 +99,12 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Title"
-            className="min-w-48 flex-1 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+            className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
           />
           <select
             value={platformId}
             onChange={(e) => setPlatformId(Number(e.target.value))}
-            className="min-w-44 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+            className="min-w-44 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
             aria-label="Platform"
           >
             <option value={0}>All platforms</option>
@@ -132,13 +132,13 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
             value={manualTitle}
             onChange={(e) => setManualTitle(e.target.value)}
             placeholder="Title"
-            className="min-w-48 flex-1 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+            className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
           />
           <input
             value={manualPlatform}
             onChange={(e) => setManualPlatform(e.target.value)}
             placeholder="Platform"
-            className="min-w-44 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+            className="min-w-44 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
           />
           <button
             disabled={!enabled}
@@ -186,7 +186,7 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
               setPlatformName(name);
               if (enabled) setLookup({ title: picked.name, platform: name });
             }}
-            className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef]"
+            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef]"
           >
             {picked.platforms.map((p) => (
               <option key={p.id} value={p.name}>
@@ -269,13 +269,13 @@ function BarcodeCheck({ enabled }: { enabled: boolean }) {
           onChange={(e) => setQ(e.target.value)}
           placeholder="UPC / EAN"
           inputMode="numeric"
-          className="min-w-48 flex-1 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+          className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
         />
         {canScanBarcode() && (
           <button
             type="button"
             onClick={() => setScanning(true)}
-            className="rounded-lg border border-[#2a2e38] px-4 py-2 text-sm text-[#9aa3b2]"
+            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef]"
           >
             Camera
           </button>
@@ -328,7 +328,7 @@ function BarcodeCheck({ enabled }: { enabled: boolean }) {
                 setPriceLookup({ title: picked.name, platform: name, barcode: result.data.barcode });
               }
             }}
-            className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef]"
+            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef]"
           >
             {picked.platforms.map((p) => (
               <option key={p.id} value={p.name}>

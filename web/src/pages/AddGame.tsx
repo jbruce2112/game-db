@@ -37,19 +37,19 @@ export default function AddGame({ igdb }: { igdb: boolean }) {
             <button
               disabled={!igdb}
               onClick={() => setTab("search")}
-              className={`rounded-lg px-3 py-1.5 ${tab === "search" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+              className={`rounded-lg px-3 py-1.5 ${tab === "search" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
             >
               Search
             </button>
             <button
               onClick={() => setTab("barcode")}
-              className={`rounded-lg px-3 py-1.5 ${tab === "barcode" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+              className={`rounded-lg px-3 py-1.5 ${tab === "barcode" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
             >
               Barcode
             </button>
             <button
               onClick={() => setTab("manual")}
-              className={`rounded-lg px-3 py-1.5 ${tab === "manual" ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+              className={`rounded-lg px-3 py-1.5 ${tab === "manual" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
             >
               Manual
             </button>
@@ -159,12 +159,12 @@ function SearchAdd({ onAdded }: { onAdded: (name: string) => void }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Title"
-          className="min-w-48 flex-1 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+          className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
         />
         <select
           value={platformId}
           onChange={(e) => setPlatformId(Number(e.target.value))}
-          className="min-w-44 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+          className="min-w-44 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
           aria-label="Platform"
         >
           <option value={0}>All platforms</option>
@@ -299,13 +299,13 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
           onChange={(e) => setQ(e.target.value)}
           placeholder="UPC / EAN"
           inputMode="numeric"
-          className="min-w-48 flex-1 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+          className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
         />
         {canScanBarcode() && (
           <button
             type="button"
             onClick={() => setScanning(true)}
-            className="rounded-lg border border-[#2a2e38] px-4 py-2 text-sm text-[#9aa3b2]"
+            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef]"
           >
             Camera
           </button>
@@ -483,7 +483,7 @@ function ConfirmIGDB({
         <EditionInput
           value={edition}
           onChange={setChosen}
-          className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
         />
       </label>
       <VersionPicker versions={versions.data?.versions ?? []} edition={edition} onPick={(v) => setChosen(v.edition)} />
@@ -495,7 +495,7 @@ function ConfirmIGDB({
           <select
             value={platformId}
             onChange={(e) => setPlatformId(Number(e.target.value))}
-            className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
           >
             {game.platforms.map((p) => (
               <option key={p.id} value={p.id}>
@@ -511,7 +511,7 @@ function ConfirmIGDB({
           <select
             value={region}
             onChange={(e) => setRegion(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
           >
             <option value="">—</option>
             {(["us", "eu", "jp", "au", "other"] as Region[]).map((r) => (
@@ -527,7 +527,7 @@ function ConfirmIGDB({
             required
             value={completeness}
             onChange={(e) => setCompleteness(e.target.value as Completeness)}
-            className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
           >
             <option value="" disabled>
               Select…
@@ -545,7 +545,7 @@ function ConfirmIGDB({
             value={code}
             onChange={(e) => setCode(e.target.value)}
             inputMode="numeric"
-            className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#0e0f12] px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#0e0f12] px-3 py-2 text-sm"
           />
         </label>
       )}
@@ -559,7 +559,7 @@ function ConfirmIGDB({
         >
           {addLabel}
         </button>
-        <button type="button" onClick={onCancel} className="rounded-lg border border-[#2a2e38] px-4 py-2 text-sm text-[#9aa3b2]">
+        <button type="button" onClick={onCancel} className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef]">
           {cancelLabel}
         </button>
       </div>
@@ -632,7 +632,7 @@ function ManualAdd({
           required
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
         />
       </label>
       <label className="block text-sm text-[#9aa3b2]">
@@ -641,7 +641,7 @@ function ManualAdd({
           required
           value={platform}
           onChange={(e) => setPlatform(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
         />
       </label>
       <label className="block text-sm text-[#9aa3b2]">
@@ -649,7 +649,7 @@ function ManualAdd({
         <EditionInput
           value={edition}
           onChange={setEdition}
-          className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
         />
       </label>
       <label className="block text-sm text-[#9aa3b2]">
@@ -657,7 +657,7 @@ function ManualAdd({
         <select
           value={region}
           onChange={(e) => setRegion(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
         >
           <option value="">—</option>
           {(["us", "eu", "jp", "au", "other"] as Region[]).map((r) => (
@@ -673,7 +673,7 @@ function ManualAdd({
           required
           value={completeness}
           onChange={(e) => setCompleteness(e.target.value as Completeness)}
-          className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
         >
           <option value="" disabled>
             Select…
@@ -689,7 +689,7 @@ function ManualAdd({
           value={barcode}
           onChange={(e) => setBarcode(e.target.value)}
           inputMode="numeric"
-          className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
         />
       </label>
       <label className="block text-sm text-[#9aa3b2]">
@@ -698,7 +698,7 @@ function ManualAdd({
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={3}
-          className="mt-1 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
         />
       </label>
       {add.error && <p className="text-sm text-red-400">Not added: {add.error.message}</p>}
@@ -713,7 +713,7 @@ function ManualAdd({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-[#2a2e38] px-4 py-2 text-sm text-[#9aa3b2]"
+            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef]"
           >
             Cancel
           </button>
