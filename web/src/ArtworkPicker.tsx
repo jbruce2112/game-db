@@ -58,7 +58,7 @@ export function ArtworkPicker({ item, onClose }: { item: LibraryItem; onClose: (
               value={text}
               onChange={(e) => setText(e.target.value)}
               aria-label="Search artwork by title"
-              className="w-full min-w-0 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef] outline-none focus:border-[#e2b14a]"
+              className="w-full min-w-0 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm text-[#e8eaef] outline-none focus:border-[#e2b14a]"
             />
             <button type="submit" className={buttonCls}>
               Search
@@ -154,4 +154,4 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 const buttonCls =
-  "shrink-0 rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2] hover:text-[#e2b14a] disabled:opacity-50";
+  "shrink-0 rounded-lg border border-[#6f7789] px-3 py-2 text-sm text-[#e8eaef] hover:text-[#e2b14a] disabled:opacity-50";

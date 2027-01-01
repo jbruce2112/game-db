@@ -55,6 +55,8 @@ const discRegions: Record<string, string> = {
   free: "Region free",
 };
 
+export const discRegionName = (code: string) => discRegions[code] ?? code;
+
 /** Which players a disc works in. */
 export function DiscRegionSelect({ value, onChange, className }: { value: string; onChange: (value: string) => void; className: string }) {
   return (

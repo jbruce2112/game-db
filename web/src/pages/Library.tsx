@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import { CoverImage } from "../CoverImage";
+import { MoreMenu, menuItem } from "../MoreMenu";
 import { TMDBCredit } from "../FilmList";
 import { api, formatAdded, formatUSD, valueCents } from "../api";
 import { useCoverArt } from "../coverArt";
@@ -27,6 +28,7 @@ export default function Library({
   const [sort, setSort] = useState(() => loadSort(info.kind));
   const [view, setView] = useState<"grid" | "list">("grid");
   const [coverArt, setCoverArt] = useCoverArt();
+  const importFile = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
   const nav = useNavigate();
@@ -115,86 +117,74 @@ export default function Library({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link
-            to={pagePath(info, "stats")}
-            className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
-          >
+          <Link to={pagePath(info, "add")} className="rounded-lg bg-[#e2b14a] px-3 py-2 text-sm font-medium text-[#111]">
+            Add {info.item}
+          </Link>
+          <Link to={pagePath(info, "stats")} className="rounded-lg border border-[#6f7789] px-3 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]">
             Stats
           </Link>
           {isGames && (
-            <>
-              <Link
-                to="/price-check"
-                className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
-              >
-                Price check
-              </Link>
-              <Link
-                to="/barcode-review"
-                className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
-              >
-                Barcode fixes
-              </Link>
-              {unset > 0 && (
-                <Link
-                  to="/missing-regions"
-                  className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
-                >
-                  Missing regions ({unset})
-                </Link>
-              )}
-            </>
+            <Link to="/price-check" className="rounded-lg border border-[#6f7789] px-3 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]">
+              Price check
+            </Link>
           )}
-          <button
-            onClick={() => api.exportCSV({ kind: info.kind, q, platform, region, sort })}
-            disabled={items.length === 0}
-            className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2] disabled:opacity-40"
-          >
-            Export CSV
-          </button>
-          <label className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2] disabled:opacity-40 cursor-pointer">
-            {importing ? "Importing…" : "Import CSV"}
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              className="hidden"
-              disabled={importing}
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file) return;
-                if (
-                  !confirm(
-                    `Import replaces all your ${info.items} with this CSV. Your other libraries stay as they are. This cannot be undone. Continue?`,
-                  )
-                ) {
-                  return;
-                }
-                setImportError("");
-                setImporting(true);
-                try {
-                  await api.importCSV(info.kind, file);
-                  await qc.invalidateQueries({ queryKey: ["library"] });
-                } catch (err) {
-                  setImportError(err instanceof Error ? err.message : "Import failed");
-                } finally {
-                  setImporting(false);
-                }
-              }}
-            />
-          </label>
-          <Link
-            to={pagePath(info, "add")}
-            className="rounded-lg bg-[#e2b14a] px-3 py-2 text-sm font-medium text-[#111]"
-          >
-            Add {info.item}
-          </Link>
-          <button
-            onClick={logout}
-            className="rounded-lg border border-[#2a2e38] px-3 py-2 text-sm text-[#9aa3b2]"
-          >
-            Sign out
-          </button>
+          <MoreMenu>
+            {isGames && (
+              <>
+                <Link to="/barcode-review" className={menuItem}>
+                  Barcode fixes
+                </Link>
+                {unset > 0 && (
+                  <Link to="/missing-regions" className={menuItem}>
+                    Missing regions ({unset})
+                  </Link>
+                )}
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => api.exportCSV({ kind: info.kind, q, platform, region, sort })}
+              disabled={items.length === 0}
+              className={menuItem}
+            >
+              Export CSV
+            </button>
+            <button type="button" onClick={() => importFile.current?.click()} disabled={importing} className={menuItem}>
+              Import CSV…
+            </button>
+            <button type="button" onClick={logout} className={menuItem}>
+              Sign out
+            </button>
+          </MoreMenu>
+          {/* Outside the menu, which closes while a file is being picked. */}
+          <input
+            ref={importFile}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              if (
+                !confirm(
+                  `Import replaces all your ${info.items} with this CSV. Your other libraries stay as they are. This cannot be undone. Continue?`,
+                )
+              ) {
+                return;
+              }
+              setImportError("");
+              setImporting(true);
+              try {
+                await api.importCSV(info.kind, file);
+                await qc.invalidateQueries({ queryKey: ["library"] });
+              } catch (err) {
+                setImportError(err instanceof Error ? err.message : "Import failed");
+              } finally {
+                setImporting(false);
+              }
+            }}
+          />
         </div>
       </header>
 
@@ -215,7 +205,7 @@ export default function Library({
               placeholder={info.kind === "music" ? "Search albums, artists and songs" : info.kind === "movie" ? "Search titles and directors" : "Search titles"}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className="min-w-48 flex-1 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+              className="min-w-48 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
             />
             <select
               value={sort}
@@ -224,7 +214,7 @@ export default function Library({
                 setSort(next);
                 saveSort(info.kind, next);
               }}
-              className="rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+              className="rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
             >
               {info.kind === "music" && <option value="artist">Artist</option>}
               <option value="title">Title</option>
@@ -235,7 +225,7 @@ export default function Library({
                 aria-label="Region"
                 value={region}
                 onChange={(e) => setParams(e.target.value ? { region: e.target.value } : {}, { replace: true })}
-                className="rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm"
+                className="rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
               >
                 <option value="">All regions</option>
                 {[...Object.keys(regionNames), "unset"]
@@ -247,7 +237,7 @@ export default function Library({
                   ))}
               </select>
             )}
-            <div className="flex overflow-hidden rounded-lg border border-[#2a2e38] text-sm">
+            <div className="flex overflow-hidden rounded-lg border border-[#6f7789] text-sm">
               <button
                 type="button"
                 className={`px-3 py-2 ${view === "grid" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
@@ -264,7 +254,7 @@ export default function Library({
               </button>
             </div>
             {isGames && (
-              <div className="flex overflow-hidden rounded-lg border border-[#2a2e38] text-sm">
+              <div className="flex overflow-hidden rounded-lg border border-[#6f7789] text-sm">
                 <button
                   type="button"
                   className={`px-3 py-2 ${coverArt === "poster" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
@@ -289,6 +279,7 @@ export default function Library({
 
           {lib.isLoading && <p className="mt-10 text-[#9aa3b2]">Loading…</p>}
           {lib.isError && <p className="mt-10 text-red-400">Could not load library.</p>}
+          {importing && <p className="mt-4 text-[#9aa3b2]">Importing…</p>}
           {importError && <p className="mt-4 text-red-400">{importError}</p>}
 
           {!lib.isLoading && allItems.length === 0 && (
@@ -358,7 +349,7 @@ export default function Library({
 /** Tabs for the libraries. Each is a page of its own, so Back and bookmarks work. */
 function LibrarySwitcher() {
   return (
-    <nav aria-label="Libraries" className="mt-3 inline-flex overflow-hidden rounded-lg border border-[#2a2e38] text-sm">
+    <nav aria-label="Libraries" className="mt-3 inline-flex overflow-hidden rounded-lg border border-[#6f7789] text-sm">
       {libraryList.map((l) => (
         <NavLink
           key={l.kind}

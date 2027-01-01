@@ -141,9 +141,9 @@ The server looks the code up in a product catalog (upcitemdb, then Open Products
 
 Movie barcodes share the free catalog's 100 lookups a day with games. When they are used up, type the title; the barcode is still saved.
 
-**Barcode fixes** on the web library page does this for games you already have. Press Start and the server looks up about 80 barcodes a day (the free catalog's limit, with some left for scanning), then suggests editions and regions for you to approve and flags barcodes that seem to belong to another game. It also suggests a better title for games saved under a shop's name for them, and one spelling for platforms that are spelled two ways. Nothing changes until you approve it.
+**Barcode fixes**, under More on the web library page, does this for games you already have. Press Start and the server looks up about 80 barcodes a day (the free catalog's limit, with some left for scanning), then suggests editions and regions for you to approve and flags barcodes that seem to belong to another game. It also suggests a better title for games saved under a shop's name for them, and one spelling for platforms that are spelled two ways. Nothing changes until you approve it.
 
-**Missing regions** lists the games that have no region. It guesses one from the barcode's number where it can, and you can set the rest by hand, many at once. On the web it is a button on the library page while any are missing; on the iPhone it is under Stats, in the Region section. Tapping a region in the statistics shows its games.
+**Missing regions** lists the games that have no region. It guesses one from the barcode's number where it can, and you can set the rest by hand, many at once. On the web it is under More while any are missing; on the iPhone it is under Stats, in the Region section. Tapping a region in the statistics shows its games.
 
 ## Games, music and movies
 

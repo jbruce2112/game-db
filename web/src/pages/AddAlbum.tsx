@@ -142,7 +142,7 @@ export default function AddAlbum() {
           }}
           aria-label="Barcode, catalog number, or artist and album"
           placeholder="Barcode, catalog number, or artist and album"
-          className="min-w-60 flex-1 rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+          className="min-w-60 flex-1 rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
         />
         {canScanBarcode() && (
           <button type="button" onClick={() => setScanning(true)} className={plainButton}>
@@ -163,7 +163,7 @@ export default function AddAlbum() {
               setFormat(f);
               if (query && !found?.barcode) lookUp(query.text, f, query.album);
             }}
-            className={`rounded-lg px-3 py-1.5 ${format === f ? "bg-[#e2b14a] text-[#111]" : "border border-[#2a2e38] text-[#9aa3b2]"}`}
+            className={`rounded-lg px-3 py-1.5 ${format === f ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
           >
             {f || "Any format"}
           </button>
@@ -235,7 +235,7 @@ export default function AddAlbum() {
               onChange={(e) => setNarrow(e.target.value)}
               aria-label="Narrow down the pressings"
               placeholder="Narrow down: catalog number on the sleeve, year, country, label"
-              className="mt-2 w-full rounded-lg border border-[#2a2e38] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
+              className="mt-2 w-full rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]"
             />
           )}
           {!shown?.length && <p className="mt-3 text-sm text-[#9aa3b2]">No pressing matches that.</p>}
@@ -317,4 +317,4 @@ function ReleaseCover({ release }: { release: AlbumRelease }) {
   );
 }
 
-const plainButton = "rounded-lg border border-[#2a2e38] px-4 py-2 text-sm text-[#9aa3b2] hover:border-[#e2b14a]";
+const plainButton = "rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]";
