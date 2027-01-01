@@ -31,9 +31,12 @@ export function MoreMenu({ children }: { children: ReactNode }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="rounded-lg border border-[#6f7789] px-3 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]"
+        className="flex items-center gap-1.5 rounded-lg border border-[#6f7789] py-2 pr-2.5 pl-3 text-sm text-[#e8eaef] hover:border-[#e2b14a]"
       >
-        More <span aria-hidden>▾</span>
+        More
+        <svg viewBox="0 0 16 16" aria-hidden className="size-4 fill-none stroke-[#9aa3b2] stroke-[1.75]" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
       </button>
       {open && (
         <div

@@ -117,7 +117,7 @@ export default function Library({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to={pagePath(info, "add")} className="rounded-lg bg-[#e2b14a] px-3 py-2 text-sm font-medium text-[#111]">
+          <Link to={pagePath(info, "add")} className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-3 py-2 text-sm font-medium text-[#111]">
             Add {info.item}
           </Link>
           <Link to={pagePath(info, "stats")} className="rounded-lg border border-[#6f7789] px-3 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]">
@@ -240,14 +240,14 @@ export default function Library({
             <div className="flex overflow-hidden rounded-lg border border-[#6f7789] text-sm">
               <button
                 type="button"
-                className={`px-3 py-2 ${view === "grid" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
+                className={`px-3 py-2 ${view === "grid" ? "bg-[#2a2e38] text-[#e2b14a]" : "text-[#9aa3b2] hover:text-[#e8eaef]"}`}
                 onClick={() => setView("grid")}
               >
                 Grid
               </button>
               <button
                 type="button"
-                className={`px-3 py-2 ${view === "list" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
+                className={`px-3 py-2 ${view === "list" ? "bg-[#2a2e38] text-[#e2b14a]" : "text-[#9aa3b2] hover:text-[#e8eaef]"}`}
                 onClick={() => setView("list")}
               >
                 List
@@ -257,14 +257,14 @@ export default function Library({
               <div className="flex overflow-hidden rounded-lg border border-[#6f7789] text-sm">
                 <button
                   type="button"
-                  className={`px-3 py-2 ${coverArt === "poster" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
+                  className={`px-3 py-2 ${coverArt === "poster" ? "bg-[#2a2e38] text-[#e2b14a]" : "text-[#9aa3b2] hover:text-[#e8eaef]"}`}
                   onClick={() => setCoverArt("poster")}
                 >
                   Posters
                 </button>
                 <button
                   type="button"
-                  className={`px-3 py-2 ${coverArt === "box" ? "bg-[#16181f] text-[#e2b14a]" : "text-[#9aa3b2]"}`}
+                  className={`px-3 py-2 ${coverArt === "box" ? "bg-[#2a2e38] text-[#e2b14a]" : "text-[#9aa3b2] hover:text-[#e8eaef]"}`}
                   onClick={() => {
                     setCoverArt("box");
                     void qc.invalidateQueries({ queryKey: ["library"] });

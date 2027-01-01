@@ -222,7 +222,7 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
                 type="button"
                 aria-pressed={format === f}
                 onClick={() => setFormat(f)}
-                className={`rounded-lg px-3 py-1.5 ${format === f ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
+                className={`rounded-lg border px-3 py-2 ${format === f ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
               >
                 {f}
               </button>
@@ -230,9 +230,9 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
           </div>
           <label className="flex items-center gap-2 text-[#9aa3b2]">
             Edition
-            <EditionInput value={edition} onChange={setEdition} suggestions={lib.editions} className={`w-44 ${fieldCls} py-1.5`} />
+            <EditionInput value={edition} onChange={setEdition} suggestions={lib.editions} className={`w-44 ${fieldCls}`} />
           </label>
-          <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region" className={`${fieldCls} py-1.5`}>
+          <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region" className={`${fieldCls}`}>
             <option value="">No region</option>
             {(Object.keys(regionNames) as Region[]).map((r) => (
               <option key={r} value={r}>
@@ -434,4 +434,4 @@ function suggestedTitle(box: Box): string {
 
 const fieldCls = "rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm outline-none focus:border-[#e2b14a]";
 const plainButton = "rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]";
-const mainButton = "rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40";
+const mainButton = "rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40";

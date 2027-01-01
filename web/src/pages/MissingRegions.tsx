@@ -97,7 +97,7 @@ export default function MissingRegions() {
               type="button"
               disabled={saving || ready.length === 0}
               onClick={save}
-              className="rounded-lg bg-[#e2b14a] px-3 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+              className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-3 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
             >
               {saving ? "Saving…" : `Save ${ready.length} ${ready.length === 1 ? "region" : "regions"}`}
             </button>

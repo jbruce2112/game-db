@@ -229,7 +229,7 @@ export function ItemForm({
       {add.error && <p className="text-sm text-red-400">Not added: {add.error.message}</p>}
       <button
         disabled={add.isPending}
-        className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+        className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
       >
         Add to library
       </button>

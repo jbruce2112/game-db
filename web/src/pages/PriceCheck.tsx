@@ -26,13 +26,13 @@ export default function PriceCheck({ igdb, prices }: { igdb: boolean; prices: bo
       <div className="mt-4 flex gap-2 text-sm">
         <button
           onClick={() => setTab("search")}
-          className={`rounded-lg px-3 py-1.5 ${tab === "search" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
+          className={`rounded-lg border px-3 py-2 ${tab === "search" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
         >
           Search
         </button>
         <button
           onClick={() => setTab("barcode")}
-          className={`rounded-lg px-3 py-1.5 ${tab === "barcode" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
+          className={`rounded-lg border px-3 py-2 ${tab === "barcode" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
         >
           Barcode
         </button>
@@ -114,7 +114,7 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
               </option>
             ))}
           </select>
-          <button className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111]">
+          <button className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]">
             Search
           </button>
         </form>
@@ -142,7 +142,7 @@ function SearchCheck({ igdb, enabled }: { igdb: boolean; enabled: boolean }) {
           />
           <button
             disabled={!enabled}
-            className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+            className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
           >
             Check prices
           </button>
@@ -275,13 +275,13 @@ function BarcodeCheck({ enabled }: { enabled: boolean }) {
           <button
             type="button"
             onClick={() => setScanning(true)}
-            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef]"
+            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]"
           >
             Camera
           </button>
         )}
-        <button className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111]">
-          Lookup
+        <button className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]">
+          Look up
         </button>
       </form>
       {scanning && (
