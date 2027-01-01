@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 import { DiscRegionSelect } from "../FilmList";
 import type { LibraryInfo } from "../libraries";
 import AlbumSuggestions from "../AlbumSuggestions";
-import type { LibraryItem, Region, SuggestedAlbum } from "../types";
+import MovieSuggestions from "../MovieSuggestions";
+import type { LibraryItem, MovieMatch, MovieSearch, Region, SuggestedAlbum } from "../types";
 import { EditionInput, addCopy, regionNames } from "../versions";
 
 /** Says what was added last, with a link to it. */
@@ -26,17 +27,30 @@ export function AddedNote({ added, hint }: { added: LibraryItem[]; hint: string 
   );
 }
 
+/** What the form holds about a copy when a set or show is picked in it. */
+export type MovieCopy = {
+  format: string;
+  edition: string;
+  region: string;
+  barcode: string;
+  notes: string;
+  details: { released: string; director: string; disc_region: string };
+};
+
 /** Everything about an album or movie, typed in by hand. */
 export function ItemForm({
   lib,
   initial,
   onPickAlbum,
+  onPickBox,
   onAdded,
 }: {
   lib: LibraryInfo;
   initial?: { title?: string; artist?: string; format?: string; barcode?: string; edition?: string; region?: string };
   /** Offers albums while the title is typed. Gets what is in the barcode field too. */
   onPickAlbum?: (album: SuggestedAlbum, barcode: string) => void;
+  /** Offers films while the title is typed. Called for a set or show, whose films or seasons are picked outside the form. */
+  onPickBox?: (match: MovieMatch, search: MovieSearch, copy: MovieCopy) => void;
   onAdded: (item: LibraryItem) => void;
 }) {
   const isMusic = lib.kind === "music";
@@ -53,10 +67,24 @@ export function ItemForm({
   const [discRegion, setDiscRegion] = useState("");
   const [barcode, setBarcode] = useState(initial?.barcode ?? "");
   // Text that came filled in was already looked up.
-  const [typed, setTyped] = useState<"" | "title" | "artist">("");
+  const [typed, setTyped] = useState<"" | "title" | "artist" | "released">("");
+  // The film in TMDB that this is.
+  const [film, setFilm] = useState<MovieMatch | null>(null);
   const [notes, setNotes] = useState("");
   const formatList = useId();
   const qc = useQueryClient();
+
+  const movieDetails = { released: released.trim(), director: director.trim(), disc_region: discRegion };
+
+  function pickMovie(match: MovieMatch, search: MovieSearch) {
+    if (match.kind !== "movie") {
+      onPickBox?.(match, search, { format, edition, region, barcode, notes, details: movieDetails });
+      return;
+    }
+    setFilm(match);
+    setTitle(match.title);
+    if (!released.trim()) setReleased(match.released.slice(0, 4));
+  }
 
   const add = useMutation({
     mutationFn: () =>
@@ -70,7 +98,8 @@ export function ItemForm({
         barcode: barcode || undefined,
         details: isMusic
           ? { artist: artist.trim(), released: released.trim(), label: label.trim(), catalog_number: catalogNumber.trim() }
-          : { released: released.trim(), director: director.trim(), disc_region: discRegion },
+          : movieDetails,
+        ...(film && { catalog: "tmdb", catalog_id: film.id }),
       }),
     onSuccess: async (item) => {
       onAdded(item);
@@ -84,6 +113,7 @@ export function ItemForm({
       setBarcode("");
       setNotes("");
       setDirector("");
+      setFilm(null);
       await qc.invalidateQueries({ queryKey: ["library"] });
     },
   });
@@ -111,6 +141,19 @@ export function ItemForm({
           text={typed === "artist" ? `${title} ${artist}` : `${artist} ${title}`}
           onPick={(album) => onPickAlbum(album, barcode)}
         />
+      )}
+      {onPickBox && typed && !film && <MovieSuggestions title={title} released={released} onPick={pickMovie} />}
+      {film && (
+        <div className="flex items-center gap-3 rounded-xl border border-[#e2b14a] px-3 py-2 text-sm">
+          {film.poster_url && <img src={film.poster_url} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />}
+          <p className="min-w-0 flex-1" role="status">
+            {[film.title, film.released.slice(0, 4)].filter(Boolean).join(" · ")}
+            <span className="block text-xs text-[#9aa3b2]">The other details and the poster arrive a few seconds after you add it.</span>
+          </p>
+          <button type="button" onClick={() => (setFilm(null), setTyped("title"))} className="shrink-0 text-xs text-[#e2b14a] hover:underline">
+            Not this one
+          </button>
+        </div>
       )}
       <label className={labelCls}>
         {lib.format}
@@ -152,7 +195,7 @@ export function ItemForm({
         <div className="grid gap-3 sm:grid-cols-3">
           <label className={labelCls}>
             Released
-            <input value={released} onChange={(e) => setReleased(e.target.value)} placeholder="1999" className={inputCls} />
+            <input value={released} onChange={(e) => (setReleased(e.target.value), setTyped("released"))} placeholder="1999" className={inputCls} />
           </label>
           <label className={labelCls}>
             Director

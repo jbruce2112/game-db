@@ -6,8 +6,9 @@ import BarcodeScanner, { canScanBarcode } from "../BarcodeScanner";
 import { TMDBCredit } from "../FilmList";
 import { libraries } from "../libraries";
 import { EditionInput, addCopy, ownedLabel, regionNames } from "../versions";
-import type { LibraryItem, MovieMatch, MoviePart, Region } from "../types";
-import { AddedNote, ItemForm } from "./AddItem";
+import { isCode } from "../MovieSuggestions";
+import type { LibraryItem, MovieMatch, MoviePart, MovieSearch, Region } from "../types";
+import { AddedNote, ItemForm, type MovieCopy } from "./AddItem";
 
 const lib = libraries.movie;
 const pause = 350;
@@ -23,9 +24,6 @@ type Box = {
   title?: string;
 };
 
-/** A barcode uses up one of the day's lookups, so it is only searched for on request. */
-const isCode = (text: string) => /^[\d\s-]{6,}$/.test(text.trim());
-
 /**
  * Adds movies one after another: scan a barcode or type a title, pick the film,
  * and the field is ready for the next. The server gets the details and cover after that.
@@ -40,6 +38,8 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
   // The barcode that was looked up, also when the film is then searched for by name.
   const [barcode, setBarcode] = useState("");
   const [box, setBox] = useState<Box | null>(null);
+  // Typed in the form before a set or show was picked there.
+  const [typedCopy, setTypedCopy] = useState<Pick<MovieCopy, "notes" | "details"> | null>(null);
   const [byHand, setByHand] = useState(false);
   const [scanning, setScanning] = useState(false);
   // The camera opens again after each movie that was found with it.
@@ -84,6 +84,7 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
     setBarcode("");
     setEdition("");
     setBox(null);
+    setTypedCopy(null);
     setByHand(false);
     // Owned copies in kept answers are out of date now.
     qc.removeQueries({ queryKey: ["movies"] });
@@ -102,14 +103,15 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
         barcode: barcode || undefined,
         catalog: "tmdb",
         catalog_id: id,
+        ...typedCopy,
       }),
     onSuccess: noteAdded,
   });
 
   const open = useMutation({
-    mutationFn: (m: MovieMatch) => api.movieParts(m.id),
-    onSuccess: (p, m) => {
-      const wanted = m.kind === "tv" && !found?.all_seasons ? (found?.seasons ?? []) : p.parts.map((x) => x.number).filter((n) => m.kind === "set" || n > 0);
+    mutationFn: ({ m }: { m: MovieMatch; from?: MovieSearch }) => api.movieParts(m.id),
+    onSuccess: (p, { m, from }) => {
+      const wanted = m.kind === "tv" && !from?.all_seasons ? (from?.seasons ?? []) : p.parts.map((x) => x.number).filter((n) => m.kind === "set" || n > 0);
       setBox({ prefix: p.prefix, name: p.title, parts: p.parts, picked: wanted.filter((n) => p.parts.some((x) => x.number === n)) });
     },
   });
@@ -136,7 +138,22 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
   function pick(m: MovieMatch) {
     if (m.kind === "movie" && fillingBox) putInBox(m);
     else if (m.kind === "movie") add.mutate({ title: m.title, id: m.id });
-    else open.mutate(m);
+    else open.mutate({ m, from: found });
+  }
+
+  /** Goes on with a set or show that was picked in the form, where its films or seasons can't be. */
+  function pickFromForm(m: MovieMatch, from: MovieSearch, copy: MovieCopy) {
+    add.reset();
+    setFormat(copy.format.trim());
+    setEdition(copy.edition);
+    setRegion(copy.region);
+    setBarcode(copy.barcode.replace(/\D/g, ""));
+    setTypedCopy({ notes: copy.notes, details: copy.details });
+    setBox(null);
+    setText(m.title);
+    setQuery(m.title);
+    setByHand(false);
+    open.mutate({ m, from });
   }
 
   function putInBox(m: MovieMatch) {
@@ -174,6 +191,7 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
           onChange={(e) => {
             setText(e.target.value);
             setByHand(false);
+            if (!box) setTypedCopy(null);
             if (!e.target.value.trim()) setQuery("");
           }}
           aria-label="Barcode, film, or TV show"
@@ -321,10 +339,11 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
             >
               Add to library
             </button>
-            <button type="button" onClick={() => setBox(null)} className={plainButton}>
+            <button type="button" onClick={() => (setBox(null), setTypedCopy(null))} className={plainButton}>
               Cancel
             </button>
             {!format && <span className="text-sm text-[#9aa3b2]">Pick a format above first.</span>}
+            {typedCopy && <span className="text-sm text-[#9aa3b2]">What else you typed is saved too.</span>}
             {box.prefix === "movie/" && <span className="text-sm text-[#9aa3b2]">Search for another film to put it in this box too.</span>}
           </div>
         </section>
@@ -372,6 +391,7 @@ export default function AddMovie({ tmdb }: { tmdb: boolean }) {
           key={listing?.barcode ?? ""}
           lib={lib}
           initial={{ title: listing?.title, format: listing?.format || format, barcode, edition: listing?.edition || edition, region }}
+          onPickBox={tmdb ? pickFromForm : undefined}
           onAdded={noteAdded}
         />
       )}

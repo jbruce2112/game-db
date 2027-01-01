@@ -149,7 +149,7 @@ Movie barcodes share the free catalog's 100 lookups a day with games. When they 
 
 The switcher at the top of the library changes between Games, Music and Movies. Each has its own shelf, statistics, and CSV export and import. On the iPhone, CSV files are under Settings, and Search looks through all three.
 
-Albums and movies can also be typed in by hand: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Open one after adding it to upload a picture or enter a price (under Edit on the iPhone).
+Albums and movies can also be typed in by hand: title, format (CD, Vinyl, Blu-ray…), edition, region, barcode, and notes. Matches are suggested while you type the title; for a movie, entering the year puts films from then first, and picking one adds its details and poster. Open one after adding it to upload a picture or enter a price (under Edit on the iPhone).
 
 Update the server before the iPhone app. Until then the app hides Music and Movies.
 

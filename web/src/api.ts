@@ -110,8 +110,9 @@ export const api = {
     req<AlbumSearch>(`/v1/search/albums?${new URLSearchParams({ album, format })}`),
   suggestAlbums: (q: string, signal: AbortSignal) =>
     req<{ albums: SuggestedAlbum[] }>(`/v1/suggest/albums?${new URLSearchParams({ q })}`, { signal }),
-  /** Films, sets and shows by the barcode of a disc or by title. */
-  searchMovies: (q: string, signal?: AbortSignal) => req<MovieSearch>(`/v1/search/movies?${new URLSearchParams({ q })}`, { signal }),
+  /** Films, sets and shows by the barcode of a disc or by title. Those from about the year come first. */
+  searchMovies: (q: string, signal?: AbortSignal, year = "") =>
+    req<MovieSearch>(`/v1/search/movies?${new URLSearchParams(year ? { q, year } : { q })}`, { signal }),
   /** The films of a set or the seasons of a show that searchMovies gave. */
   movieParts: (id: string) => req<MovieParts>(`/v1/movies/parts?${new URLSearchParams({ id })}`),
   versions: (igdbId: number, platform?: number) =>

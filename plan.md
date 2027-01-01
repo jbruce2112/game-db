@@ -151,6 +151,7 @@ A movie is added by the barcode of its disc or by title, from TMDB (free key, `T
 - The picture is the shop's one for the barcode when it has the shape of the case and is large enough, else the first film's poster. Any poster or shop picture can be picked instead.
 - Films and posters are fetched again after 150 days. If that fails, the old ones stay and it is tried again later; a failed request never removes data. TMDB's terms are reported to limit stored data to six months, so the CSV export leaves films out.
 - Typing searches as you go. A barcode is only looked up on request, because games, movies, and "Barcode fixes" share UPCitemdb's 100 lookups a day.
+- "Enter by hand" offers the same films while the title is typed, and the search takes its year as `year` to put those films first. Picking a film links the copy to it and leaves the rest of the form as typed; a set or show goes on to the list of its films or seasons, with what was typed kept.
 - With TMDB down or no key, a barcode still gives the name, format, and edition to add the movie by hand.
 - Two copies are the same when they have the same `catalog_id`, format, edition, and region, so both films called Dune can be added.
 - The iPhone looks movies up through the server like albums. Without a server that has `movie_search`, movies are typed in.
@@ -233,7 +234,7 @@ All JSON, prefix `/v1`. OpenAPI file at repo root is the contract (`openapi.yaml
 | GET | `/v1/search/games?q=&platform=` | Proxied IGDB search |
 | GET | `/v1/games/{igdb_id}/versions?platform=` | Editions IGDB lists for a game, and the copies already owned |
 | GET | `/v1/search/albums?q=&format=` | Pressings of an album by barcode, catalog number, or artist and title |
-| GET | `/v1/search/movies?q=` | Films, sets, and TV shows by a disc's barcode or by title |
+| GET | `/v1/search/movies?q=&year=` | Films, sets, and TV shows by a disc's barcode or by title; `year` is optional |
 | GET | `/v1/movies/parts?id=` | The films of a set or the seasons of a show |
 | GET | `/v1/search/barcode?q=` | UPC/EAN → product title + IGDB search |
 | GET | `/v1/barcode-review` | Suggested fixes from barcodes, and lookup progress |

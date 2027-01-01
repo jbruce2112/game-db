@@ -38,6 +38,11 @@ final class MovieTests: XCTestCase {
         for text in ["1917", "300", "Se7en", "2001: A Space"] { XCTAssertFalse(MovieSearch.isCode(text), text) }
     }
 
+    func testYearOfATypedDate() {
+        for text in ["1999", " 1999-03-31"] { XCTAssertEqual(MovieSearch.year(in: text), "1999", text) }
+        for text in ["", "199", "19995", "March 1999"] { XCTAssertEqual(MovieSearch.year(in: text), "", text) }
+    }
+
     func testABoxOfFilms() {
         var box = MovieBox(film: film("movie/603", "The Matrix"))
         box.put(film("movie/604", "The Matrix Reloaded"))

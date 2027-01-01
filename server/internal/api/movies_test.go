@@ -187,6 +187,15 @@ func TestMovieSearchByTitle(t *testing.T) {
 			t.Errorf("%s: %s", q, got)
 		}
 	}
+	for year, want := range map[string]string{
+		"1984": "movie/841 movie/438631 collection/726871",
+		"1985": "movie/841 movie/438631 collection/726871", // a disc often has the year next to it
+		"19":   "movie/438631 movie/841 collection/726871",
+	} {
+		if got := matchIDs(f.json(t, "GET", "/v1/search/movies?q=dune&year="+year, "", 200)); got != want {
+			t.Errorf("year %s: %s", year, got)
+		}
+	}
 	if got := f.json(t, "GET", "/v1/search/movies?q=friends+season+3", "", 200); matchIDs(got) != "tv/1668" || got["seasons"].([]any)[0] != 3.0 {
 		t.Errorf("%v", got)
 	}
