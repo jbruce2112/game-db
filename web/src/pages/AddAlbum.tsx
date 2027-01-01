@@ -149,7 +149,7 @@ export default function AddAlbum() {
             Scan
           </button>
         )}
-        <button disabled={!text.trim()} className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40">
+        <button disabled={!text.trim()} className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40">
           Look up
         </button>
       </form>
@@ -163,7 +163,7 @@ export default function AddAlbum() {
               setFormat(f);
               if (query && !found?.barcode) lookUp(query.text, f, query.album);
             }}
-            className={`rounded-lg px-3 py-1.5 ${format === f ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
+            className={`rounded-lg border px-3 py-2 ${format === f ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
           >
             {f || "Any format"}
           </button>

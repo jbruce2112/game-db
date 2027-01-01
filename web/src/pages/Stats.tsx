@@ -236,7 +236,7 @@ function YearSection({
         <select
           value={platform}
           onChange={(e) => onPlatform(e.target.value)}
-          className="rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-1.5 text-sm"
+          className="rounded-lg border border-[#6f7789] bg-[#16181f] px-3 py-2 text-sm"
           aria-label={filterLabel}
         >
           <option value="">{allLabel}</option>

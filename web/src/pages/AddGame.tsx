@@ -37,19 +37,19 @@ export default function AddGame({ igdb }: { igdb: boolean }) {
             <button
               disabled={!igdb}
               onClick={() => setTab("search")}
-              className={`rounded-lg px-3 py-1.5 ${tab === "search" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
+              className={`rounded-lg border px-3 py-2 ${tab === "search" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
             >
               Search
             </button>
             <button
               onClick={() => setTab("barcode")}
-              className={`rounded-lg px-3 py-1.5 ${tab === "barcode" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
+              className={`rounded-lg border px-3 py-2 ${tab === "barcode" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
             >
               Barcode
             </button>
             <button
               onClick={() => setTab("manual")}
-              className={`rounded-lg px-3 py-1.5 ${tab === "manual" ? "bg-[#e2b14a] text-[#111]" : "border border-[#6f7789] text-[#e8eaef]"}`}
+              className={`rounded-lg border px-3 py-2 ${tab === "manual" ? "border-[#e2b14a] bg-[#e2b14a] text-[#111]" : "border-[#6f7789] text-[#e8eaef] hover:border-[#e2b14a]"}`}
             >
               Manual
             </button>
@@ -174,7 +174,7 @@ function SearchAdd({ onAdded }: { onAdded: (name: string) => void }) {
             </option>
           ))}
         </select>
-        <button className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111]">
+        <button className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]">
           Search
         </button>
       </form>
@@ -305,12 +305,12 @@ function BarcodeAdd({ igdb, onAdded }: { igdb: boolean; onAdded: (name: string) 
           <button
             type="button"
             onClick={() => setScanning(true)}
-            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef]"
+            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]"
           >
             Camera
           </button>
         )}
-        <button className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111]">Lookup</button>
+        <button className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]">Look up</button>
       </form>
       <p className="mt-2 text-xs text-[#9aa3b2]">Scan or look up a barcode, then confirm the details before it is saved.</p>
       {scanning && (
@@ -555,11 +555,11 @@ function ConfirmIGDB({
         <button
           onClick={() => add.mutate()}
           disabled={add.isPending || !completenessSet}
-          className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+          className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
         >
           {addLabel}
         </button>
-        <button type="button" onClick={onCancel} className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef]">
+        <button type="button" onClick={onCancel} className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]">
           {cancelLabel}
         </button>
       </div>
@@ -705,7 +705,7 @@ function ManualAdd({
       <div className="flex gap-2">
         <button
           disabled={add.isPending}
-          className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+          className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
         >
           {onCancel ? "Add" : "Add to library"}
         </button>
@@ -713,7 +713,7 @@ function ManualAdd({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef]"
+            className="rounded-lg border border-[#6f7789] px-4 py-2 text-sm text-[#e8eaef] hover:border-[#e2b14a]"
           >
             Cancel
           </button>

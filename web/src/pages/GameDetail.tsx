@@ -140,7 +140,7 @@ export default function GameDetail() {
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111]"
+                className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111]"
               >
                 Edit
               </button>
@@ -278,7 +278,7 @@ export default function GameDetail() {
               <button
                 type="submit"
                 disabled={save.isPending || priceCents === undefined}
-                className="rounded-lg bg-[#e2b14a] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
+                className="rounded-lg bg-[#e2b14a] hover:bg-[#edc46c] px-4 py-2 text-sm font-medium text-[#111] disabled:opacity-40"
               >
                 {save.isPending ? "Saving…" : "Save"}
               </button>
