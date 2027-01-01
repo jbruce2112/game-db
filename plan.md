@@ -149,7 +149,7 @@ A movie is added by the barcode of its disc or by title, from TMDB (free key, `T
 - `catalog` is `tmdb` and `catalog_id` says what is in the box: `movie/603`, `movie/603,604,605` for a set, or `tv/1396/1,2` for seasons. A TMDB collection only helps to pick the films, because a box often has just some of them.
 - `details.films` holds the films or seasons with date, length, director, and summary. The server fills it in the background, with `films_at`. `released`, `director`, and `disc_region` are typed by hand and never touched.
 - The picture is the shop's one for the barcode when it has the shape of the case and is large enough, else the first film's poster. Any poster or shop picture can be picked instead.
-- TMDB's terms are reported to limit stored data to six months. Films and posters are fetched again after 150 days, and removed after 180 if that failed. What was typed and `catalog_id` stay, so they come back. For the same reason the CSV export leaves them out.
+- Films and posters are fetched again after 150 days. If that fails, the old ones stay and it is tried again later; a failed request never removes data. TMDB's terms are reported to limit stored data to six months, so the CSV export leaves films out.
 - Typing searches as you go. A barcode is only looked up on request, because games, movies, and "Barcode fixes" share UPCitemdb's 100 lookups a day.
 - With TMDB down or no key, a barcode still gives the name, format, and edition to add the movie by hand.
 - Two copies are the same when they have the same `catalog_id`, format, edition, and region, so both films called Dune can be added.

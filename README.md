@@ -171,7 +171,7 @@ Update the server before the iPhone app. Until then the app hides Music and Movi
 
 Add movie then no longer says that a key is missing. Keep the key out of git; `.env` is ignored already. For local development the key goes in `server/.env`.
 
-TMDB's data is kept for six months at most. The server fetches each movie again after five. If it can't, for example because the key was removed, it takes the film details and posters away and keeps what you entered; they come back once TMDB answers.
+The server fetches each movie's details and poster from TMDB again after five months. If it can't, for example because TMDB is down or the key was removed, it keeps what it has and tries again later.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
