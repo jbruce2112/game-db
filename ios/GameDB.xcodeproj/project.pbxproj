@@ -14,6 +14,7 @@
 		A200000000000000000000A2 /* Artwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = B200000000000000000000A2 /* Artwork.swift */; };
 		A30000000000000000000C10 /* MediaLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C10 /* MediaLibrary.swift */; };
 		A30000000000000000000C33 /* AlbumDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C33 /* AlbumDetails.swift */; };
+		A30000000000000000000C34 /* MovieDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C34 /* MovieDetails.swift */; };
 		A30000000000000000000E04 /* ItemDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000E04 /* ItemDraft.swift */; };
 		A10000000000000000000003 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* Database.swift */; };
 		A10000000000000000000004 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* LibraryStore.swift */; };
@@ -28,6 +29,7 @@
 		A30000000000000000000C30 /* LibrarySwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C30 /* LibrarySwitcher.swift */; };
 		A30000000000000000000C20 /* AddItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C20 /* AddItemView.swift */; };
 		A30000000000000000000C31 /* AddAlbumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C31 /* AddAlbumView.swift */; };
+		A30000000000000000000C35 /* AddMovieView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C35 /* AddMovieView.swift */; };
 		A10000000000000000000E01 /* EditionFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000E01 /* EditionFields.swift */; };
 		A1000000000000000000000C /* CoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* CoverView.swift */; };
 		A10000000000000000000013 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* StatsView.swift */; };
@@ -43,6 +45,7 @@
 		A10000000000000000000020 /* GamePeekPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* GamePeekPreviewTests.swift */; };
 		A10000000000000000000022 /* ShelfStatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000022 /* ShelfStatsTests.swift */; };
 		A30000000000000000000C32 /* AlbumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C32 /* AlbumTests.swift */; };
+		A30000000000000000000C36 /* MovieTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000C36 /* MovieTests.swift */; };
 		A30000000000000000000E05 /* LayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000E05 /* LayoutTests.swift */; };
 		A10000000000000000000023 /* LibraryCSVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000023 /* LibraryCSVTests.swift */; };
 		A100000000000000000000F1 /* SyncMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000F1 /* SyncMergeTests.swift */; };
@@ -69,6 +72,7 @@
 		B200000000000000000000A2 /* Artwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Artwork.swift; sourceTree = "<group>"; };
 		B30000000000000000000C10 /* MediaLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaLibrary.swift; sourceTree = "<group>"; };
 		B30000000000000000000C33 /* AlbumDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumDetails.swift; sourceTree = "<group>"; };
+		B30000000000000000000C34 /* MovieDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovieDetails.swift; sourceTree = "<group>"; };
 		B30000000000000000000E04 /* ItemDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemDraft.swift; sourceTree = "<group>"; };
 		B10000000000000000000003 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
 		B10000000000000000000004 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
@@ -83,6 +87,7 @@
 		B30000000000000000000C30 /* LibrarySwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibrarySwitcher.swift; sourceTree = "<group>"; };
 		B30000000000000000000C20 /* AddItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddItemView.swift; sourceTree = "<group>"; };
 		B30000000000000000000C31 /* AddAlbumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAlbumView.swift; sourceTree = "<group>"; };
+		B30000000000000000000C35 /* AddMovieView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddMovieView.swift; sourceTree = "<group>"; };
 		B10000000000000000000E01 /* EditionFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditionFields.swift; sourceTree = "<group>"; };
 		B1000000000000000000000C /* CoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverView.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
@@ -98,6 +103,7 @@
 		B10000000000000000000020 /* GamePeekPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePeekPreviewTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000022 /* ShelfStatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfStatsTests.swift; sourceTree = "<group>"; };
 		B30000000000000000000C32 /* AlbumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumTests.swift; sourceTree = "<group>"; };
+		B30000000000000000000C36 /* MovieTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovieTests.swift; sourceTree = "<group>"; };
 		B30000000000000000000E05 /* LayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000023 /* LibraryCSVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCSVTests.swift; sourceTree = "<group>"; };
 		B100000000000000000000F1 /* SyncMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncMergeTests.swift; sourceTree = "<group>"; };
@@ -167,6 +173,7 @@
 				B200000000000000000000A2 /* Artwork.swift */,
 				B30000000000000000000C10 /* MediaLibrary.swift */,
 				B30000000000000000000C33 /* AlbumDetails.swift */,
+				B30000000000000000000C34 /* MovieDetails.swift */,
 				B30000000000000000000E04 /* ItemDraft.swift */,
 			);
 			path = Models;
@@ -202,6 +209,7 @@
 				B30000000000000000000C30 /* LibrarySwitcher.swift */,
 				B30000000000000000000C20 /* AddItemView.swift */,
 				B30000000000000000000C31 /* AddAlbumView.swift */,
+				B30000000000000000000C35 /* AddMovieView.swift */,
 				B1000000000000000000000C /* CoverView.swift */,
 				B10000000000000000000E01 /* EditionFields.swift */,
 				B10000000000000000000013 /* StatsView.swift */,
@@ -221,6 +229,7 @@
 				B10000000000000000000020 /* GamePeekPreviewTests.swift */,
 				B10000000000000000000022 /* ShelfStatsTests.swift */,
 				B30000000000000000000C32 /* AlbumTests.swift */,
+				B30000000000000000000C36 /* MovieTests.swift */,
 				B30000000000000000000E05 /* LayoutTests.swift */,
 				B10000000000000000000023 /* LibraryCSVTests.swift */,
 				B100000000000000000000F1 /* SyncMergeTests.swift */,
@@ -339,6 +348,7 @@
 				A200000000000000000000A2 /* Artwork.swift in Sources */,
 				A30000000000000000000C10 /* MediaLibrary.swift in Sources */,
 				A30000000000000000000C33 /* AlbumDetails.swift in Sources */,
+				A30000000000000000000C34 /* MovieDetails.swift in Sources */,
 				A30000000000000000000E04 /* ItemDraft.swift in Sources */,
 				A10000000000000000000003 /* Database.swift in Sources */,
 				A10000000000000000000004 /* LibraryStore.swift in Sources */,
@@ -353,6 +363,7 @@
 				A30000000000000000000C30 /* LibrarySwitcher.swift in Sources */,
 				A30000000000000000000C20 /* AddItemView.swift in Sources */,
 				A30000000000000000000C31 /* AddAlbumView.swift in Sources */,
+				A30000000000000000000C35 /* AddMovieView.swift in Sources */,
 				A1000000000000000000000C /* CoverView.swift in Sources */,
 				A10000000000000000000E01 /* EditionFields.swift in Sources */,
 				A10000000000000000000013 /* StatsView.swift in Sources */,
@@ -373,6 +384,7 @@
 				A10000000000000000000020 /* GamePeekPreviewTests.swift in Sources */,
 				A10000000000000000000022 /* ShelfStatsTests.swift in Sources */,
 				A30000000000000000000C32 /* AlbumTests.swift in Sources */,
+				A30000000000000000000C36 /* MovieTests.swift in Sources */,
 				A30000000000000000000E05 /* LayoutTests.swift in Sources */,
 				A10000000000000000000023 /* LibraryCSVTests.swift in Sources */,
 				A100000000000000000000F1 /* SyncMergeTests.swift in Sources */,

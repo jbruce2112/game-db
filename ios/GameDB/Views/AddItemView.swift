@@ -14,13 +14,15 @@ struct AddItemView: View {
     @State private var title: String
     // Format and region stay for the next one, since shelves are usually added in order.
     @State private var format: String
-    @State private var region = "us"
-    @State private var edition = ""
+    @State private var region: String
+    @State private var edition: String
     @State private var barcode: String
     @State private var artist: String
     @State private var released = ""
     @State private var label = ""
     @State private var catalogNumber = ""
+    @State private var director = ""
+    @State private var discRegion = ""
     @State private var notes = ""
     @State private var addedCount = 0
     @State private var lastAdded = ""
@@ -36,6 +38,7 @@ struct AddItemView: View {
 
     init(
         library: MediaLibrary, title: String = "", artist: String = "", format: String = "", barcode: String = "",
+        edition: String = "", region: String = "us",
         onPickAlbum: ((SuggestedAlbum, String) -> Void)? = nil, onAdded: @escaping () -> Void = {}
     ) {
         self.library = library
@@ -45,6 +48,8 @@ struct AddItemView: View {
         _artist = State(initialValue: artist)
         _format = State(initialValue: format)
         _barcode = State(initialValue: barcode)
+        _edition = State(initialValue: edition)
+        _region = State(initialValue: region)
     }
 
     private var draft: LibraryItem {
@@ -62,6 +67,11 @@ struct AddItemView: View {
         if library == .music {
             item.setDetails([
                 "artist": artist, "released": released, "label": label, "catalog_number": catalogNumber,
+            ].mapValues { $0.trimmingCharacters(in: .whitespaces) })
+        }
+        if library == .movie {
+            item.setDetails([
+                "released": released, "director": director, "disc_region": discRegion,
             ].mapValues { $0.trimmingCharacters(in: .whitespaces) })
         }
         return item
@@ -106,6 +116,11 @@ struct AddItemView: View {
                         TextField("Released, such as 1977", text: $released)
                         TextField("Label", text: $label)
                         TextField("Catalog number", text: $catalogNumber)
+                    }
+                    if library == .movie {
+                        TextField("Released, such as 1999", text: $released)
+                        TextField("Director", text: $director)
+                        DiscRegionPicker(region: $discRegion)
                     }
                     HStack {
                         TextField("Barcode", text: $barcode)
@@ -182,6 +197,7 @@ struct AddItemView: View {
         released = ""
         label = ""
         catalogNumber = ""
+        director = ""
         notes = ""
         onAdded()
         UINotificationFeedbackGenerator().notificationOccurred(.success)

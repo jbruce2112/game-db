@@ -23,7 +23,7 @@ struct ArtworkPickerView: View {
                         Label("Use a photo", systemImage: "photo.on.rectangle")
                     }
                     if choices?.chosen == true {
-                        Button(item.library == .game ? "Use automatic art" : "Remove the picture") {
+                        Button(item.library == .game || item.catalogId != nil ? "Use automatic art" : "Remove the picture") {
                             save { try await store.resetArtwork(for: item) }
                         }
                     }
@@ -137,7 +137,7 @@ struct ArtworkPickerView: View {
     }
 }
 
-/// The search field, only for games: there is nothing to search for the others yet.
+/// The search field, only for games: there is nothing to search for the others.
 private struct ArtworkSearch: ViewModifier {
     var enabled: Bool
     @Binding var query: String

@@ -22,7 +22,7 @@ struct SearchView: View {
                     ContentUnavailableView(
                         "Search your library",
                         systemImage: "magnifyingglass",
-                        description: Text("Find anything by title or edition, and albums by artist, label, or song.")
+                        description: Text("Find anything by title or edition, albums by artist, label, or song, and movies by director.")
                     )
                 } else if results.isEmpty {
                     ContentUnavailableView.search(text: text)

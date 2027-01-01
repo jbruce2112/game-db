@@ -67,6 +67,8 @@ struct LibraryView: View {
                 AddGameView()
             } else if store.library == .music, store.isPaired, store.albumSearch {
                 AddAlbumView()
+            } else if store.library == .movie, store.isPaired, store.movieSearch {
+                AddMovieView()
             } else {
                 AddItemView(library: store.library)
             }

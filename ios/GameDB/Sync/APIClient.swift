@@ -107,20 +107,30 @@ final class APIClient {
 
     /// Pressings by barcode, catalog number, or artist and album.
     func searchAlbums(_ text: String, format: String) async throws -> AlbumSearch {
-        try await albums("/v1/search/albums", ["q": text, "format": format])
+        try await lookup("/v1/search/albums", ["q": text, "format": format])
     }
 
     /// The pressings of an album that `suggestAlbums` gave.
     func albumPressings(_ albumId: String, format: String) async throws -> AlbumSearch {
-        try await albums("/v1/search/albums", ["album": albumId, "format": format])
+        try await lookup("/v1/search/albums", ["album": albumId, "format": format])
     }
 
     /// Albums whose title or artist is being typed.
     func suggestAlbums(_ text: String) async throws -> [SuggestedAlbum] {
-        try await albums("/v1/suggest/albums", ["q": text], as: AlbumSuggestions.self).albums
+        try await lookup("/v1/suggest/albums", ["q": text], as: AlbumSuggestions.self).albums
     }
 
-    private func albums<T: Decodable>(_ path: String, _ query: [String: String], as type: T.Type = T.self) async throws -> T {
+    /// Films, sets and shows by barcode or title.
+    func searchMovies(_ text: String) async throws -> MovieSearch {
+        try await lookup("/v1/search/movies", ["q": text])
+    }
+
+    /// The films of a set or the seasons of a show that `searchMovies` gave.
+    func movieParts(_ id: String) async throws -> MovieParts {
+        try await lookup("/v1/movies/parts", ["id": id])
+    }
+
+    private func lookup<T: Decodable>(_ path: String, _ query: [String: String], as type: T.Type = T.self) async throws -> T {
         var comps = URLComponents(url: try url(path), resolvingAgainstBaseURL: false)!
         comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
         let (data, resp) = try await session.data(for: try request(url: comps.url!, method: "GET"))
@@ -276,6 +286,8 @@ struct MeResponse: Decodable {
     var boxArtConfigured: Bool
     var albumSearch: Bool
     var albumSuggestions: Bool
+    var movieSearch: Bool
+    var tmdbConfigured: Bool
     /// The libraries both this app and the server know. Older servers list none
     /// and would save an album as a game.
     var kinds: [String]
@@ -288,6 +300,8 @@ struct MeResponse: Decodable {
         case boxArtConfigured = "box_art_configured"
         case albumSearch = "album_search"
         case albumSuggestions = "album_suggestions"
+        case movieSearch = "movie_search"
+        case tmdbConfigured = "tmdb_configured"
         case kinds
     }
 
@@ -303,6 +317,8 @@ struct MeResponse: Decodable {
         boxArtConfigured = try c.decodeIfPresent(Bool.self, forKey: .boxArtConfigured) ?? tgdb
         albumSearch = try c.decodeIfPresent(Bool.self, forKey: .albumSearch) ?? false
         albumSuggestions = try c.decodeIfPresent(Bool.self, forKey: .albumSuggestions) ?? false
+        movieSearch = try c.decodeIfPresent(Bool.self, forKey: .movieSearch) ?? false
+        tmdbConfigured = try c.decodeIfPresent(Bool.self, forKey: .tmdbConfigured) ?? false
         let known = try c.decodeIfPresent([String].self, forKey: .kinds) ?? []
         kinds = MediaLibrary.allCases.filter { $0 == .game || known.contains($0.rawValue) }.map(\.rawValue)
     }

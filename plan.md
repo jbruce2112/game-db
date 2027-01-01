@@ -122,7 +122,7 @@ IGDB has one poster per game, so it can't show which release a copy is. Box fron
 The apps are called Media Library and have a switcher for Games, Music and Movies. All share one table, sync, and backup.
 
 - Each has its own shelf, format sidebar, search, statistics, and CSV export and import. Import replaces only the library on screen.
-- Albums are looked up in a catalog (see "Albums"). Movies are looked up too (see "Movies"), on the web for now; the iPhone adds them by hand. IGDB, box art, eBay prices, price check, and barcode fixes are for games only.
+- Albums are looked up in a catalog (see "Albums"). Movies are looked up too (see "Movies"). IGDB, box art, eBay prices, price check, and barcode fixes are for games only.
 - The check for copies already owned looks only within a library, so a soundtrack is never taken for its game.
 - The iPhone app hides Music and Movies while its server doesn't know them, unless something is already in them.
 - What differs between libraries is in `web/src/libraries.ts` and `ios/GameDB/Models/MediaLibrary.swift`.
@@ -153,6 +153,7 @@ A movie is added by the barcode of its disc or by title, from TMDB (free key, `T
 - Typing searches as you go. A barcode is only looked up on request, because games, movies, and "Barcode fixes" share UPCitemdb's 100 lookups a day.
 - With TMDB down or no key, a barcode still gives the name, format, and edition to add the movie by hand.
 - Two copies are the same when they have the same `catalog_id`, format, edition, and region, so both films called Dune can be added.
+- The iPhone looks movies up through the server like albums. Without a server that has `movie_search`, movies are typed in.
 
 ### Barcode fixes
 
