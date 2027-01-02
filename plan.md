@@ -285,6 +285,7 @@ Web CRUD uses the resource routes. iOS prefers `/sync` after first load but may 
 - Back-of-box photos
 - Bonjour/NAS discovery, push notifications
 - Android, public App Store listing
+- A great new app icon
 
 CSV export/import, barcode scan, bulk add, IGDB cover backfill, the web + iOS platform sidebars, statistics, game editions, eBay asking prices (sorted by condition, edition, platform, and region, with outliers removed), and manual prices are implemented.
 
