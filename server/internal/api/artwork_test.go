@@ -456,6 +456,25 @@ func TestReissueNeedsItsEdition(t *testing.T) {
 	}
 }
 
+func TestChangedReissueRulesSearchAgain(t *testing.T) {
+	h := testHandler(t)
+	key := func(platform string) string {
+		return h.boxQueryKey(model.Item{Title: "Halo", Platform: platform})
+	}
+	if got := key("PlayStation 4"); got != "tgdb-3|halo|playstation 4|||" {
+		t.Fatalf("an unchanged rule keeps its key, got %q", got)
+	}
+	if got := key("Xbox"); got != "tgdb-3|halo|xbox|||+v2" {
+		t.Fatalf("got %q", got)
+	}
+	for _, edition := range []string{"Platinum Family Hits", "Family Hits", "Best of Platinum Hits",
+		"Players' Choice Million Seller", "Player's Choice Million Seller", "Favoritos"} {
+		if !wantsReissue(model.Item{Title: "Halo", Edition: &edition}) {
+			t.Errorf("%q is a budget line", edition)
+		}
+	}
+}
+
 func TestPicturesOnlyFromPublicAddresses(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)

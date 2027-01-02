@@ -106,7 +106,7 @@ Shared SQL lives in `schema/schema.sql` and is the contract for Go (`sqlc`) and 
 
 IGDB has one poster per game, so it can't show which release a copy is. Box fronts come from the LaunchBox Games Database, which lists scans per region. The server downloads its archive once a month and keeps an index of names and fronts in `launchbox.sqlite`.
 
-- A copy with an edition only gets a front listed under that edition's name, never the standard one; without a match it shows the IGDB poster until art is picked or uploaded. Budget lines such as Greatest Hits are the exception: they are listed with the standard boxes and told apart by their colored strip, so a copy only gets one when its edition says so.
+- A copy with an edition only gets a front listed under that edition's name, never the standard one; without a match it shows the IGDB poster until art is picked or uploaded. Budget lines such as Greatest Hits are the exception: they are listed with the standard boxes and told apart by their colored strip, frame or seal, so a copy only gets one when its edition says so.
 - The copy's region decides which front is used; without one, its barcode does. Fronts from another region are never used.
 - The search order is: a LaunchBox scan, the shop pictures UPCitemdb lists for the barcode, LaunchBox's other pictures (mostly from shops, few of them checked), then TheGamesDB for US copies with exactly the same title (optional key), and then the IGDB poster.
 - Every picture is checked before use (`artwork.CheckFront`): white margins are cut off, the shape has to fit the platform's boxes, and PS4, PS5, Switch, Switch 2 and Xbox One pictures need the platform's logo strip. That turns away posters, whole wraparound covers, and most photos taken at an angle.
