@@ -156,6 +156,24 @@ func gold(r, g, b int) bool   { return r >= 110 && g >= 80 && b <= g-30 && r >= 
 func silver(r, g, b int) bool { return min(r, g, b) >= 120 && max(r, g, b)-min(r, g, b) <= 30 }
 func dark(r, g, b int) bool   { return max(r, g, b) <= 110 }
 func light(r, g, b int) bool  { return min(r, g, b) >= 150 }
+func bright(r, g, b int) bool { return min(r, g, b) >= 190 }
+func dull(r, g, b int) bool   { return max(r, g, b) <= 215 }
+func olive(r, g, b int) bool  { return g >= 70 && g >= r+8 && g >= b+25 }
+func tan(r, g, b int) bool    { return r >= 90 && r >= g && r >= b+10 && r <= b+90 }
+func brass(r, g, b int) bool  { return r >= 90 && r >= g && r <= g+60 && b <= g-20 }
+
+// lettered is what a red strip with white lettering is made of.
+func lettered(r, g, b int) bool { return warm(r, g, b) || light(r, g, b) }
+
+// steel is the mid grey of Game Boy's silver budget sidebar.
+func steel(r, g, b int) bool {
+	return min(r, g, b) >= 100 && max(r, g, b) <= 225 && max(r, g, b)-min(r, g, b) <= 30
+}
+
+// frame is the grey of the border around Xbox 360's older budget covers.
+func frame(r, g, b int) bool {
+	return min(r, g, b) >= 50 && max(r, g, b) <= 200 && max(r, g, b)-min(r, g, b) <= 50
+}
 
 func (s sample) blank(x0, y0, x1, y1 float64) bool {
 	return s.share(x0, y0, x1, y1, white) >= .98
@@ -215,45 +233,180 @@ func (s sample) marked(platform string) bool {
 	return true
 }
 
-// KnowsReissues reports whether Front.Reissue can be true for a platform.
-func KnowsReissues(platform string) bool {
-	switch platform {
-	case "sony playstation", "sony playstation 2", "sony psp", "sony playstation 3", "sony playstation 4",
-		"nintendo gamecube", "nintendo wii", "microsoft xbox", "sega genesis":
-		return true
-	}
-	return false
+// reissueRules is the version of each platform's budget line rule. Raise it when
+// the rule changes, so that copies already matched are searched again.
+var reissueRules = map[string]int{
+	"sony playstation": 2, "sony playstation 2": 2, "sony psp": 2, "sony playstation 3": 2, "sony playstation 4": 1,
+	"nintendo gamecube": 2, "nintendo wii": 1, "nintendo wii u": 2, "nintendo 3ds": 2, "nintendo 64": 2,
+	"super nintendo entertainment system": 2, "nintendo game boy": 2,
+	"microsoft xbox": 2, "microsoft xbox 360": 2, "sega genesis": 2,
 }
+
+// KnowsReissues reports whether Front.Reissue can be true for a platform.
+func KnowsReissues(platform string) bool { return reissueRules[platform] > 0 }
+
+// ReissueRule is the version of the rule that tells Front.Reissue, or 0.
+func ReissueRule(platform string) int { return reissueRules[platform] }
 
 // reissue looks for a budget line's strip. Where the cover art itself could have
 // that color, it also looks for the lettering.
 func (s sample) reissue(platform string) bool {
 	switch platform {
 	case "sony playstation":
-		return s.share(.01, .3, .06, .95, green) >= .5
-	case "sony playstation 2", "sony psp":
-		return s.share(.3, .015, .6, .035, warm) >= .75
+		// The lettering tells it from the green side of some educational discs.
+		return s.share(.01, .3, .06, .95, green) >= .5 && s.share(.02, .25, .1, .75, light) >= .05
+	case "sony playstation 2":
+		return s.share(.3, .015, .6, .035, warm) >= .75 && s.share(.05, .02, .75, .13, light) >= .02
+	case "sony psp":
+		// The lettering can cover the middle of the strip, leaving its ends.
+		return s.share(.3, .015, .6, .035, warm) >= .75 ||
+			s.share(.05, .015, .2, .035, warm) >= .9 && s.share(.8, .015, .95, .035, warm) >= .9 &&
+				s.share(.3, .015, .7, .04, light) >= .1
 	case "sony playstation 3":
-		return s.share(.12, .005, .28, .018, warm) >= .8 && s.share(.75, .005, .95, .018, warm) >= .8 &&
-			s.share(.3, .005, .7, .04, light) >= .015
+		// Latin America's line is gold, with "FAVORITOS" in dark letters.
+		if s.share(.3, .005, .7, .03, brass) >= .8 && s.share(.03, .07, .12, .12, brass) >= .9 &&
+			s.share(.88, .07, .97, .12, brass) >= .9 && s.share(.2, .09, .8, .125, dark) >= .15 {
+			return true
+		}
+		sides := s.share(.12, .005, .28, .018, warm) >= .8 && s.share(.75, .005, .95, .018, warm) >= .8 ||
+			s.share(.22, .008, .3, .035, red) >= .85 && s.share(.7, .008, .78, .035, red) >= .85
+		// A row of "GREATEST HITS" in the middle, high up, with plain strip beside
+		// it. Below it comes more strip or a white band, not the broken light of art.
+		for y := .01; sides && y < .047; y += .005 {
+			row := func(x0, y, x1 float64, is func(r, g, b int) bool) float64 { return s.share(x0, y, x1, y+.008, is) }
+			below := row(.33, y+.015, .67, light)
+			if row(.33, y, .67, light) >= .18 && row(.33, y, .67, lettered) >= .85 && row(.2, y, .3, light) < .1 &&
+				(below < .1 || below > .8) {
+				return true
+			}
+		}
 	case "sony playstation 4":
 		return s.share(.4, .015, .97, .07, blue) >= .7 &&
 			s.share(.05, .125, .2, .145, red) >= .8 && s.share(.8, .125, .95, .145, red) >= .8 &&
 			s.share(.3, .125, .7, .15, light) >= .25
 	case "nintendo gamecube":
-		return s.share(.12, .015, .25, .035, yellow) >= .5 && s.share(.75, .01, .97, .035, yellow) >= .7
+		return s.share(.12, .015, .25, .035, yellow) >= .4 && s.share(.75, .01, .97, .035, yellow) >= .6
 	case "nintendo wii":
 		return s.share(.005, .3, .02, .9, red) >= .8 && s.share(.98, .3, .995, .9, red) >= .8 &&
 			s.share(.06, .01, .25, .08, gold) >= .3
+	case "nintendo 3ds":
+		// The white spine is right of the red frame.
+		return s.selects(.865, .875)
+	case "nintendo wii u":
+		return s.selects(.97, .985)
+	case "nintendo 64":
+		// Only the wide US boxes have this seal, not tall Japanese ones.
+		if s.w <= s.h {
+			return false
+		}
+		// The gold "Players Choice" seal sits lower and further in than the page
+		// curl of a regular box.
+		for _, x := range []float64{.865, .875} {
+			for _, y := range []float64{.18, .2} {
+				if s.seal(x, y) {
+					return true
+				}
+			}
+		}
+	case "super nintendo entertainment system":
+		// Gold seal, and a gold logo at the bottom where regular boxes have red.
+		// Only on the wide US boxes, which keeps out tall tan Super Famicom ones.
+		return s.w > s.h && s.share(.76, .08, .96, .3, brass) >= .3 && s.share(.45, .86, .75, .93, brass) >= .3 &&
+			s.share(.45, .86, .75, .93, red) < .1
+	case "nintendo game boy":
+		// A tan or silver sidebar without the blue lettering. Silver also needs
+		// the red Nintendo oval above it, as grey art has none.
+		return s.share(.02, .15, .19, .85, blue) < .05 && (s.share(.02, .15, .19, .85, tan) >= .45 ||
+			s.share(.02, .15, .19, .85, steel) >= .55 && s.share(.04, .015, .16, .07, red) >= .1)
 	case "sega genesis":
 		// "SEGA CLASSIC" in white across a black field, with red strips to the left
 		// and below.
-		return s.share(.02, .3, .08, .8, red) >= .7 && s.share(.22, .19, .97, .23, dark) >= .9 &&
+		black := s.share(.02, .3, .08, .8, red) >= .7 && s.share(.22, .19, .97, .23, dark) >= .9 &&
 			s.share(.24, .05, .96, .16, light) >= .2 && s.share(.24, .05, .96, .16, dark) >= .3 &&
 			s.share(.23, .92, .45, .96, red) >= .7
+		// Or across a blue one, above a black card.
+		return black || s.share(.04, .02, .06, .2, blue) >= .5 && s.share(.94, .02, .96, .2, blue) >= .5 &&
+			s.share(.08, .05, .9, .16, blue) >= .4 && s.share(.08, .05, .9, .16, light) >= .2 &&
+			s.share(.08, .05, .9, .16, red) >= .05 && s.share(.1, .4, .2, .8, dark) >= .6
 	case "microsoft xbox":
-		return s.share(.35, .02, .6, .07, silver) >= .8 && s.share(.03, .11, .09, .145, silver) >= .8 && s.share(.92, .115, .98, .145, silver) >= .8 &&
-			s.share(.1, .11, .9, .15, silver) >= .5 && s.share(.1, .11, .9, .15, dark) >= .04
+		// A silver header, then "PLATINUM HITS" in dark letters on silver, lower
+		// down when an Xbox Live strip comes between them.
+		header := s.share(.35, .02, .6, .07, silver) >= .8
+		for y := .095; header && y < .2; y += .005 {
+			if s.share(.03, y, .09, y+.035, silver) >= .7 && s.share(.92, y, .98, y+.035, silver) >= .7 &&
+				s.share(.1, y, .9, y+.035, silver) >= .5 && s.share(.1, y, .9, y+.035, dark) >= .04 {
+				return true
+			}
+		}
+	case "microsoft xbox 360":
+		return s.platinumFrame() || s.platinumHeader() || s.greatness()
+	}
+	return false
+}
+
+// selects looks for the Nintendo Selects red frame, whose right side is between
+// x0 and x1, and its ribbon at the top left.
+func (s sample) selects(x0, x1 float64) bool {
+	// A scan with a white border has the left side further in, often washed out.
+	left := s.share(.035, .35, .05, .75, red) >= .8 ||
+		s.share(.005, .35, .02, .75, light) >= .9 && s.share(.055, .35, .065, .75, warm) >= .85
+	return left && s.share(.05, .03, .22, .08, brass) >= .4 && s.share(x0, .35, x1, .75, red) >= .8
+}
+
+// seal looks for a gold ring around the N64 logo centered at x, y.
+func (s sample) seal(x, y float64) bool {
+	logo := func(is func(r, g, b int) bool) bool { return s.share(x-.035, y-.05, x+.035, y+.05, is) >= .15 }
+	sum := 0.0
+	for _, side := range []float64{
+		s.share(x-.095, y-.03, x-.065, y+.03, brass), s.share(x+.06, y-.03, x+.09, y+.03, brass),
+		s.share(x-.03, y-.13, x+.03, y-.09, brass), s.share(x-.03, y+.09, x+.03, y+.13, brass),
+	} {
+		if side < .2 {
+			return false
+		}
+		sum += side
+	}
+	return sum >= 1.6 && logo(green) && logo(blue)
+}
+
+// platinumFrame is the older Xbox 360 design: the cover set in a grey frame with
+// a green line down its right side, under "PLATINUM HITS" or "FAMILY HITS".
+func (s sample) platinumFrame() bool {
+	if s.share(.02, .3, .11, .7, frame) < .8 || s.share(.6, .16, .88, .21, olive) < .12 {
+		return false
+	}
+	for x := .93; x < .976; x += .005 {
+		if s.share(x, .3, x, .8, olive) >= .8 {
+			return true
+		}
+	}
+	return false
+}
+
+// platinumHeader is a grey Xbox 360 header with small white "PLATINUM HITS" on
+// the green at its right. "KINECT" is there too, but higher and on white.
+func (s sample) platinumHeader() bool {
+	if s.share(.2, .015, .3, .035, dull) < .8 || s.share(.68, .04, .97, .12, green) < .5 ||
+		s.share(.7, .03, .94, .055, bright) >= .1 {
+		return false
+	}
+	for y := .07; y < .101; y += .005 {
+		if s.share(.7, y, .94, y+.015, bright) >= .15 {
+			return true
+		}
+	}
+	return false
+}
+
+// greatness is a dark Xbox 360 header over a green "GREATNESS IS EARNED" line.
+func (s sample) greatness() bool {
+	if s.share(.65, .02, .97, .09, dark) < .5 {
+		return false
+	}
+	for y := .1; y < .14; y += .005 {
+		if s.share(.03, y, .2, y, green) >= .8 && s.share(.8, y, .97, y, green) >= .8 {
+			return true
+		}
 	}
 	return false
 }

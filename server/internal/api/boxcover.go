@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,8 +61,9 @@ func (h *Handler) boxQueryKey(item model.Item) string {
 	if wantsReissue(item) {
 		line = "reissue"
 	}
-	if launchbox.PlatformKey(item.Platform) == "sega genesis" {
-		line += "+classic" // searched again since Sega Classic boxes are recognized
+	// Searched again since the platform's budget boxes are told apart better.
+	if v := artwork.ReissueRule(launchbox.PlatformKey(item.Platform)); v > 1 {
+		line += "+v" + strconv.Itoa(v)
 	}
 	return strings.Join([]string{
 		sources,
@@ -101,7 +103,8 @@ func wantsReissue(item model.Item) bool {
 	}
 	switch barcode.FoldName(*item.Edition) {
 	case "greatest hits", "platinum hits", "playstation hits", "player s choice", "players choice", "nintendo selects",
-		"sega classic", "sega classics":
+		"sega classic", "sega classics", "platinum family hits", "family hits", "best of platinum hits",
+		"players choice million seller", "player s choice million seller", "favoritos":
 		return true
 	}
 	return false
