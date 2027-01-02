@@ -11,7 +11,7 @@ A self-hosted catalog for the **games, music and movies** on your shelves. Scan 
   <img src="docs/screenshots/iphone-stats.jpg" width="24%" alt="Statistics on the iPhone">
 </p>
 
-<sub>Everything in these pictures is made up, covers included.</sub>
+<sub>A demo library: the titles are real, the prices and dates are made up. Cover art belongs to its publishers.</sub>
 
 ## What it does
 
